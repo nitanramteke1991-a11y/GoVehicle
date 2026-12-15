@@ -42,7 +42,30 @@ service cloud.firestore {
         && request.resource.data.customerId == request.auth.uid
         && request.resource.data.customerEmail == request.auth.token.email
         && request.resource.data.status == "pending"
-        && request.resource.data.assignedDriverId == null;
+        && request.resource.data.assignedDriverId == null
+        // New booking documents must provide the complete model; legacy clients remain compatible.
+        && (!request.resource.data.keys().hasAny(["serviceType"])
+            || (request.resource.data.keys().hasAll(["serviceType", "tripType", "bookingMode", "scheduleAt", "tripPlan", "returnAt", "stops", "goodsDetails"])
+                && request.resource.data.serviceType in ["ride", "goods"]
+                && request.resource.data.service == request.resource.data.serviceType
+                && request.resource.data.tripType in ["local", "outstation"]
+                && request.resource.data.bookingMode in ["now", "scheduled"]
+                && request.resource.data.tripPlan in ["one_way", "round_trip", "multi_city"]
+                && (request.resource.data.tripType == "outstation" || request.resource.data.tripPlan == "one_way")
+                && request.resource.data.stops is list
+                && (request.resource.data.tripPlan != "multi_city" || request.resource.data.stops.size() > 0)
+                && (request.resource.data.bookingMode == "scheduled"
+                    ? (request.resource.data.scheduleAt is timestamp && request.resource.data.scheduleAt > request.time)
+                    : request.resource.data.scheduleAt == null)
+                && (request.resource.data.tripPlan == "round_trip"
+                    ? (request.resource.data.returnAt is timestamp && request.resource.data.returnAt > (request.resource.data.bookingMode == "scheduled" ? request.resource.data.scheduleAt : request.time))
+                    : request.resource.data.returnAt == null)
+                && (request.resource.data.serviceType != "goods"
+                    || (request.resource.data.goodsDetails is map
+                        && request.resource.data.goodsDetails.category is string
+                        && request.resource.data.goodsDetails.weight is string
+                        && request.resource.data.goodsDetails.loadingHelp is bool
+                        && request.resource.data.goodsDetails.unloadingHelp is bool))));
 
       allow read: if isAdmin()
         || (signedIn()
