@@ -16,7 +16,29 @@
  if(has("map")&&window.L){map=L.map("map").setView([20.0,79.0],6);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);map.on("click",e=>setPickup(e.latlng.lat,e.latlng.lng));setTimeout(()=>map.invalidateSize(),250);}
  function setPickup(lat,lon){if(marker)map.removeLayer(marker);marker=L.marker([lat,lon]).addTo(map);map.setView([lat,lon],14);byId("pickup").value=lat.toFixed(5)+", "+lon.toFixed(5);}
  if(has("gps"))byId("gps").onclick=()=>{if(!navigator.geolocation){status("bookingStatus","GPS उपलब्ध नाही.");return;}navigator.geolocation.getCurrentPosition(p=>setPickup(p.coords.latitude,p.coords.longitude),()=>status("bookingStatus","GPS permission द्या किंवा नकाशावर ठिकाण निवडा."),{enableHighAccuracy:true,timeout:15000});};
- if(has("book"))byId("book").onclick=async()=>{if(!need()||!user){status("bookingStatus","बुकिंगसाठी आधी ग्राहक खाते Login करा.");return;}const pickup=val("pickup"),drop=val("drop");if(!pickup||!drop){status("bookingStatus","Pickup आणि Destination भरा.");return;}try{await db.collection("bookings").add({customerId:user.uid,customerEmail:user.email,service:val("service"),pickup,drop,date:val("date"),time:val("time"),vehicle:val("vehicle"),quantity:val("quantity"),status:"pending",assignedDriverId:null,createdAt:firebase.firestore.FieldValue.serverTimestamp()});status("bookingStatus","बुकिंग विनंती पाठवली! वाहनमालक प्रतिसाद दिल्यावर status अपडेट होईल.");loadCustomer();}catch(e){status("bookingStatus","बुकिंग सेव्ह झाली नाही: "+e.message);}};
+ if(has("service")&&has("vehicle")){
+  const serviceSelect=byId("service"),vehicleSelect=byId("vehicle");
+  const vehicleChoices={ride:["Auto","Hatchback","Sedan","SUV"],goods:["Pickup","Mini Truck","Truck"]};
+  function updateVehicleChoices(){const previous=vehicleSelect.value;const choices=vehicleChoices[serviceSelect.value]||vehicleChoices.ride;vehicleSelect.innerHTML=choices.map(v=>'<option>'+v+'</option>').join("");if(choices.includes(previous))vehicleSelect.value=previous;}
+  serviceSelect.addEventListener("change",updateVehicleChoices);updateVehicleChoices();
+ }
+ if(has("book"))byId("book").onclick=async()=>{
+  const button=byId("book");
+  if(button.disabled)return;
+  if(!need()||!user){status("bookingStatus","बुकिंगसाठी आधी ग्राहक खाते Login करा.");return;}
+  const pickup=val("pickup"),drop=val("drop"),service=val("service"),date=val("date"),time=val("time"),vehicle=val("vehicle");
+  if(!pickup||!drop){status("bookingStatus","Pickup आणि Destination भरा.");return;}
+  button.disabled=true;button.textContent="बुकिंग तपासत आहे…";
+  try{
+   const existing=await db.collection("bookings").where("customerId","==",user.uid).where("status","==","pending").get();
+   const duplicate=existing.docs.some(d=>{const x=d.data();return x.pickup===pickup&&x.drop===drop&&x.service===service&&x.date===date&&x.time===time&&x.vehicle===vehicle;});
+   if(duplicate){status("bookingStatus","याच तपशीलांची प्रलंबित बुकिंग आधीच आहे. पुन्हा बुकिंग पाठवलेली नाही.");return;}
+   button.textContent="बुकिंग पाठवत आहे…";
+   await db.collection("bookings").add({customerId:user.uid,customerEmail:user.email,service,pickup,drop,date,time,vehicle,quantity:val("quantity"),status:"pending",assignedDriverId:null,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+   status("bookingStatus","बुकिंग विनंती पाठवली! वाहनमालक प्रतिसाद दिल्यावर status अपडेट होईल.");loadCustomer();
+  }catch(e){status("bookingStatus","बुकिंग सेव्ह झाली नाही: "+e.message);}
+  finally{button.disabled=false;button.textContent="बुकिंग विनंती पाठवा";}
+ };
  async function loadCustomer(){if(!db||!user)return;try{const snap=await db.collection("bookings").where("customerId","==",user.uid).get();put("myBookings", "");const box=byId("myBookings");box.innerHTML=snap.empty?"अजून बुकिंग नाही.":snap.docs.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+esc(x.service)+" · "+esc(x.vehicle)+" · "+esc(x.date||"")+'</p><span class="tag">'+esc(x.status)+'</span></div>'}).join("");}catch(e){status("bookingStatus","बुकिंग वाचता आली नाही: "+e.message);}}
  // Driver / owner app
  if(has("saveVehicle"))byId("saveVehicle").onclick=async()=>{if(!need()||!user){status("vehicleStatus","आधी Login करा.");return;}if(!val("name")||!/^[0-9]{10}$/.test(val("phone"))||!val("registration")){status("vehicleStatus","नाव, 10 अंकी मोबाईल आणि वाहन क्रमांक आवश्यक.");return;}try{await db.collection("users").doc(user.uid).set({uid:user.uid,email:user.email,role:"driver",name:val("name"),phone:val("phone"),registration:val("registration").toUpperCase(),vehicleType:val("vehicleType"),capacity:val("capacity"),isOnline:false,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});status("vehicleStatus","वाहन तपशील सेव्ह झाले.");}catch(e){status("vehicleStatus","सेव्ह झाले नाही: "+e.message);}};
