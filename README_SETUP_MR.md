@@ -24,3 +24,11 @@ await getAuth().setCustomUserClaims("ADMIN_USER_UID", { admin: true });
 
 ## सध्याची मर्यादा
 Firebase config रिकामी असेपर्यंत login, shared bookings, driver assignment आणि Admin reports चालणार नाहीत. Firebase जोडल्यावरच सर्व उपकरणांमध्ये डेटा sync होईल. GPS/नकाशा Customer portal मध्ये OpenStreetMap + browser geolocation वापरतो. Payment gateway, live driver tracking, fare calculation, push notifications आणि Play Store APK या पुढील स्वतंत्र कामाच्या गोष्टी आहेत.
+
+## Google Login जोडणी
+- Customer, Driver आणि Admin तिन्ही पोर्टलवर Google Sign-In redirect वापरला आहे.
+- Firebase Console > Authentication > Settings > Authorized domains मध्ये `nitanramteke1991-a11y.github.io` जोडलेले असावे.
+- Google provider Authentication > Sign-in method मध्ये Enabled असावा.
+- Customer आणि Driver साठी वेगवेगळे Google accounts वापरा; पहिल्या लॉगिनवेळी संबंधित role profile तयार होतो.
+- Admin साठी Google login पुरेसा नाही: trusted Firebase Admin SDK मधून संबंधित UID ला `admin: true` custom claim देणे आवश्यक आहे.
+- `firebase-config.js` मध्ये GoVehicle Web App config आहे. Web API key ही browser client config असते; Service Account private key कधीही GitHub मध्ये ठेवू नका.
