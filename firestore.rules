@@ -28,21 +28,11 @@ service cloud.firestore {
         && (request.auth.uid == uid || isAdmin());
 
       allow update: if isAdmin()
-        || (isDriver()
-            && resource.data.status == "pending"
-            && request.resource.data.status == "accepted"
-            && request.resource.data.assignedDriverId == request.auth.uid)
-        || (isDriver()
-            && resource.data.assignedDriverId == request.auth.uid
-            && (resource.data.status == "accepted" || resource.data.status == "started")
-            && request.resource.data.status == resource.data.status
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["driverLocation", "driverLocationUpdatedAt"])
-            && request.resource.data.driverLocation.lat is number
-            && request.resource.data.driverLocation.lng is number)
-        || (isDriver()
-            && resource.data.assignedDriverId == request.auth.uid
-            && (resource.data.status == "accepted" || resource.data.status == "started")
-            && (request.resource.data.status == "started" || request.resource.data.status == "completed"));
+        || (signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.role == resource.data.role);
 
       allow delete: if isAdmin();
     }
@@ -67,10 +57,15 @@ service cloud.firestore {
             && request.resource.data.assignedDriverId == request.auth.uid)
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
-            && (resource.data.status == "accepted"
-                || resource.data.status == "started")
-            && (request.resource.data.status == "started"
-                || request.resource.data.status == "completed"));
+            && (resource.data.status == "accepted" || resource.data.status == "started")
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+            && request.resource.data.driverLocation.lat is number
+            && request.resource.data.driverLocation.lng is number)
+        || (isDriver()
+            && resource.data.assignedDriverId == request.auth.uid
+            && (resource.data.status == "accepted" || resource.data.status == "started")
+            && (request.resource.data.status == "started" || request.resource.data.status == "completed"));
 
       allow delete: if isAdmin();
     }
