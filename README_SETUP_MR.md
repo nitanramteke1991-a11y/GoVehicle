@@ -8,12 +8,12 @@
 हा प्रकल्प NiMo Firebase पासून स्वतंत्र ठेवायचा आहे. स्वतंत्र Firebase project "GoVehicle" वापरा.
 
 1. https://console.firebase.google.com/ उघडा आणि GoVehicle project निवडा/तयार करा.
-2. Authentication > Sign-in method > Email/Password Enable करा.
+2. Authentication > Sign-in method > Google provider Enable करा.
 3. Firestore Database तयार करा (Production mode).
 4. Project settings > Your apps > Web app मध्ये Web App नोंदवा.
-5. Firebase config मधील apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId ही सहा मूल्ये repository मधील firebase-config.js मध्ये भरा. Firebase web apiKey हा client config आहे; Service Account private key किंवा Razorpay secret कधीही येथे ठेवू नका.
+5. Firebase Web App config repository मधील firebase-config.js मध्ये आधीच जोडलेला आहे; Project settings मधील config शी तो जुळतो याची खात्री करा. Firebase web apiKey हा client config आहे; Service Account private key किंवा Razorpay secret कधीही येथे ठेवू नका.
 6. Firestore Rules मधील firestore.rules मजकूर Firebase Console > Firestore > Rules मध्ये Publish करा.
-7. GitHub Pages deploy झाल्यावर Customer आणि Driver portal मध्ये Email/Password खाते तयार करून चाचणी करा.
+7. Authentication > Settings > Authorized domains मध्ये `nitanramteke1991-a11y.github.io` जोडा. Customer आणि Driver पोर्टलवर Google Sign-In वापरून चाचणी करा.
 
 ## Admin access (महत्त्वाचे)
 Admin account ला browser मधून signup करून admin role देऊ नका. Firebase Admin SDK वापरून trusted server/Cloud Shell मधून Admin custom claim सेट करा:
