@@ -4,3 +4,5 @@
 .gv-tab span{font-size:11px}.gv-tab.active{background:#eaf0ff;color:var(--blue)}
 .gv-page{display:none}.gv-page.active{display:block}.gv-shortcut{text-align:left;color:inherit;font:inherit;cursor:pointer;width:100%}
 @media(max-width:600px){.gv-tabs{bottom:8px;top:auto;position:fixed;left:10px;right:10px;margin:0;box-shadow:0 8px 30px #14234424}.gv-page{padding-bottom:80px}.portal-grid{gap:10px}.gv-shortcut{padding:15px}.gv-shortcut h2{font-size:17px}}
+
+.gv-tabs.gv-tabs-four{grid-template-columns:repeat(4,1fr)}
