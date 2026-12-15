@@ -10,26 +10,10 @@ service cloud.firestore {
       return signedIn() && request.auth.token.admin == true;
     }
 
-    function hasUserProfile(uid) {
-      return exists(/databases/$(database)/documents/users/$(uid));
-    }
-
     function isDriver() {
       return signedIn()
-        && hasUserProfile(request.auth.uid)
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver";
-    }
-
-    function validUserRole(role) {
-      return role == "customer" || role == "driver";
-    }
-
-    function validService(serviceType) {
-      return serviceType == "ride" || serviceType == "goods";
-    }
-
-    function validTripStatus(status) {
-      return status == "started" || status == "completed";
     }
 
     match /users/{uid} {
@@ -37,25 +21,18 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
-        && validUserRole(request.resource.data.role)
-        && request.resource.data.keys().hasOnly([
-          "uid", "email", "role", "name", "createdAt"
-        ]);
+        && (request.resource.data.role == "customer"
+            || request.resource.data.role == "driver");
 
       allow read: if signedIn()
         && (request.auth.uid == uid || isAdmin());
 
-      allow update: if isAdmin() || (
-        signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "name", "phone", "registration", "vehicleType", "capacity",
-          "isOnline", "updatedAt"
-        ])
-      );
+      allow update: if isAdmin()
+        || (signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.role == resource.data.role);
 
       allow delete: if isAdmin();
     }
@@ -66,35 +43,26 @@ service cloud.firestore {
         && request.resource.data.customerEmail == request.auth.token.email
         && request.resource.data.status == "pending"
         && request.resource.data.assignedDriverId == null
-        && validService(request.resource.data.service);
+        && (request.resource.data.service == "ride"
+            || request.resource.data.service == "goods");
 
-      allow read: if isAdmin() || (
-        signedIn() && (
-          resource.data.customerId == request.auth.uid
-          || resource.data.assignedDriverId == request.auth.uid
-          || (isDriver() && resource.data.status == "pending")
-        )
-      );
+      allow read: if isAdmin()
+        || (signedIn()
+            && (resource.data.customerId == request.auth.uid
+                || resource.data.assignedDriverId == request.auth.uid
+                || (isDriver() && resource.data.status == "pending")));
 
       allow update: if isAdmin()
-        || (
-          isDriver()
-          && resource.data.status == "pending"
-          && request.resource.data.status == "accepted"
-          && request.resource.data.assignedDriverId == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            "status", "assignedDriverId", "driverEmail", "acceptedAt"
-          ])
-        )
-        || (
-          isDriver()
-          && resource.data.assignedDriverId == request.auth.uid
-          && (resource.data.status == "accepted" || resource.data.status == "started")
-          && validTripStatus(request.resource.data.status)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            "status", "updatedAt"
-          ])
-        );
+        || (isDriver()
+            && resource.data.status == "pending"
+            && request.resource.data.status == "accepted"
+            && request.resource.data.assignedDriverId == request.auth.uid)
+        || (isDriver()
+            && resource.data.assignedDriverId == request.auth.uid
+            && (resource.data.status == "accepted"
+                || resource.data.status == "started")
+            && (request.resource.data.status == "started"
+                || request.resource.data.status == "completed"));
 
       allow delete: if isAdmin();
     }
