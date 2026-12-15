@@ -6,3 +6,7 @@
 @media(max-width:600px){.gv-tabs{bottom:8px;top:auto;position:fixed;left:10px;right:10px;margin:0;box-shadow:0 8px 30px #14234424}.gv-page{padding-bottom:80px}.portal-grid{gap:10px}.gv-shortcut{padding:15px}.gv-shortcut h2{font-size:17px}}
 
 .gv-tabs.gv-tabs-four{grid-template-columns:repeat(4,1fr)}
+
+/* Customer booking form additions */
+.check-row{display:flex;align-items:center;gap:10px;margin:10px 0;color:var(--ink);font-size:14px;font-weight:650}.check-row input{width:18px;height:18px;accent-color:var(--blue)}
+#goodsFields{padding:14px;border:1px solid var(--line);border-radius:14px;background:#f8faff}#goodsFields h3{margin:0 0 12px;font-size:16px}#goodsFields>label:not(.check-row){display:block;font-size:13px;font-weight:750;color:#4c5871;margin-bottom:6px}#goodsCategory{width:100%;padding:13px;border:1px solid #dce3ef;border-radius:11px;background:#fff;font:inherit;color:var(--ink)}
