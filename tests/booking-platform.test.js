@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { buildBookingPayload, getBookingServiceType, getBookingDisplayDetails } = require('../booking-model.js');
 
 const futureDate = '2027-01-10';
@@ -70,4 +71,14 @@ test('old booking documents remain renderable through legacy fields', () => {
   assert.deepEqual(getBookingDisplayDetails({ service: 'goods', pickup: 'A', drop: 'B', date: '2026-12-20', time: '09:00' }), {
     serviceType: 'goods', tripType: 'local', bookingMode: 'now', tripPlan: 'one_way', scheduleAt: null, stops: [],
   });
+});
+
+test('customer booking page includes every new control exactly once and loads its model first', () => {
+  const html = fs.readFileSync(require.resolve('../customer.html'), 'utf8');
+  const ids = ['service', 'tripType', 'bookingMode', 'tripPlan', 'pickup', 'drop', 'date', 'time', 'returnDate', 'stops', 'vehicle', 'quantity', 'goodsFields', 'goodsCategory', 'goodsWeight', 'goodsDimensions', 'loadingHelp', 'unloadingHelp', 'book', 'estimateRoute'];
+  for (const id of ids) {
+    const count = (html.match(new RegExp('id="' + id + '"', 'g')) || []).length;
+    assert.equal(count, 1, 'customer.html must contain #' + id + ' exactly once');
+  }
+  assert.ok(html.indexOf('booking-model.js') < html.indexOf('app.js'), 'booking model must load before app.js');
 });
