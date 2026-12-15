@@ -1,36 +1,92 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
-    function isDriver() {
-      return signedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver";
+    function signedIn() {
+      return request.auth != null;
     }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isDriver() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver";
+    }
+
     match /users/{uid} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role in ["customer", "driver"]
+        && request.resource.data.keys().hasOnly([
+          "uid", "email", "role", "name", "createdAt"
+        ]);
+
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create: if signedIn() && request.auth.uid == uid &&
-        request.resource.data.role in ["customer", "driver"];
-      allow update: if signedIn() && (request.auth.uid == uid || isAdmin()) &&
-        (isAdmin() || request.resource.data.role == resource.data.role);
+
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "name", "phone", "registration", "vehicleType", "capacity",
+          "isOnline", "updatedAt"
+        ])
+      );
+
       allow delete: if isAdmin();
     }
+
     match /bookings/{bookingId} {
-      allow create: if signedIn() &&
-        request.resource.data.customerId == request.auth.uid &&
-        request.resource.data.status == "pending" &&
-        request.resource.data.assignedDriverId == null;
-      allow read: if signedIn() &&
-        (resource.data.customerId == request.auth.uid ||
-         resource.data.assignedDriverId == request.auth.uid || isAdmin() ||
-         (isDriver() && resource.data.status == "pending"));
-      allow update: if isAdmin() ||
-        (isDriver() && resource.data.status == "pending" &&
-         request.resource.data.assignedDriverId == request.auth.uid &&
-         request.resource.data.status == "accepted") ||
-        (isDriver() && resource.data.assignedDriverId == request.auth.uid &&
-         request.resource.data.assignedDriverId == request.auth.uid &&
-         request.resource.data.status in ["started", "completed"]) ;
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.customerEmail == request.auth.token.email
+        && request.resource.data.status == "pending"
+        && request.resource.data.assignedDriverId == null
+        && request.resource.data.service in ["ride", "goods"]
+        && request.resource.data.pickup is string
+        && request.resource.data.drop is string
+        && request.resource.data.pickup.size() > 0
+        && request.resource.data.drop.size() > 0
+        && request.resource.data.keys().hasOnly([
+          "customerId", "customerEmail", "service", "pickup", "drop",
+          "date", "time", "vehicle", "quantity", "status",
+          "assignedDriverId", "createdAt"
+        ]);
+
+      allow read: if isAdmin() || (
+        signedIn() && (
+          resource.data.customerId == request.auth.uid
+          || resource.data.assignedDriverId == request.auth.uid
+          || (isDriver() && resource.data.status == "pending")
+        )
+      );
+
+      allow update: if isAdmin()
+        || (
+          isDriver()
+          && resource.data.status == "pending"
+          && request.resource.data.status == "accepted"
+          && request.resource.data.assignedDriverId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "status", "assignedDriverId", "driverEmail", "acceptedAt"
+          ])
+        )
+        || (
+          isDriver()
+          && resource.data.assignedDriverId == request.auth.uid
+          && resource.data.status in ["accepted", "started"]
+          && request.resource.data.status in ["started", "completed"]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "status", "updatedAt"
+          ])
+        );
+
       allow delete: if isAdmin();
     }
   }
