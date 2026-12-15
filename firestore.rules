@@ -67,10 +67,8 @@ service cloud.firestore {
         && request.resource.data.status == "pending"
         && request.resource.data.assignedDriverId == null
         && validService(request.resource.data.service)
-        && request.resource.data.pickup is string
-        && request.resource.data.drop is string
-        && request.resource.data.pickup.size() > 0
-        && request.resource.data.drop.size() > 0
+        && request.resource.data.pickup != ""
+        && request.resource.data.drop != ""
         && request.resource.data.keys().hasOnly([
           "customerId", "customerEmail", "service", "pickup", "drop",
           "date", "time", "vehicle", "quantity", "status",
