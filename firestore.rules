@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function isDriver() {
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver";
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid &&
+        request.resource.data.role in ["customer", "driver"];
+      allow update: if signedIn() && (request.auth.uid == uid || isAdmin()) &&
+        (isAdmin() || request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+    match /bookings/{bookingId} {
+      allow create: if signedIn() &&
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.status == "pending" &&
+        request.resource.data.assignedDriverId == null;
+      allow read: if signedIn() &&
+        (resource.data.customerId == request.auth.uid ||
+         resource.data.assignedDriverId == request.auth.uid || isAdmin() ||
+         (isDriver() && resource.data.status == "pending"));
+      allow update: if isAdmin() ||
+        (isDriver() && resource.data.status == "pending" &&
+         request.resource.data.assignedDriverId == request.auth.uid &&
+         request.resource.data.status == "accepted") ||
+        (isDriver() && resource.data.assignedDriverId == request.auth.uid &&
+         request.resource.data.assignedDriverId == request.auth.uid &&
+         request.resource.data.status in ["started", "completed"]) ;
+      allow delete: if isAdmin();
+    }
+  }
+}
