@@ -24,8 +24,8 @@ service cloud.firestore {
       return role == "customer" || role == "driver";
     }
 
-    function validService(service) {
-      return service == "ride" || service == "goods";
+    function validService(serviceType) {
+      return serviceType == "ride" || serviceType == "goods";
     }
 
     function validTripStatus(status) {
