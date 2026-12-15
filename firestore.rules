@@ -1,6 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
     function signedIn() {
       return request.auth != null;
     }
@@ -9,10 +10,26 @@ service cloud.firestore {
       return signedIn() && request.auth.token.admin == true;
     }
 
+    function hasUserProfile(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
     function isDriver() {
       return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && hasUserProfile(request.auth.uid)
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver";
+    }
+
+    function validUserRole(role) {
+      return role == "customer" || role == "driver";
+    }
+
+    function validService(service) {
+      return service == "ride" || service == "goods";
+    }
+
+    function validTripStatus(status) {
+      return status == "started" || status == "completed";
     }
 
     match /users/{uid} {
@@ -20,12 +37,13 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
-        && (request.resource.data.role == "customer" || request.resource.data.role == "driver")
+        && validUserRole(request.resource.data.role)
         && request.resource.data.keys().hasOnly([
           "uid", "email", "role", "name", "createdAt"
         ]);
 
-      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow read: if signedIn()
+        && (request.auth.uid == uid || isAdmin());
 
       allow update: if isAdmin() || (
         signedIn()
@@ -48,7 +66,7 @@ service cloud.firestore {
         && request.resource.data.customerEmail == request.auth.token.email
         && request.resource.data.status == "pending"
         && request.resource.data.assignedDriverId == null
-        && (request.resource.data.service == "ride" || request.resource.data.service == "goods")
+        && validService(request.resource.data.service)
         && request.resource.data.pickup is string
         && request.resource.data.drop is string
         && request.resource.data.pickup.size() > 0
@@ -81,7 +99,7 @@ service cloud.firestore {
           isDriver()
           && resource.data.assignedDriverId == request.auth.uid
           && (resource.data.status == "accepted" || resource.data.status == "started")
-          && (request.resource.data.status == "started" || request.resource.data.status == "completed")
+          && validTripStatus(request.resource.data.status)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "status", "updatedAt"
           ])
