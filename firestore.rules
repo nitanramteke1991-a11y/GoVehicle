@@ -16,6 +16,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver";
     }
 
+    function isOnlineDriver() {
+      return isDriver()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isOnline == true;
+    }
+
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
@@ -27,12 +32,15 @@ service cloud.firestore {
       allow read: if signedIn()
         && (request.auth.uid == uid || isAdmin());
 
+      // A user may edit profile/vehicle presence fields, but cannot change identity or role.
       allow update: if isAdmin()
         || (signedIn()
             && request.auth.uid == uid
             && request.resource.data.uid == resource.data.uid
             && request.resource.data.email == resource.data.email
-            && request.resource.data.role == resource.data.role);
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["name", "phone", "registration", "vehicleType", "capacity", "isOnline", "updatedAt"]));
 
       allow delete: if isAdmin();
     }
@@ -43,6 +51,11 @@ service cloud.firestore {
         && request.resource.data.customerEmail == request.auth.token.email
         && request.resource.data.status == "pending"
         && request.resource.data.assignedDriverId == null
+        // Client-created documents must not forge driver/system-owned fields.
+        && !request.resource.data.keys().hasAny([
+          "driverEmail", "acceptedAt", "driverLocation",
+          "driverLocationUpdatedAt", "updatedAt"
+        ])
         // New booking documents must provide the complete model; legacy clients remain compatible.
         && (!request.resource.data.keys().hasAny(["serviceType"])
             || (request.resource.data.keys().hasAll(["serviceType", "tripType", "bookingMode", "scheduleAt", "tripPlan", "returnAt", "stops", "goodsDetails"])
@@ -71,24 +84,44 @@ service cloud.firestore {
         || (signedIn()
             && (resource.data.customerId == request.auth.uid
                 || resource.data.assignedDriverId == request.auth.uid
-                || (isDriver() && resource.data.status == "pending")));
+                || (isOnlineDriver() && resource.data.status == "pending")));
 
+      // Only an online driver may claim an unassigned pending booking.
       allow update: if isAdmin()
-        || (isDriver()
+        || (isOnlineDriver()
             && resource.data.status == "pending"
+            && resource.data.assignedDriverId == null
             && request.resource.data.status == "accepted"
-            && request.resource.data.assignedDriverId == request.auth.uid)
+            && request.resource.data.assignedDriverId == request.auth.uid
+            && request.resource.data.driverEmail == request.auth.token.email
+            && request.resource.data.acceptedAt is timestamp
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
+        // During an active trip, a driver may update only their own GPS fields.
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
             && (resource.data.status == "accepted" || resource.data.status == "started")
             && request.resource.data.status == resource.data.status
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
             && request.resource.data.driverLocation.lat is number
-            && request.resource.data.driverLocation.lng is number)
+            && request.resource.data.driverLocation.lng is number
+            && request.resource.data.driverLocationUpdatedAt is timestamp)
+        // Driver trip state is restricted to accepted -> started -> completed.
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
-            && (resource.data.status == "accepted" || resource.data.status == "started")
-            && (request.resource.data.status == "started" || request.resource.data.status == "completed"));
+            && resource.data.status == "accepted"
+            && request.resource.data.status == "started"
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["status", "updatedAt"])
+            && request.resource.data.updatedAt is timestamp)
+        || (isDriver()
+            && resource.data.assignedDriverId == request.auth.uid
+            && resource.data.status == "started"
+            && request.resource.data.status == "completed"
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["status", "updatedAt"])
+            && request.resource.data.updatedAt is timestamp);
 
       allow delete: if isAdmin();
     }
