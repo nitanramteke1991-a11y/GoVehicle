@@ -20,7 +20,7 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role in ["customer", "driver"]
+        && (request.resource.data.role == "customer" || request.resource.data.role == "driver")
         && request.resource.data.keys().hasOnly([
           "uid", "email", "role", "name", "createdAt"
         ]);
@@ -48,7 +48,7 @@ service cloud.firestore {
         && request.resource.data.customerEmail == request.auth.token.email
         && request.resource.data.status == "pending"
         && request.resource.data.assignedDriverId == null
-        && request.resource.data.service in ["ride", "goods"]
+        && (request.resource.data.service == "ride" || request.resource.data.service == "goods")
         && request.resource.data.pickup is string
         && request.resource.data.drop is string
         && request.resource.data.pickup.size() > 0
@@ -80,8 +80,8 @@ service cloud.firestore {
         || (
           isDriver()
           && resource.data.assignedDriverId == request.auth.uid
-          && resource.data.status in ["accepted", "started"]
-          && request.resource.data.status in ["started", "completed"]
+          && (resource.data.status == "accepted" || resource.data.status == "started")
+          && (request.resource.data.status == "started" || request.resource.data.status == "completed")
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "status", "updatedAt"
           ])
