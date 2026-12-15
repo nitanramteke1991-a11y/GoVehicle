@@ -39,14 +39,16 @@ test.beforeEach(async () => {
     await setDoc(doc(db, 'users', 'driver-offline'), {
       uid: 'driver-offline', email: 'offline@example.com', role: 'driver', isOnline: false,
     });
-    await setDoc(doc(db, 'bookings', 'pending-1'), {
-      customerId: 'customer-1',
-      customerEmail: 'customer@example.com',
-      status: 'pending',
-      assignedDriverId: null,
-      pickup: 'Gondpipari',
-      drop: 'Chandrapur',
-    });
+    for (const id of ['pending-1', 'pending-2']) {
+      await setDoc(doc(db, 'bookings', id), {
+        customerId: 'customer-1',
+        customerEmail: 'customer@example.com',
+        status: 'pending',
+        assignedDriverId: null,
+        pickup: 'Gondpipari',
+        drop: 'Chandrapur',
+      });
+    }
   });
 });
 
@@ -95,7 +97,7 @@ test('only an online driver can accept an unassigned pending booking', async () 
     driverEmail: 'online@example.com',
     acceptedAt: Timestamp.now(),
   }));
-  await assertFails(updateDoc(doc(offlineDb, 'bookings', 'pending-1'), {
+  await assertFails(updateDoc(doc(offlineDb, 'bookings', 'pending-2'), {
     status: 'accepted',
     assignedDriverId: 'driver-offline',
     driverEmail: 'offline@example.com',
