@@ -21,7 +21,7 @@ test("driver booking feed is gated by the driver's online profile", () => {
 test("acceptance transaction verifies the driver is online", () => {
   const accept = section(app, "async function accept(id)", "async function updateTrip(");
   assert.match(accept, /driverSnap[\s\S]*?isOnline/);
-  assert.match(accept, /status\\s*!==\\s*"pending"/);
+  assert.match(accept, /status\s*!==\s*"pending"/);
 });
 
 test("Firestore blocks offline drivers from accepting a booking", () => {
