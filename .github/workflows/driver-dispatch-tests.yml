@@ -1,0 +1,30 @@
+name: GoVehicle Driver Dispatch Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app.js"
+      - "firestore.rules"
+      - "tests/driver-dispatch.test.js"
+      - ".github/workflows/driver-dispatch-tests.yml"
+  push:
+    branches: [feature/online-driver-dispatch]
+    paths:
+      - "app.js"
+      - "firestore.rules"
+      - "tests/driver-dispatch.test.js"
+      - ".github/workflows/driver-dispatch-tests.yml"
+
+jobs:
+  dispatch-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check application JavaScript syntax
+        run: node --check app.js
+      - name: Run driver dispatch contract tests
+        run: node --test tests/driver-dispatch.test.js
