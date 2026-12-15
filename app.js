@@ -7,13 +7,11 @@
  function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
  function fmt(t){if(!t)return "";try{return t.toDate?t.toDate().toLocaleString("mr-IN"):new Date(t).toLocaleString("mr-IN")}catch(e){return "";}}
  function need(){if(!ready||!auth||!db){status("authStatus","Firebase जोडलेले नाही. firebase-config.js मध्ये GoVehicle Firebase Web App config भरा.");return false;}return true;}
- async function login(){if(!need())return;try{await auth.signInWithEmailAndPassword(val("email"),val("password"));}catch(e){status("authStatus",e.message);}}
+ const pageRole=has("saveVehicle")?"driver":has("book")?"customer":"admin";
+ async function googleLogin(){if(!need())return;try{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});await auth.signInWithRedirect(provider);}catch(e){status("authStatus","Google Login अयशस्वी: "+e.message);}}
  async function logout(){if(auth)try{await auth.signOut()}catch(e){}}
- if(has("login"))byId("login").onclick=login;if(has("logout"))byId("logout").onclick=logout;
- async function makeAccount(role){if(!need())return;try{const cred=await auth.createUserWithEmailAndPassword(val("email"),val("password"));await db.collection("users").doc(cred.user.uid).set({uid:cred.user.uid,email:cred.user.email,role:role,name:val("name"),createdAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});status("authStatus","खाते तयार झाले. लॉगिन यशस्वी.");}catch(e){status("authStatus",e.message);}}
- if(has("signup"))byId("signup").onclick=()=>makeAccount("customer");
- if(has("signupDriver"))byId("signupDriver").onclick=()=>makeAccount("driver");
- if(auth)auth.onAuthStateChanged(async u=>{user=u;if(!u){status("authStatus","लॉगिन केलेले नाही.");if(has("adminPanel"))byId("adminPanel").classList.add("hidden");return;}status("authStatus","लॉगिन: "+(u.email||u.uid));if(has("myBookings"))loadCustomer();if(has("availableBookings"))loadDriver();if(has("adminPanel"))checkAdmin();});
+ if(has("googleLogin"))byId("googleLogin").onclick=googleLogin;if(has("logout"))byId("logout").onclick=logout;
+ if(auth)auth.onAuthStateChanged(async u=>{user=u;if(!u){status("authStatus","Google खात्याने लॉगिन करा.");if(has("adminPanel"))byId("adminPanel").classList.add("hidden");return;}try{if(pageRole!=="admin"){const ref=db.collection("users").doc(u.uid);const profile=await ref.get();if(!profile.exists){await ref.set({uid:u.uid,email:u.email,role:pageRole,name:"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});}else if(profile.data().role!==pageRole){status("authStatus","या Gmail ची नोंदणी दुसऱ्या पोर्टलवर आहे. वेगळे Google खाते वापरा.");return;}}status("authStatus","Google Login यशस्वी: "+(u.email||u.uid));if(has("myBookings"))loadCustomer();if(has("availableBookings"))loadDriver();if(has("adminPanel"))checkAdmin();}catch(e){status("authStatus","प्रोफाइल तयार/वाचता आले नाही: "+e.message);}});
  // Customer app
  if(has("map")&&window.L){map=L.map("map").setView([20.0,79.0],6);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);map.on("click",e=>setPickup(e.latlng.lat,e.latlng.lng));setTimeout(()=>map.invalidateSize(),250);}
  function setPickup(lat,lon){if(marker)map.removeLayer(marker);marker=L.marker([lat,lon]).addTo(map);map.setView([lat,lon],14);byId("pickup").value=lat.toFixed(5)+", "+lon.toFixed(5);}
