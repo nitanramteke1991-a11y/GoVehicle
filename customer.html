@@ -17,6 +17,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="firebase-config.js"></script><script src="booking-model.js"></script><script src="app.js?v=20261215h"></script>
 <script>
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".gv-tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".gv-page").forEach(x=>x.classList.toggle("active",x.id==="page-"+b.dataset.tab));if(b.dataset.tab==="reports")setTimeout(()=>window.dispatchEvent(new Event("resize")),200);}));
-document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>{const t=document.querySelector('[data-tab="'+b.dataset.goto+'"]');if(t)t.click();if(b.dataset.service)document.getElementById("service").value=b.dataset.service;}));
+document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>{const t=document.querySelector('[data-tab="'+b.dataset.goto+'"]');if(t)t.click();if(b.dataset.service){const service=document.getElementById("service");service.value=b.dataset.service;service.dispatchEvent(new Event("change"));}}));
 document.getElementById("profileLogout").addEventListener("click",()=>document.getElementById("logout").click());
 </script></body></html>
