@@ -1,0 +1,104 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails,
+} = require('@firebase/rules-unit-testing');
+const {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  serverTimestamp,
+  Timestamp,
+} = require('firebase/firestore');
+
+const projectId = 'demo-govehicle';
+let env;
+
+test.before(async () => {
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: {
+      rules: fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8'),
+    },
+  });
+});
+
+test.beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users', 'driver-online'), {
+      uid: 'driver-online', email: 'online@example.com', role: 'driver', isOnline: true,
+    });
+    await setDoc(doc(db, 'users', 'driver-offline'), {
+      uid: 'driver-offline', email: 'offline@example.com', role: 'driver', isOnline: false,
+    });
+    await setDoc(doc(db, 'bookings', 'pending-1'), {
+      customerId: 'customer-1',
+      customerEmail: 'customer@example.com',
+      status: 'pending',
+      assignedDriverId: null,
+      pickup: 'Gondpipari',
+      drop: 'Chandrapur',
+    });
+  });
+});
+
+test.after(async () => {
+  if (env) await env.cleanup();
+});
+
+test('customer can create a booking only for their own account', async () => {
+  const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(db, 'bookings', 'customer-booking'), {
+    customerId: 'customer-1',
+    customerEmail: 'customer@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+  }));
+});
+
+test('customer cannot forge driver-owned fields in a new booking', async () => {
+  const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(setDoc(doc(db, 'bookings', 'forged-booking'), {
+    customerId: 'customer-1',
+    customerEmail: 'customer@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    driverEmail: 'attacker@example.com',
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+  }));
+});
+
+test('only online drivers can read unassigned pending bookings', async () => {
+  const onlineDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const offlineDb = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  await assertSucceeds(getDoc(doc(onlineDb, 'bookings', 'pending-1')));
+  await assertFails(getDoc(doc(offlineDb, 'bookings', 'pending-1')));
+});
+
+test('only an online driver can accept an unassigned pending booking', async () => {
+  const onlineDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const offlineDb = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(onlineDb, 'bookings', 'pending-1'), {
+    status: 'accepted',
+    assignedDriverId: 'driver-online',
+    driverEmail: 'online@example.com',
+    acceptedAt: Timestamp.now(),
+  }));
+  await assertFails(updateDoc(doc(offlineDb, 'bookings', 'pending-1'), {
+    status: 'accepted',
+    assignedDriverId: 'driver-offline',
+    driverEmail: 'offline@example.com',
+    acceptedAt: serverTimestamp(),
+  }));
+});
