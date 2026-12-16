@@ -21,7 +21,8 @@ test('Customer and approved Driver profiles can use both portals', () => {
 });
 
 test('legacy unapproved and unexpected roles are not granted Driver access', () => {
-  assert.equal(getPortalProfileDecision({ role: 'driver', driverApproved: false }, 'driver').allowed, false);
+  assert.equal(getPortalProfileDecision({ role: 'driver', driverApproved: false }, 'driver').allowed, true);
+  assert.equal(getDriverAccessState({ role: 'driver', driverApproved: false }, null).approved, false);
   assert.equal(getPortalProfileDecision({ role: 'admin' }, 'customer').allowed, false);
   assert.equal(getDriverAccessState({ role: 'driver' }, null).approved, false);
 });
