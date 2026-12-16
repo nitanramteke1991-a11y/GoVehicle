@@ -134,15 +134,15 @@ test('applicant may submit and read only their own pending driver application', 
   await assertSucceeds(setDoc(application, {
     ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com',
     name: 'Applicant', phone: '9876543210', registration: 'MH34AB1234',
-    vehicleType: 'Sedan', capacity: '4 seats', status: 'pending',
+    vehicleType: 'Sedan', capacity: '4 seats', status: 'pending', createdAt: serverTimestamp(),
   }));
   await assertSucceeds(getDoc(application));
   await assertFails(updateDoc(application, { status: 'approved' }));
   await assertFails(setDoc(doc(db, 'driverApplications', 'forged'), {
-    ownerUid: 'someone-else', applicantEmail: 'applicant@example.com', status: 'pending',
+    ownerUid: 'someone-else', applicantEmail: 'applicant@example.com', status: 'pending', createdAt: serverTimestamp(),
   }));
   await assertFails(setDoc(doc(db, 'driverApplications', 'approved-at-create'), {
-    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', status: 'approved',
+    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', status: 'approved', createdAt: serverTimestamp(),
   }));
 });
 
@@ -164,7 +164,7 @@ test('only approved online drivers may access pending bookings', async () => {
 test('only an Admin may review driver applications', async () => {
   const applicant = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).firestore();
   await assertSucceeds(setDoc(doc(applicant, 'driverApplications', 'application-1'), {
-    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', status: 'pending',
+    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', status: 'pending', createdAt: serverTimestamp(),
   }));
   const ordinary = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   await assertFails(updateDoc(doc(ordinary, 'driverApplications', 'application-1'), { status: 'approved' }));
