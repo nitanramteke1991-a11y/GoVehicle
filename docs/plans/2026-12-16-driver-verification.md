@@ -92,25 +92,27 @@ git commit -m "fix: require admin approval for driver access"
 ### Task 2: Make the Driver portal submit applications without changing Customer identity
 
 **Files:**
+- Create: `driver-application.js` (pure portal/access decision helpers)
 - Modify: `app.js`
 - Modify: `driver.html`
-- Modify: `tests/driver-application.test.js` (create; pure workflow/model tests using the repository's Node test runner)
+- Modify: `customer.html`
+- Test: `tests/driver-application.test.js`
 
 **Interfaces:**
 - Consumes: Firebase Auth current user; existing `users/{uid}` Customer profile; Firestore `driverApplications` collection.
-- Produces: an application document with `ownerUid`, `applicantEmail`, applicant name, phone, vehicle registration, vehicle type, capacity, `status: "pending"`, and server-created submission timestamp.
-- UI status: pending applicants see application status and cannot use Online/Offline or booking actions.
+- Produces: `driver-application.js` pure helpers `getPortalProfileDecision(profile, portalRole)` and `getDriverAccessState(profile, application)`; an application document with `ownerUid`, `applicantEmail`, applicant name, phone, vehicle registration, vehicle type, capacity, `status: "pending"`, and server-created submission timestamp.
+- UI status: pending applicants see application status and cannot use Online/Offline or booking actions. Approved Drivers may also continue using the Customer portal with the same Gmail.
 
 - [ ] **Step 1: Add focused failing application workflow tests**
 
-Test the pure workflow decisions:
-1. A new Google user is initialized as Customer even when arriving from `driver.html`.
-2. An existing Customer profile is accepted by the Driver portal without changing its role.
-3. An existing approved Driver profile is accepted by the Driver portal.
-4. An existing unrelated/invalid profile role is not silently overwritten.
-5. A pending application is represented as pending and does not grant Driver access.
-6. A rejected application does not grant Driver access.
-7. Only a profile with both `role: "driver"` and `driverApproved: true` is treated as an approved Driver.
+Export the two pure functions from `driver-application.js` for both CommonJS tests and `window.GoVehicleDriverApplication`. Test:
+1. `getPortalProfileDecision(null, "driver")` chooses Customer as the initial profile role.
+2. An existing Customer profile is accepted on both Customer and Driver portals without changing its role.
+3. An existing approved Driver profile is accepted on both portals.
+4. An unapproved legacy Driver profile is not granted Driver access and is not silently promoted.
+5. An unexpected profile role is rejected rather than overwritten.
+6. A pending or rejected application returns a non-approved access state.
+7. Only a profile with both `role: "driver"` and `driverApproved: true` returns approved Driver access.
 
 - [ ] **Step 2: Verify the relevant failures**
 
@@ -120,8 +122,9 @@ Expected: tests fail because the current auth listener creates a Driver-role pro
 
 - [ ] **Step 3: Implement Customer-preserving Driver application submission**
 
-1. Change the shared auth listener so a missing non-Admin profile is created with `role: "customer"`, regardless of which non-Admin portal is open.
-2. On `driver.html`, allow an existing Customer profile; do not convert it to Driver. Continue to reject unexpected role values rather than overwriting them.
+1. Implement `getPortalProfileDecision(profile, portalRole)` and `getDriverAccessState(profile, application)` in `driver-application.js`; load this script before `app.js` on Customer and Driver pages.
+2. Change the shared auth listener so a missing non-Admin profile is created with `role: "customer"`, regardless of which non-Admin portal is open.
+3. On `driver.html`, allow an existing Customer profile; do not convert it to Driver. On `customer.html`, also allow an approved Driver profile so the same Gmail retains Customer booking access. Continue to reject unexpected roles and unapproved legacy Driver profiles rather than overwriting them.
 3. Change the existing Vehicle form submit action to create a new `driverApplications` document with the current user's UID/email and supplied form values, `status: "pending"`, and `createdAt: serverTimestamp()`.
 4. Before submission, read the current user's application documents and show an existing pending application's status instead of creating duplicate pending submissions.
 5. On portal load, fetch the current user's application(s), display the latest status, and distinguish: no application, pending, approved, rejected.
@@ -144,7 +147,7 @@ Expected: existing Customer booking tests and Firestore security tests pass; pen
 - [ ] **Step 6: Commit the passing deliverable**
 
 ```bash
-git add app.js driver.html tests/driver-application.test.js
+git add driver-application.js app.js driver.html customer.html tests/driver-application.test.js
 git commit -m "feat: submit driver applications from partner portal"
 ```
 
@@ -211,7 +214,7 @@ git commit -m "feat: add admin driver application review"
 
 **Files:**
 - Modify: `.github/workflows/firestore-rules-emulator.yml` only if the new test command needs to be added; otherwise retain the existing workflow.
-- Modify: `README.md` or create `docs/driver-verification-operations.md` for Admin review and rollout instructions.
+- Create: `docs/driver-verification-operations.md` for Admin review and rollout instructions.
 - Review: `firestore.rules`, `tests/firestore.rules.test.js`, `app.js`, `driver.html`, `admin.html`.
 
 **Interfaces:**
@@ -260,7 +263,7 @@ Expected: production Rules are considered deployed only after Firebase reports s
 - [ ] **Step 6: Commit the operations documentation**
 
 ```bash
-git add README.md docs/driver-verification-operations.md .github/workflows/firestore-rules-emulator.yml
+git add docs/driver-verification-operations.md .github/workflows/firestore-rules-emulator.yml
 git commit -m "docs: add driver verification rollout checklist"
 ```
 
