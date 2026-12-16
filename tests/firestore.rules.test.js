@@ -34,10 +34,10 @@ test.beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     await setDoc(doc(db, 'users', 'driver-online'), {
-      uid: 'driver-online', email: 'online@example.com', role: 'driver', isOnline: true,
+      uid: 'driver-online', email: 'online@example.com', role: 'driver', driverApproved: true, isOnline: true,
     });
     await setDoc(doc(db, 'users', 'driver-offline'), {
-      uid: 'driver-offline', email: 'offline@example.com', role: 'driver', isOnline: false,
+      uid: 'driver-offline', email: 'offline@example.com', role: 'driver', driverApproved: true, isOnline: false,
     });
     for (const id of ['pending-1', 'pending-2']) {
       await setDoc(doc(db, 'bookings', id), {
@@ -49,6 +49,11 @@ test.beforeEach(async () => {
         drop: 'Chandrapur',
       });
     }
+    await setDoc(doc(db, 'bookings', 'active-unapproved'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'unapproved-driver',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
   });
 });
 
@@ -102,5 +107,108 @@ test('only an online driver can accept an unassigned pending booking', async () 
     assignedDriverId: 'driver-offline',
     driverEmail: 'offline@example.com',
     acceptedAt: serverTimestamp(),
+  }));
+});
+
+
+test('new user profiles can only be created as customers', async () => {
+  const db = env.authenticatedContext('new-customer', { email: 'new@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(db, 'users', 'new-customer'), {
+    uid: 'new-customer', email: 'new@example.com', role: 'customer',
+  }));
+  const driverDb = env.authenticatedContext('self-driver', { email: 'new@example.com' }).firestore();
+  await assertFails(setDoc(doc(driverDb, 'users', 'self-driver'), {
+    uid: 'self-driver', email: 'new@example.com', role: 'driver', driverApproved: true,
+  }));
+});
+
+test('customer cannot promote their own profile to approved driver', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'customer-1'), {
+      uid: 'customer-1', email: 'customer@example.com', role: 'customer',
+    });
+  });
+  const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(updateDoc(doc(db, 'users', 'customer-1'), {
+    role: 'driver', driverApproved: true,
+  }));
+});
+
+test('applicant may submit and read only their own pending driver application', async () => {
+  const db = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).firestore();
+  const application = doc(db, 'driverApplications', 'applicant-1');
+  await assertSucceeds(setDoc(application, {
+    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com',
+    name: 'Applicant', phone: '9876543210', registration: 'MH34AB1234',
+    vehicleType: 'Sedan', capacity: '4 seats', status: 'pending', createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(application));
+  const other = env.authenticatedContext('other-user', { email: 'other@example.com' }).firestore();
+  await assertFails(getDoc(doc(other, 'driverApplications', 'applicant-1')));
+  await assertFails(updateDoc(application, { status: 'approved' }));
+  const completeApplication = {
+    applicantEmail: 'applicant@example.com', name: 'Applicant', phone: '9876543210',
+    registration: 'MH34AB1234', vehicleType: 'Sedan', capacity: '4 seats',
+    status: 'pending', createdAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(db, 'driverApplications', 'forged'), {
+    ...completeApplication, ownerUid: 'someone-else',
+  }));
+  await assertFails(setDoc(doc(db, 'driverApplications', 'approved-at-create'), {
+    ...completeApplication, ownerUid: 'applicant-1', status: 'approved',
+  }));
+});
+
+test('only approved online drivers may access pending bookings', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'unapproved-driver'), {
+      uid: 'unapproved-driver', email: 'unapproved@example.com',
+      role: 'driver', driverApproved: false, isOnline: true,
+    });
+  });
+  const db = env.authenticatedContext('unapproved-driver', { email: 'unapproved@example.com' }).firestore();
+  await assertFails(getDoc(doc(db, 'bookings', 'pending-1')));
+  await assertFails(updateDoc(doc(db, 'bookings', 'pending-1'), {
+    status: 'accepted', assignedDriverId: 'unapproved-driver',
+    driverEmail: 'unapproved@example.com', acceptedAt: Timestamp.now(),
+  }));
+});
+
+test('only an Admin may review applications and promote the applicant profile', async () => {
+  const applicant = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(applicant, 'driverApplications', 'application-1'), {
+    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', name: 'Applicant', phone: '9876543210', registration: 'MH34AB1234', vehicleType: 'Sedan', capacity: '4 seats', status: 'pending', createdAt: serverTimestamp(),
+  }));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'applicant-1'), {
+      uid: 'applicant-1', email: 'applicant@example.com', role: 'customer', isOnline: false,
+    });
+  });
+  const ordinary = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(updateDoc(doc(ordinary, 'driverApplications', 'application-1'), { status: 'approved' }));
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertSucceeds(updateDoc(doc(admin, 'driverApplications', 'application-1'), {
+    status: 'approved', reviewedBy: 'admin-1', reviewedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(admin, 'users', 'applicant-1'), {
+    role: 'driver', driverApproved: true, isOnline: false,
+  }));
+});
+
+
+test('unapproved legacy driver cannot update trip GPS or status', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'unapproved-driver'), {
+      uid: 'unapproved-driver', email: 'unapproved@example.com',
+      role: 'driver', isOnline: false,
+    });
+  });
+  const db = env.authenticatedContext('unapproved-driver', { email: 'unapproved@example.com' }).firestore();
+  await assertFails(getDoc(doc(db, 'bookings', 'active-unapproved')));
+  await assertFails(updateDoc(doc(db, 'bookings', 'active-unapproved'), {
+    driverLocation: { lat: 19.9, lng: 79.3 }, driverLocationUpdatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(db, 'bookings', 'active-unapproved'), {
+    status: 'started', updatedAt: serverTimestamp(),
   }));
 });
