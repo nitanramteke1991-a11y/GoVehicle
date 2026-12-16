@@ -116,7 +116,8 @@ test('new user profiles can only be created as customers', async () => {
   await assertSucceeds(setDoc(doc(db, 'users', 'new-customer'), {
     uid: 'new-customer', email: 'new@example.com', role: 'customer',
   }));
-  await assertFails(setDoc(doc(db, 'users', 'self-driver'), {
+  const driverDb = env.authenticatedContext('self-driver', { email: 'new@example.com' }).firestore();
+  await assertFails(setDoc(doc(driverDb, 'users', 'self-driver'), {
     uid: 'self-driver', email: 'new@example.com', role: 'driver', driverApproved: true,
   }));
 });
@@ -142,12 +143,19 @@ test('applicant may submit and read only their own pending driver application', 
     vehicleType: 'Sedan', capacity: '4 seats', status: 'pending', createdAt: serverTimestamp(),
   }));
   await assertSucceeds(getDoc(application));
+  const other = env.authenticatedContext('other-user', { email: 'other@example.com' }).firestore();
+  await assertFails(getDoc(doc(other, 'driverApplications', 'applicant-1')));
   await assertFails(updateDoc(application, { status: 'approved' }));
+  const completeApplication = {
+    applicantEmail: 'applicant@example.com', name: 'Applicant', phone: '9876543210',
+    registration: 'MH34AB1234', vehicleType: 'Sedan', capacity: '4 seats',
+    status: 'pending', createdAt: serverTimestamp(),
+  };
   await assertFails(setDoc(doc(db, 'driverApplications', 'forged'), {
-    ownerUid: 'someone-else', applicantEmail: 'applicant@example.com', status: 'pending', createdAt: serverTimestamp(),
+    ...completeApplication, ownerUid: 'someone-else',
   }));
   await assertFails(setDoc(doc(db, 'driverApplications', 'approved-at-create'), {
-    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', status: 'approved', createdAt: serverTimestamp(),
+    ...completeApplication, ownerUid: 'applicant-1', status: 'approved',
   }));
 });
 
