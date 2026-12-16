@@ -161,15 +161,23 @@ test('only approved online drivers may access pending bookings', async () => {
   }));
 });
 
-test('only an Admin may review driver applications', async () => {
+test('only an Admin may review applications and promote the applicant profile', async () => {
   const applicant = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).firestore();
   await assertSucceeds(setDoc(doc(applicant, 'driverApplications', 'application-1'), {
     ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', status: 'pending', createdAt: serverTimestamp(),
   }));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'applicant-1'), {
+      uid: 'applicant-1', email: 'applicant@example.com', role: 'customer', isOnline: false,
+    });
+  });
   const ordinary = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   await assertFails(updateDoc(doc(ordinary, 'driverApplications', 'application-1'), { status: 'approved' }));
   const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
   await assertSucceeds(updateDoc(doc(admin, 'driverApplications', 'application-1'), {
     status: 'approved', reviewedBy: 'admin-1', reviewedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(admin, 'users', 'applicant-1'), {
+    role: 'driver', driverApproved: true, isOnline: false,
   }));
 });
