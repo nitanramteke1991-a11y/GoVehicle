@@ -169,7 +169,7 @@ test('only approved online drivers may access pending bookings', async () => {
 test('only an Admin may review applications and promote the applicant profile', async () => {
   const applicant = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).firestore();
   await assertSucceeds(setDoc(doc(applicant, 'driverApplications', 'application-1'), {
-    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', status: 'pending', createdAt: serverTimestamp(),
+    ownerUid: 'applicant-1', applicantEmail: 'applicant@example.com', name: 'Applicant', phone: '9876543210', registration: 'MH34AB1234', vehicleType: 'Sedan', capacity: '4 seats', status: 'pending', createdAt: serverTimestamp(),
   }));
   await env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'users', 'applicant-1'), {
