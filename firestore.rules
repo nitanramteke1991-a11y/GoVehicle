@@ -13,7 +13,8 @@ service cloud.firestore {
     function isDriver() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver";
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverApproved == true;
     }
 
     function isOnlineDriver() {
@@ -26,8 +27,7 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
-        && (request.resource.data.role == "customer"
-            || request.resource.data.role == "driver");
+        && request.resource.data.role == "customer";
 
       allow read: if signedIn()
         && (request.auth.uid == uid || isAdmin());
@@ -43,6 +43,35 @@ service cloud.firestore {
               .hasOnly(["name", "phone", "registration", "vehicleType", "capacity", "isOnline", "updatedAt"]));
 
       allow delete: if isAdmin();
+    }
+
+    match /driverApplications/{applicationId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.applicantEmail == request.auth.token.email
+        && request.resource.data.status == "pending"
+        && request.resource.data.keys().hasAll([
+          "ownerUid", "applicantEmail", "name", "phone", "registration",
+          "vehicleType", "capacity", "status", "createdAt"
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.phone is string
+        && request.resource.data.registration is string
+        && request.resource.data.vehicleType is string
+        && request.resource.data.capacity is string;
+
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+
+      allow update: if isAdmin()
+        && resource.data.status == "pending"
+        && request.resource.data.status in ["approved", "rejected"]
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.applicantEmail == resource.data.applicantEmail
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status", "reviewedBy", "reviewedAt", "rejectionReason"]);
+
+      allow delete: if false;
     }
 
     match /bookings/{bookingId} {
