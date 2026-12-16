@@ -5,10 +5,12 @@
     if (!profile) return { allowed: true, createRole: "customer" };
     const role = profile.role;
     if (role === "customer") return { allowed: true, createRole: null };
-    if (role === "driver" && profile.driverApproved === true) {
-      return { allowed: true, createRole: null };
+    if (role === "driver") {
+      return profile.driverApproved === true
+        ? { allowed: true, createRole: null }
+        : { allowed: true, createRole: null, legacyUnapproved: true };
     }
-    return { allowed: false, createRole: null, reason: role === "driver" ? "legacy-unapproved" : "unsupported-role" };
+    return { allowed: false, createRole: null, reason: "unsupported-role" };
   }
 
   function getDriverAccessState(profile, application) {
