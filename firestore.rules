@@ -60,7 +60,7 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(["serviceType"])
             || (request.resource.data.keys().hasAll(["serviceType", "tripType", "bookingMode", "scheduleAt", "tripPlan", "returnAt", "stops", "goodsDetails"])
                 && request.resource.data.serviceType in ["ride", "goods"]
-                && request.resource.data.service == request.resource.data.serviceType
+                && request.resource.data["service"] == request.resource.data["serviceType"]
                 && request.resource.data.tripType in ["local", "outstation"]
                 && request.resource.data.bookingMode in ["now", "scheduled"]
                 && request.resource.data.tripPlan in ["one_way", "round_trip", "multi_city"]
