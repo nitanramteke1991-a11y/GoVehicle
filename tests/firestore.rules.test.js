@@ -204,6 +204,7 @@ test('unapproved legacy driver cannot update trip GPS or status', async () => {
     });
   });
   const db = env.authenticatedContext('unapproved-driver', { email: 'unapproved@example.com' }).firestore();
+  await assertFails(getDoc(doc(db, 'bookings', 'active-unapproved')));
   await assertFails(updateDoc(doc(db, 'bookings', 'active-unapproved'), {
     driverLocation: { lat: 19.9, lng: 79.3 }, driverLocationUpdatedAt: serverTimestamp(),
   }));
