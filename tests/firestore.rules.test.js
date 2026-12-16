@@ -49,6 +49,11 @@ test.beforeEach(async () => {
         drop: 'Chandrapur',
       });
     }
+    await setDoc(doc(db, 'bookings', 'active-unapproved'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'unapproved-driver',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
   });
 });
 
@@ -179,5 +184,22 @@ test('only an Admin may review applications and promote the applicant profile', 
   }));
   await assertSucceeds(updateDoc(doc(admin, 'users', 'applicant-1'), {
     role: 'driver', driverApproved: true, isOnline: false,
+  }));
+});
+
+
+test('unapproved legacy driver cannot update trip GPS or status', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'unapproved-driver'), {
+      uid: 'unapproved-driver', email: 'unapproved@example.com',
+      role: 'driver', isOnline: false,
+    });
+  });
+  const db = env.authenticatedContext('unapproved-driver', { email: 'unapproved@example.com' }).firestore();
+  await assertFails(updateDoc(doc(db, 'bookings', 'active-unapproved'), {
+    driverLocation: { lat: 19.9, lng: 79.3 }, driverLocationUpdatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(db, 'bookings', 'active-unapproved'), {
+    status: 'started', updatedAt: serverTimestamp(),
   }));
 });
