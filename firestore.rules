@@ -68,6 +68,8 @@ service cloud.firestore {
         && request.resource.data.status in ["approved", "rejected"]
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.applicantEmail == resource.data.applicantEmail
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt is timestamp
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(["status", "reviewedBy", "reviewedAt", "rejectionReason"]);
 
