@@ -114,7 +114,7 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (signedIn()
             && (resource.data.customerId == request.auth.uid
-                || resource.data.assignedDriverId == request.auth.uid
+                || (isDriver() && resource.data.assignedDriverId == request.auth.uid)
                 || (isOnlineDriver() && resource.data.status == "pending")));
 
       // Only an online driver may claim an unassigned pending booking.
