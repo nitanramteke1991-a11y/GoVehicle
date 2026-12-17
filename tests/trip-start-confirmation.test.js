@@ -74,4 +74,3 @@ test('Customer and Driver portals wire explicit request, confirm, decline, and s
   assert.match(app, /respondTripStart/);
   assert.match(app, /requestTripStart/);
 });
-
