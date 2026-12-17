@@ -12,6 +12,16 @@
     mr: ['परवा'], hi: ['परसों'], en: ['day after tomorrow'], gu: ['પરમદિવસે'], kn: ['ನಾಡಿದ್ದು'], te: ['ఎల్లుండి'], ta: ['நாளை மறுநாள்'], bn: ['পরশু']
   };
   const GOODS_WORDS = ['मालवाहतूक', 'माल', 'सामान', 'goods', 'cargo', 'સામાન', 'ಸರಕು', 'సరుకు', 'சரக்கு', 'পণ্য'];
+  const MESSAGES = {
+    mr: { empty: 'कृपया प्रवासाचे ठिकाण आणि तारीख लिहा.', ready: 'प्रवासाचा मार्ग ओळखला. तपशील तपासून आवश्यक माहिती पूर्ण करा.', route: 'Pickup आणि Destination स्पष्ट लिहा. उदाहरण: गोंडपिपरीवरून चंद्रपूरला.', needTime: 'प्रवासाची वेळही निवडा.', needDate: 'वेळ समजली; तारीख निवडा.', confirm: 'मार्ग व अंतर तपासा; बुकिंग तुम्ही स्वतः सबमिट करा.' },
+    hi: { empty: 'कृपया यात्रा का स्थान और तारीख लिखें।', ready: 'यात्रा का मार्ग समझ आया। विवरण जाँचकर बाकी जानकारी भरें।', route: 'Pickup और Destination स्पष्ट लिखें। उदाहरण: गोंडपिपरी से चंद्रपुर।', needTime: 'यात्रा का समय भी चुनें।', needDate: 'समय समझ आया; तारीख चुनें।', confirm: 'मार्ग और दूरी जाँचें; बुकिंग आप स्वयं सबमिट करें।' },
+    en: { empty: 'Please enter your pickup, destination and travel date.', ready: 'Route understood. Review the details and complete any missing information.', route: 'Please clearly enter pickup and destination. Example: from Gondpipari to Chandrapur.', needTime: 'Please choose a travel time too.', needDate: 'Time understood; please choose a date.', confirm: 'Check the route and distance; submit the booking yourself.' },
+    gu: { empty: 'કૃપા કરીને મુસાફરીનું સ્થળ અને તારીખ લખો.', ready: 'માર્ગ સમજાયો. વિગતો તપાસો અને બાકી માહિતી ભરો.', route: 'Pickup અને Destination સ્પષ્ટ લખો.', needTime: 'મુસાફરીનો સમય પણ પસંદ કરો.', needDate: 'સમય સમજાયો; તારીખ પસંદ કરો.', confirm: 'માર્ગ અને અંતર તપાસો; બુકિંગ તમે જ સબમિટ કરો.' },
+    kn: { empty: 'ದಯವಿಟ್ಟು ಪ್ರಯಾಣದ ಸ್ಥಳ ಮತ್ತು ದಿನಾಂಕ ನಮೂದಿಸಿ.', ready: 'ಮಾರ್ಗ ಅರ್ಥವಾಗಿದೆ. ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.', route: 'Pickup ಮತ್ತು Destination ಸ್ಪಷ್ಟವಾಗಿ ನಮೂದಿಸಿ.', needTime: 'ಪ್ರಯಾಣದ ಸಮಯವನ್ನೂ ಆಯ್ಕೆಮಾಡಿ.', needDate: 'ಸಮಯ ಅರ್ಥವಾಗಿದೆ; ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ.', confirm: 'ಮಾರ್ಗ ಮತ್ತು ದೂರ ಪರಿಶೀಲಿಸಿ; ಬುಕಿಂಗ್ ನೀವೇ ಸಲ್ಲಿಸಿ.' },
+    te: { empty: 'దయచేసి ప్రయాణ స్థలం మరియు తేదీని నమోదు చేయండి.', ready: 'మార్గం అర్థమైంది. వివరాలను తనిఖీ చేయండి.', route: 'Pickup మరియు Destination స్పష్టంగా నమోదు చేయండి.', needTime: 'ప్రయాణ సమయాన్ని కూడా ఎంచుకోండి.', needDate: 'సమయం అర్థమైంది; తేదీ ఎంచుకోండి.', confirm: 'మార్గం మరియు దూరాన్ని తనిఖీ చేసి బుకింగ్‌ను మీరే సమర్పించండి.' },
+    ta: { empty: 'பயண இடம் மற்றும் தேதியை உள்ளிடவும்.', ready: 'பாதை புரிந்தது. விவரங்களைச் சரிபார்க்கவும்.', route: 'Pickup மற்றும் Destination தெளிவாக உள்ளிடவும்.', needTime: 'பயண நேரத்தையும் தேர்ந்தெடுக்கவும்.', needDate: 'நேரம் புரிந்தது; தேதியைத் தேர்ந்தெடுக்கவும்.', confirm: 'பாதை மற்றும் தூரத்தைச் சரிபார்த்து முன்பதிவை நீங்களே சமர்ப்பிக்கவும்.' },
+    bn: { empty: 'অনুগ্রহ করে যাত্রার স্থান ও তারিখ লিখুন।', ready: 'রুট বোঝা গেছে। বিবরণ যাচাই করে বাকি তথ্য পূরণ করুন।', route: 'Pickup এবং Destination স্পষ্টভাবে লিখুন।', needTime: 'যাত্রার সময়ও নির্বাচন করুন।', needDate: 'সময় বোঝা গেছে; তারিখ নির্বাচন করুন।', confirm: 'রুট ও দূরত্ব যাচাই করে বুকিং নিজে জমা দিন।' }
+  };
 
   function languageCode(language) {
     const code = String(language || 'mr').toLowerCase().split(/[-_]/)[0];
@@ -113,7 +123,8 @@
     const raw = String(text || '').trim();
     const code = languageCode(language);
     const current = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
-    if (!raw) return { pickup: '', drop: '', date: '', time: '', service: 'ride', bookingMode: 'now', suggestedVehicle: 'Sedan', readyToFill: false, readyToBook: false, missingFields: ['pickup', 'drop'], message: 'कृपया प्रवासाचे ठिकाण आणि तारीख लिहा.' };
+    const messages = MESSAGES[code] || MESSAGES.mr;
+    if (!raw) return { pickup: '', drop: '', date: '', time: '', service: 'ride', bookingMode: 'now', suggestedVehicle: 'Sedan', readyToFill: false, readyToBook: false, missingFields: ['pickup', 'drop'], message: messages.empty };
 
     const route = parseRoute(raw, code);
     const date = findDate(raw, code, current);
@@ -124,9 +135,9 @@
     if (!route.drop) missingFields.push('drop');
     if (date && !time) missingFields.push('time');
     const readyToFill = Boolean(route.pickup && route.drop);
-    let message = readyToFill ? 'प्रवासाचा मार्ग ओळखला. तपशील तपासून आवश्यक माहिती पूर्ण करा.' : 'Pickup आणि Destination स्पष्ट लिहा. उदाहरण: गोंडपिपरीवरून चंद्रपूरला.';
-    if (date && !time) message += ' प्रवासाची वेळही निवडा.';
-    if (time && !date) message += ' वेळ समजली; तारीख निवडा.';
+    let message = readyToFill ? messages.ready : messages.route;
+    if (date && !time) message += ' ' + messages.needTime;
+    if (time && !date) message += ' ' + messages.needDate;
     return {
       pickup: route.pickup, drop: route.drop, date, time, service,
       bookingMode: date ? 'scheduled' : 'now',
@@ -162,7 +173,7 @@
       }
       const vehicle = doc.getElementById('vehicle');
       if (vehicle && Array.from(vehicle.options).some(option => option.value === result.suggestedVehicle || option.textContent === result.suggestedVehicle)) vehicle.value = result.suggestedVehicle;
-      if (output) output.textContent = result.message + (result.readyToFill ? ' आता मार्ग व अंतर तपासा; बुकिंग तुम्ही स्वतः सबमिट करा.' : '');
+      if (output) output.textContent = result.message + (result.readyToFill ? ' ' + (MESSAGES[languageCode(language)] || MESSAGES.mr).confirm : '');
     });
   }
 
