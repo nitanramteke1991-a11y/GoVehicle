@@ -423,3 +423,32 @@ test('stale, declined, cancelled, or reassigned start requests cannot authorize 
     }));
   }
 });
+
+
+test('only Admin can read SOS alerts', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'sosAlerts', 'sos-private'), {
+      ownerUid: 'customer-1', userRole: 'customer', contactName: 'Emergency Contact',
+      contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(),
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertFails(getDoc(doc(customer, 'sosAlerts', 'sos-private')));
+  await assertFails(getDoc(doc(driver, 'sosAlerts', 'sos-private')));
+  await assertSucceeds(getDoc(doc(admin, 'sosAlerts', 'sos-private')));
+});
+
+test('users cannot change another account emergency contact profile fields', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'customer-1'), {
+      uid: 'customer-1', email: 'customer@example.com', role: 'customer',
+      emergencyContactName: 'Family', emergencyContactPhone: '9876543210',
+    });
+  });
+  const other = env.authenticatedContext('other-user', { email: 'other@example.com' }).firestore();
+  await assertFails(updateDoc(doc(other, 'users', 'customer-1'), {
+    emergencyContactName: 'Changed', emergencyContactPhone: '9123456780',
+  }));
+});
