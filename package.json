@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node --test tests/booking-platform.test.js tests/driver-application.test.js tests/environment-config.test.js tests/test-admin-script.test.js tests/fare-pricing.test.js tests/place-geocoding.test.js tests/live-tracking.test.js tests/admin-booking-details.test.js tests/share-ride.test.js tests/return-ride.test.js",
+    "test": "node --test tests/booking-platform.test.js tests/driver-application.test.js tests/environment-config.test.js tests/test-admin-script.test.js tests/fare-pricing.test.js tests/place-geocoding.test.js tests/live-tracking.test.js tests/admin-booking-details.test.js tests/share-ride.test.js tests/return-ride.test.js tests/safety-sos.test.js tests/sos-notification.test.js",
     "test:share-ride": "node --test tests/share-ride.test.js",
     "test:rules": "firebase emulators:exec --project demo-govehicle --only firestore \"node --test tests/firestore.rules.test.js\""
   },
