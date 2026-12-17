@@ -102,7 +102,7 @@ class MainActivity : AppCompatActivity() {
                 null
             }
             status.text = if (signInException is ApiException) {
-                "Google Login अयशस्वी (कोड ${signInException.statusCode}): ${signInException.status.message ?: "तपशील उपलब्ध नाही"}. Firebase SHA-1/OAuth सेटिंग तपासा."
+                "Google Login अयशस्वी (कोड ${signInException.statusCode}): ${signInException.status.statusMessage ?: "तपशील उपलब्ध नाही"}. Firebase SHA-1/OAuth सेटिंग तपासा."
             } else {
                 "Google Login पूर्ण झाले नाही (resultCode=$resultCode). Firebase मधील SHA-1/OAuth सेटिंग तपासणे आवश्यक आहे."
             }
@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             auth.signInWithCredential(credential).addOnSuccessListener { updateStatus() }
                 .addOnFailureListener { status.text = "Firebase Login अयशस्वी: ${it.localizedMessage ?: it.javaClass.simpleName}" }
         } catch (e: Exception) {
-            val detail = if (e is ApiException) "कोड ${e.statusCode}: ${e.status.message}" else e.localizedMessage
+            val detail = if (e is ApiException) "कोड ${e.statusCode}: ${e.status.statusMessage}" else e.localizedMessage
             status.text = "Google Login अयशस्वी: ${detail ?: e.javaClass.simpleName}"
         }
     }
