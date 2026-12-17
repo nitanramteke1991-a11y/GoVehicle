@@ -59,7 +59,7 @@ test('SOS consent and success copy never claim automatic contact or emergency no
  assert.match(safety,/Emergency Contact ला SMS\\/WhatsApp आपोआप/i);
  assert.match(safety,/112 वर कॉल आपोआप/i);
  assert.match(safety,/SOS अलर्ट Admin कडे नोंदवला/);
- assert.match(safety,/लोकेशन उपलब्ध नसले तरी|GPS उपलब्ध नसले तरी/);
+ assert.match(safety,/if\\(!navigator\\.geolocation\\)return resolve\\(null\\)/);
 });
 
 test('SOS location is best-effort and Admin map link is restricted to valid coordinates',()=>{
