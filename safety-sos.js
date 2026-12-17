@@ -41,7 +41,8 @@
      const emergencyName=byId('sosEmergencyName')?.value.trim()||contact.name;
      const emergencyPhone=byId('sosEmergencyPhone')?.value.trim()||contact.phone;
      if(role==='customer'&&(!emergencyName||!phoneOk(emergencyPhone)))return set(statusId,'आधी Emergency Contact नाव व 10 अंकी नंबर सेव्ह करा.');
-     const confirmed=window.confirm('तुमचा SOS अलर्ट GoVehicle Admin कडे पाठवायचा आहे का?');
+     if(!emergencyName||!phoneOk(emergencyPhone))return set(statusId,'आधी Emergency Contact नाव व 10 अंकी नंबर सेव्ह करा.');
+     const confirmed=window.confirm('तुमचा SOS अलर्ट GoVehicle Admin आणि Emergency Contact कडे पाठवायचा आहे का?');
      if(!confirmed)return;
      button.disabled=true;set(statusId,'लोकेशन आणि SOS अलर्ट पाठवत आहे…');
      try{
@@ -55,7 +56,7 @@
          accountEmail:current.email||'',contactName:finalName,contactPhone:finalPhone,
          location:location,status:'open',createdAt:firebase.firestore.FieldValue.serverTimestamp()
        });
-       set(statusId,'SOS अलर्ट Admin कडे पाठवला. तातडीच्या मदतीसाठी 112 वरही कॉल करा.');
+       set(statusId,'SOS अलर्ट Admin कडे नोंदवला. Emergency Contact साठी SMS पाठवण्याची विनंती केली आहे; SMS पोहोचण्यास विलंब होऊ शकतो. तातडीच्या मदतीसाठी 112 वरही कॉल करा.');
      }catch(e){set(statusId,'SOS पाठवता आला नाही: '+e.message+' — आवश्यक असल्यास 112 वर कॉल करा.');}
      finally{button.disabled=false;}
    }
