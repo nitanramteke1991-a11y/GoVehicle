@@ -10,6 +10,7 @@ test('detects supported languages from browser language tags and falls back safe
   assert.equal(language.detectLanguage(['en-US']), 'en');
   assert.equal(language.detectLanguage(['te-IN']), 'te');
   assert.equal(language.detectLanguage(['fr-FR']), 'en');
+  assert.equal(language.detectLanguage(['fr-FR', 'mr-IN']), 'mr');
 });
 
 test('uses a saved language preference before browser detection', () => {
