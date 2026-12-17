@@ -22,6 +22,14 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isOnline == true;
     }
 
+    match /fareSettings/{settingId} {
+      // Signed-in customers and drivers may read published fare settings.
+      allow read: if signedIn();
+      // Only an authenticated Admin custom claim may publish or change fare settings.
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
