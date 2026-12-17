@@ -75,7 +75,7 @@
          const mapLink=loc&&Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)?'https://maps.google.com/?q='+encodeURIComponent(loc.lat+','+loc.lng):'';
          const contact=x.contactPhone?'<a href="tel:'+String(x.contactPhone).replace(/[^0-9+]/g,'')+'">कॉल करा: '+escapeHtml(x.contactPhone)+'</a>':'Emergency Contact नंबर उपलब्ध नाही';
          const map=mapLink?'<a target="_blank" rel="noopener" href="'+mapLink+'">लोकेशन नकाशावर पहा</a>':'GPS लोकेशन उपलब्ध नाही';
-         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+contact+'</p><p>'+map+'</p><p>स्थिती: '+escapeHtml(x.status||'open')+'</p><button class="btn secondary" data-sos-ack="'+doc.id+'">Acknowledged</button> <button class="btn" data-sos-resolve="'+doc.id+'">Resolved</button></article>';
+         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+contact+'</p><p>'+map+'</p><p>स्थिती: '+escapeHtml(x.status||'open')+'</p><p>Emergency Contact SMS: '+escapeHtml(x.smsStatus||'प्रक्रिया सुरू / प्रतीक्षेत')+(x.smsError?' · '+escapeHtml(x.smsError):'')+'</p><button class="btn secondary" data-sos-ack="'+doc.id+'">Acknowledged</button> <button class="btn" data-sos-resolve="'+doc.id+'">Resolved</button></article>';
        }).join('');
        host.querySelectorAll('[data-sos-ack],[data-sos-resolve]').forEach(button=>button.onclick=async()=>{
          const status=button.hasAttribute('data-sos-ack')?'acknowledged':'resolved';
