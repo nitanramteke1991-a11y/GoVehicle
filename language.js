@@ -87,7 +87,7 @@
     if (Object.prototype.hasOwnProperty.call(dictionary, htmlEntitySource)) return dictionary[htmlEntitySource].replace(/&#10;/g, '\n');
     // Translate known full phrases inside dynamic status strings while preserving IDs, names and numbers.
     let output = source;
-    Object.keys(dictionary).filter(key => key.length >= 18 && output.includes(key))
+    Object.keys(dictionary).filter(key => key.length >= 8 && output.includes(key))
       .sort((a, b) => b.length - a.length)
       .forEach(key => { output = output.split(key).join(dictionary[key]); });
     return output;
