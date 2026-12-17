@@ -99,6 +99,7 @@ test('translates dynamic status messages while preserving variable details', () 
     'पहले Google से लॉगिन करें।'
   );
   assert.equal(language.translateUiText('A user-entered village name', 'en'), 'A user-entered village name');
+  assert.equal(language.translateUiText('उदा. Warora\nBhadravati', 'en'), 'e.g. Warora\nBhadravati');
 });
 
 test('covers Marathi placeholders and accessibility labels in all portal pages', () => {
