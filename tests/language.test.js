@@ -75,12 +75,12 @@ test('covers all visible Marathi portal copy in Customer, Driver and Admin HTML'
   const translations = require('../ui-translations.js').dictionaries;
   for (const page of ['customer.html', 'driver.html', 'admin.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8')
-      .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')
-      .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')
-      .replace(/<!--[\\s\\S]*?-->/g, ' ');
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ');
     const textNodes = [...html.matchAll(/>([^<>]+)</g)]
-      .map(match => match[1].replace(/\\s+/g, ' ').trim())
-      .filter(value => value && /[\\u0900-\\u097F]/.test(value));
+      .map(match => match[1].replace(/\s+/g, ' ').trim())
+      .filter(value => value && /[\u0900-\u097F]/.test(value));
     for (const value of new Set(textNodes)) {
       for (const code of ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']) {
         assert.ok(translations[code][value], page + ' has untranslated copy: ' + value + ' (' + code + ')');
@@ -105,9 +105,9 @@ test('covers Marathi placeholders and accessibility labels in all portal pages',
   const translations = require('../ui-translations.js').dictionaries;
   for (const page of ['customer.html', 'driver.html', 'admin.html']) {
     const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
-    const attributes = [...html.matchAll(/\\b(?:placeholder|title|aria-label)=["']([^"']+)["']/g)]
+    const attributes = [...html.matchAll(/\b(?:placeholder|title|aria-label)=["']([^"']+)["']/g)]
       .map(match => match[1])
-      .filter(value => /[\\u0900-\\u097F]/.test(value));
+      .filter(value => /[\u0900-\u097F]/.test(value));
     for (const value of new Set(attributes)) {
       for (const code of ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']) {
         assert.ok(translations[code][value], page + ' has untranslated attribute: ' + value + ' (' + code + ')');
