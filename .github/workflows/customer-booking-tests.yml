@@ -16,6 +16,8 @@ jobs:
           node-version: 22
       - run: npm test
       - run: node --check app.js
+      - run: node --check share-ride.js
+      - run: node --check share-ride-app.js
       - run: node --check booking-model.js
       - run: node --check fare-pricing.js
       - run: git diff --check origin/main...HEAD

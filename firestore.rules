@@ -84,6 +84,65 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+
+    // Driver-published routes for seat-based Share Ride.
+    match /rideOffers/{offerId} {
+      allow read: if signedIn();
+      allow create: if isDriver()
+        && request.resource.data.driverId == request.auth.uid
+        && request.resource.data.status == "open"
+        && request.resource.data.availableSeats is int
+        && request.resource.data.totalSeats is int
+        && request.resource.data.availableSeats == request.resource.data.totalSeats
+        && request.resource.data.totalSeats > 0
+        && request.resource.data.totalSeats <= 50
+        && request.resource.data.farePerSeat is number
+        && request.resource.data.farePerSeat > 0
+        && request.resource.data.route is list
+        && request.resource.data.route.size() >= 2
+        && request.resource.data.origin is string
+        && request.resource.data.destination is string;
+      allow update: if isAdmin()
+        || (isDriver()
+            && resource.data.driverId == request.auth.uid
+            && request.resource.data.driverId == resource.data.driverId
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["status", "updatedAt"])
+            && request.resource.data.status in ["open", "cancelled"])
+        || (signedIn()
+            && resource.data.status == "open"
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["availableSeats", "reservedSeats", "status", "lastSeatBookingId", "updatedAt"])
+            && request.resource.data.lastSeatBookingId is string
+            && getAfter(/databases/$(database)/documents/seatBookings/$(request.resource.data.lastSeatBookingId)).data.customerId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/seatBookings/$(request.resource.data.lastSeatBookingId)).data.offerId == offerId
+            && request.resource.data.availableSeats == resource.data.availableSeats - getAfter(/databases/$(database)/documents/seatBookings/$(request.resource.data.lastSeatBookingId)).data.seatCount
+            && request.resource.data.reservedSeats == resource.data.reservedSeats + getAfter(/databases/$(database)/documents/seatBookings/$(request.resource.data.lastSeatBookingId)).data.seatCount
+            && request.resource.data.availableSeats >= 0
+            && request.resource.data.status == (request.resource.data.availableSeats == 0 ? "full" : "open"));
+      allow delete: if isAdmin();
+    }
+
+    // Each seat reservation must atomically decrement the corresponding offer.
+    match /seatBookings/{seatBookingId} {
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == "pending"
+        && request.resource.data.seatCount is int
+        && request.resource.data.seatCount > 0
+        && request.resource.data.seatCount <= 50
+        && request.resource.data.offerId is string
+        && getAfter(/databases/$(database)/documents/rideOffers/$(request.resource.data.offerId)).data.lastSeatBookingId == seatBookingId
+        && get(/databases/$(database)/documents/rideOffers/$(request.resource.data.offerId)).data.availableSeats
+          - request.resource.data.seatCount
+          == getAfter(/databases/$(database)/documents/rideOffers/$(request.resource.data.offerId)).data.availableSeats
+        && getAfter(/databases/$(database)/documents/rideOffers/$(request.resource.data.offerId)).data.driverId == request.resource.data.driverId;
+      allow read: if isAdmin()
+        || (signedIn() && (resource.data.customerId == request.auth.uid || resource.data.driverId == request.auth.uid));
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
     match /bookings/{bookingId} {
       allow create: if signedIn()
         && request.resource.data.customerId == request.auth.uid

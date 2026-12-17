@@ -15,5 +15,7 @@ jobs:
       - run: npm install
       - run: npm test
       - run: node --check app.js
+      - run: node --check share-ride.js
+      - run: node --check share-ride-app.js
       - run: node --check driver-application.js
       - run: npm run test:rules
