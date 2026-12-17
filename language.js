@@ -175,13 +175,12 @@
     if (selectorLabel) selectorLabel.textContent = words.language;
     translateSubtree(doc, selected);
     observeTranslations(doc);
-    doc.dispatchEvent(new (root.Event || Event)('govehicle:languagechange', { detail: { language: selected } }));
   }
 
   function init(doc, win) {
     if (!doc || !win) return;
     const storage = (() => { try { return win.localStorage; } catch (_) { return null; } })();
-    let current = getPreferredLanguage(win.navigator && win.navigator.languages, storage);
+    let current = getPreferredLanguage(win.navigator && (win.navigator.languages && win.navigator.languages.length ? win.navigator.languages : [win.navigator.language]), storage);
     const host = doc.createElement('section');
     host.className = 'gv-language-switch card';
     host.innerHTML = '<label id="gvLanguageLabel" for="gvLanguageSelect">भाषा निवडा</label><select id="gvLanguageSelect" aria-label="Choose language"></select>';
