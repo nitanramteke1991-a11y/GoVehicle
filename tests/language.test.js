@@ -88,3 +88,38 @@ test('covers all visible Marathi portal copy in Customer, Driver and Admin HTML'
     }
   }
 });
+
+test('translates dynamic status messages while preserving variable details', () => {
+  assert.equal(
+    language.translateUiText('बुकिंग सेव्ह झाली नाही: NETWORK_ERROR', 'en'),
+    'Booking could not be saved: NETWORK_ERROR'
+  );
+  assert.equal(
+    language.translateUiText('आधी Google Login करा.', 'hi'),
+    'पहले Google से लॉगिन करें।'
+  );
+  assert.equal(language.translateUiText('A user-entered village name', 'en'), 'A user-entered village name');
+});
+
+test('covers Marathi placeholders and accessibility labels in all portal pages', () => {
+  const translations = require('../ui-translations.js').dictionaries;
+  for (const page of ['customer.html', 'driver.html', 'admin.html']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
+    const attributes = [...html.matchAll(/\\b(?:placeholder|title|aria-label)=["']([^"']+)["']/g)]
+      .map(match => match[1])
+      .filter(value => /[\\u0900-\\u097F]/.test(value));
+    for (const value of new Set(attributes)) {
+      for (const code of ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']) {
+        assert.ok(translations[code][value], page + ' has untranslated attribute: ' + value + ' (' + code + ')');
+      }
+    }
+  }
+});
+
+test('loads translation data before the language runtime in every portal', () => {
+  for (const page of ['customer.html', 'driver.html', 'admin.html']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
+    assert.ok(html.indexOf('ui-translations.js') >= 0);
+    assert.ok(html.indexOf('ui-translations.js') < html.indexOf('language.js'));
+  }
+});
