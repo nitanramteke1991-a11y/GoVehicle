@@ -1,7 +1,11 @@
 (function(){
  const byId=id=>document.getElementById(id), has=id=>!!byId(id), put=(id,v)=>{if(has(id))byId(id).textContent=v}, val=id=>has(id)?byId(id).value.trim():"";
  let auth=null,db=null,user=null,map=null,marker=null,routeLine=null,trackingMap=null,trackingMarker=null,customerUnsub=null,driverWatchId=null,routeInfo=null,adminMode=false;
+ const testMode=window.GV_ENVIRONMENT==="test";
  const ready=window.GV_FIREBASE_READY&&window.firebase;
+ const envBanner=byId("environmentBanner");
+ if(envBanner&&testMode){envBanner.hidden=false;envBanner.textContent="🧪 TEST MODE — स्वतंत्र चाचणी प्रोजेक्ट. येथे केलेली बुकिंग Live GoVehicle मध्ये जाणार नाही.";}
+ if(testMode&&!ready&&has("authStatus"))status("authStatus","Test Firebase कॉन्फिगरेशन तयार नाही. test-firebase-config.js मध्ये स्वतंत्र Test Project ची Web App माहिती भरा.");
  if(ready){try{if(!firebase.apps.length)firebase.initializeApp(window.GV_FIREBASE_CONFIG);auth=firebase.auth();db=firebase.firestore();}catch(e){console.error(e);}}
  function status(id,msg){put(id,msg)}
  function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
