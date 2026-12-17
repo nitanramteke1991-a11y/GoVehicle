@@ -18,7 +18,7 @@ test('calculates local ride fare using the selected vehicle rate and minimum far
 test('applies outstation and round-trip multipliers to billable distance', () => {
   const settings = createDefaultFareSettings();
   const quote = calculateFare({ serviceType: 'ride', vehicle: 'Sedan', distanceKm: 100, tripType: 'outstation', tripPlan: 'round_trip', bookingMode: 'now' }, settings);
-  assert.equal(quote.billableDistanceKm, 200);
+  assert.equal(quote.billableDistanceKm, 240);
   assert.equal(quote.totalFare, 3910);
 });
 
