@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c3a"><title>GoVehicle Customer</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></head>
+<html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c3a"><link rel="manifest" href="./manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>GoVehicle Customer</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></head>
 <body>
 <div id="environmentBanner" class="notice" hidden style="position:sticky;top:0;z-index:1000;background:#fff3cd;border:2px solid #d97706;color:#7c2d12;font-weight:700;text-align:center">TEST MODE</div>
 <header class="page-head"><a href="index.html">← GoVehicle Home</a><h1>GoVehicle</h1><p>तुमचा प्रवास, तुमच्या हातात.</p></header>
@@ -20,4 +20,4 @@
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".gv-tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".gv-page").forEach(x=>x.classList.toggle("active",x.id==="page-"+b.dataset.tab));if(b.dataset.tab==="reports")setTimeout(()=>window.dispatchEvent(new Event("resize")),200);}));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>{const t=document.querySelector('[data-tab="'+b.dataset.goto+'"]');if(t)t.click();if(b.dataset.service){const service=document.getElementById("service");service.value=b.dataset.service;service.dispatchEvent(new Event("change"));}}));
 document.getElementById("profileLogout").addEventListener("click",()=>document.getElementById("logout").click());
-</script></body></html>
+</script><script src="pwa-register.js"></script></body></html>
