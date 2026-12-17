@@ -210,7 +210,7 @@ service cloud.firestore {
                 || (isOnlineDriver() && resource.data.status == "pending")));
 
       // Admin may review booking data but cannot bypass customer approval to start a trip.
-      allow update: if (isAdmin() && request.resource.data.status != "started")
+      allow update: if (isAdmin() && !(request.resource.data.status == "started" && resource.data.status != "started"))
         // Only an online driver may claim an unassigned pending booking.
         || (isOnlineDriver()
             && resource.data.status == "pending"
