@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "GoVehicle – Ride & Goods",
+  "short_name": "GoVehicle",
+  "description": "टॅक्सी, Share Ride, परतीचा प्रवास आणि मालवाहतूक बुकिंग",
+  "lang": "mr-IN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fb",
+  "theme_color": "#101c3a",
+  "icons": [
+    {
+      "src": "./icons/govehicle-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
