@@ -19,6 +19,15 @@ test('missing optional booking fields are omitted without fabricated values', ()
   assert.doesNotMatch(message, /undefined|null|NaN|नाव उपलब्ध नाही|गोंडपिपरी/);
 });
 
+test('Firestore timestamp fields are formatted instead of rendered as objects', () => {
+  const message = sharing.buildShareMessage({
+    eventType: 'trip-status',
+    booking: { date: { toDate: () => new Date('2026-12-19T10:00:00Z') } },
+  });
+  assert.doesNotMatch(message, /\[object Object\]/);
+  assert.match(message, /2026/);
+});
+
 test('SMS intent uses an editable composer URL and encodes the phone and message', () => {
   const message = 'GoVehicle & नमस्कार';
   const url = sharing.buildSmsIntent('9876543210', message);
