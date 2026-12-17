@@ -11,7 +11,8 @@ const offers = [
   { id:'wrong-way', route:['Gondpipari','Chandrapur'], date:'2026-12-19', time:'17:00', availableSeats:4, status:'open', vehicleType:'Sedan' },
   { id:'few-seats', route:['Chandrapur','Gondpipari'], date:'2026-12-19', time:'17:00', availableSeats:1, status:'open', vehicleType:'Sedan' },
   { id:'cancelled', route:['Chandrapur','Gondpipari'], date:'2026-12-19', time:'17:00', availableSeats:4, status:'cancelled', vehicleType:'Sedan' },
-  { id:'too-late', route:['Chandrapur','Gondpipari'], date:'2026-12-19', time:'21:30', availableSeats:4, status:'open', vehicleType:'Sedan' }
+  { id:'too-late', route:['Chandrapur','Gondpipari'], date:'2026-12-19', time:'21:30', availableSeats:4, status:'open', vehicleType:'Sedan' },
+  { id:'legacy-invalid', route:['Chandrapur','Gondpipari'], date:'bad-date', time:'bad-time', availableSeats:4, status:'open', vehicleType:'Sedan' }
 ];
 
 test('return search finds same-day forward route offers within the time window and sorts nearest first', () => {
