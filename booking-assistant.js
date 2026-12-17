@@ -28,6 +28,18 @@
     return SUPPORTED.has(code) ? code : 'mr';
   }
 
+  function detectTextLanguage(text, fallback) {
+    const value = String(text || '');
+    if (/[\u0A80-\u0AFF]/u.test(value)) return 'gu';
+    if (/[\u0C80-\u0CFF]/u.test(value)) return 'kn';
+    if (/[\u0C00-\u0C7F]/u.test(value)) return 'te';
+    if (/[\u0B80-\u0BFF]/u.test(value)) return 'ta';
+    if (/[\u0980-\u09FF]/u.test(value)) return 'bn';
+    if (/[\u0900-\u097F]/u.test(value)) return fallback === 'hi' ? 'hi' : 'mr';
+    if (/[A-Za-z]/u.test(value)) return 'en';
+    return fallback;
+  }
+
   function localDate(date) {
     return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
   }
@@ -75,7 +87,7 @@
   function removeDateAndTime(text, language) {
     let value = text;
     const words = [...(TOMORROW[language] || []), ...(TODAY[language] || []), ...(DAY_AFTER[language] || []), 'tomorrow', 'today', 'day after tomorrow'];
-    words.forEach(word => { value = value.split(word).join(' '); });
+    words.forEach(word => { value = value.replace(new RegExp(word.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\words.forEach(word => { value = value.split(word).join(' '); });'), 'giu'), ' '); });
     value = value.replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ');
     value = value.replace(/(?:\bat\s*)?\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, ' ');
     value = value.replace(/\b\d{1,2}\s*(?:am|pm)\b/gi, ' ');
@@ -122,7 +134,7 @@
 
   function parseBookingRequest(text, language, now) {
     const raw = String(text || '').trim();
-    const code = languageCode(language);
+    const code = detectTextLanguage(raw, languageCode(language));
     const current = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
     const messages = MESSAGES[code] || MESSAGES.mr;
     if (!raw) return { pickup: '', drop: '', date: '', time: '', service: 'ride', bookingMode: 'now', suggestedVehicle: 'Sedan', readyToFill: false, readyToBook: false, missingFields: ['pickup', 'drop'], message: messages.empty };
