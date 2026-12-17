@@ -22,4 +22,6 @@ jobs:
       - run: node --check fare-pricing.js
       - run: node --check return-ride.js
       - run: node --check return-ride-app.js
+      - run: node --check service-worker.js
+      - run: node --check pwa-register.js
       - run: git diff --check origin/main...HEAD
