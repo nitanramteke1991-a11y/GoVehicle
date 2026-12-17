@@ -1,5 +1,5 @@
 "use strict";
-const CACHE_NAME = "govehicle-shell-v1";
+const CACHE_NAME = "govehicle-shell-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -50,14 +50,19 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  event.respondWith(caches.match(request, {ignoreSearch:true}).then(cached => {
-    if (cached) return cached;
-    return fetch(request).then(response => {
+  event.respondWith((async () => {
+    const cached = await caches.match(request, {ignoreSearch:true});
+    const refresh = fetch(request).then(response => {
       if (response && response.ok && response.type === "basic") {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
       }
       return response;
     });
-  }));
+    if (cached) {
+      event.waitUntil(refresh.catch(() => {}));
+      return cached;
+    }
+    return refresh.catch(() => cached);
+  })());
 });
