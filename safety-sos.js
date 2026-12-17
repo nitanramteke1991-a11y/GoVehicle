@@ -2,7 +2,7 @@
 (function(){
  const byId=id=>document.getElementById(id);
  const set=(id,msg)=>{const el=byId(id);if(el)el.textContent=msg;};
- const phoneOk=value=>/^[0-9]{10}$/.test(String(value||'').trim()),
+ const phoneOk=value=>/^[0-9]{10}$/.test(String(value||'').trim());
  const coords=()=>new Promise(resolve=>{
    if(!navigator.geolocation)return resolve(null);
    navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude,accuracyMeters:Math.round(p.coords.accuracy)}),()=>resolve(null),{enableHighAccuracy:true,timeout:8000,maximumAge:30000});
