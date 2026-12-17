@@ -113,7 +113,61 @@ put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे व
  function stopWatchingDriverPendingBookings(){if(driverPendingUnsub){driverPendingUnsub();driverPendingUnsub=null;}}
  function watchDriverPendingBookings(){stopWatchingDriverPendingBookings();if(!db||!user)return;driverPendingUnsub=db.collection("bookings").where("status","==","pending").onSnapshot(snap=>{put("availableCount",snap.size);byId("availableBookings").innerHTML=snap.empty?"सध्या नवीन बुकिंग नाही.":snap.docs.map(d=>{const x=d.data(),kind=x.bookingPurpose==="return_ride"?"↩️ परतीच्या प्रवासाची विनंती":"नवीन बुकिंग",when=x.scheduleAt?fmt(x.scheduleAt):(x.date||"")+" "+(x.time||""),fare=Number.isFinite(Number(x.estimatedFare))?" · अंदाजे ₹"+esc(x.estimatedFare):"";return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p><strong>'+kind+'</strong> · '+esc(x.service||"ride")+' · '+esc(x.vehicle||"")+'</p><p>'+esc(when)+' · '+esc(x.quantity||"")+' प्रवासी'+fare+'</p><button class="btn" data-accept="'+esc(d.id)+'">बुकिंग स्वीकारा</button></div>'}).join("");document.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>accept(b.dataset.accept));},e=>status("authStatus","नवीन बुकिंग सूचना मिळत नाहीत: "+e.message));}
  async function accept(id){try{const ref=db.collection("bookings").doc(id);await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(!snap.exists||snap.data().status!=="pending")throw new Error("ही बुकिंग आधीच स्वीकारली गेली आहे.");tx.update(ref,{status:"accepted",assignedDriverId:user.uid,driverEmail:user.email,acceptedAt:firebase.firestore.FieldValue.serverTimestamp()});});loadDriver();}catch(e){status("authStatus",e.message);}}
- async function updateTrip(id,state){try{await db.collection("bookings").doc(id).update({status:state,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});if(state==="started")startDriverLocation();if(state==="completed"){const active=await db.collection("bookings").where("assignedDriverId","==",user.uid).get();if(!active.docs.some(d=>d.id!==id&&d.data().status==="started"))stopDriverLocation("ट्रिप पूर्ण · Live Location बंद.");}loadDriver();}catch(e){status("authStatus",e.message);}}
+ async function requestTripStart(id){
+  if(!need()||!user)return;
+  try{
+   const helper=window.GoVehicleTripStartConfirmation;
+   if(!helper)throw new Error("Trip Start सुरक्षा मॉड्यूल लोड झाले नाही.");
+   const requestId=helper.createStartRequestId(window.crypto);
+   const ref=db.collection("bookings").doc(id);
+   await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists)throw new Error("बुकिंग सापडली नाही.");
+    const booking=snap.data(),view=helper.getTripStartViewState(booking,user.uid,"driver");
+    if(view!=="driver-can-request"&&view!=="declined")throw new Error("या ट्रिपसाठी सध्या नवीन Start Request पाठवता येणार नाही.");
+    if(booking.status!=="accepted"||booking.assignedDriverId!==user.uid)throw new Error("फक्त नेमलेला Driver ही विनंती पाठवू शकतो.");
+    tx.update(ref,{startRequestId:requestId,startRequestAt:firebase.firestore.FieldValue.serverTimestamp(),startRequestBy:user.uid,customerStartDecision:"pending",customerStartRespondedAt:null});
+   });
+   status("authStatus","ग्राहकाकडे Trip Start मंजुरीची विनंती पाठवली. ग्राहकाच्या उत्तराची प्रतीक्षा करा.");
+   loadDriver();
+  }catch(e){status("authStatus","Start Request पाठवता आली नाही: "+e.message);}
+ }
+ async function respondTripStart(id,decision,requestId){
+  if(!need()||!user)return;
+  if(!["confirmed","declined"].includes(decision))return;
+  try{
+   const ref=db.collection("bookings").doc(id),helper=window.GoVehicleTripStartConfirmation;
+   if(!helper)throw new Error("Trip Start सुरक्षा मॉड्यूल लोड झाले नाही.");
+   await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists)throw new Error("बुकिंग सापडली नाही.");
+    if(helper.getTripStartViewState(snap.data(),user.uid,"customer",requestId)!=="customer-pending")throw new Error("ही Trip Start विनंती कालबाह्य झाली आहे.");
+    tx.update(ref,{customerStartDecision:decision,customerStartRespondedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   });
+   status("bookingStatus",decision==="confirmed"?"तुम्ही Trip Start ला मंजुरी दिली. Driver ने Start Trip दाबल्यानंतरच प्रवास सुरू होईल.":"तुम्ही Trip Start विनंती नाकारली.");
+   loadCustomer();
+  }catch(e){status("bookingStatus","उत्तर सेव्ह झाले नाही: "+e.message);}
+ }
+ async function updateTrip(id,state,requestId){
+  try{
+   const ref=db.collection("bookings").doc(id);
+   if(state==="started"){
+    const helper=window.GoVehicleTripStartConfirmation;
+    if(!helper)throw new Error("Trip Start सुरक्षा मॉड्यूल लोड झाले नाही.");
+    await db.runTransaction(async tx=>{
+     const snap=await tx.get(ref);
+     if(!snap.exists)throw new Error("बुकिंग सापडली नाही.");
+     if(helper.getTripStartViewState(snap.data(),user.uid,"driver",requestId)!=="driver-can-start")throw new Error("ग्राहकाची सध्याच्या Trip Start विनंतीला मंजुरी आवश्यक आहे.");
+     tx.update(ref,{status:"started",startedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    });
+    startDriverLocation();
+   }else{
+    await ref.update({status:state,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   }
+   if(state==="completed"){const active=await db.collection("bookings").where("assignedDriverId","==",user.uid).get();if(!active.docs.some(d=>d.id!==id&&d.data().status==="started"))stopDriverLocation("ट्रिप पूर्ण · Live Location बंद.");}
+   loadDriver();
+  }catch(e){status("authStatus","ट्रिप अपडेट झाली नाही: "+e.message);}
+ }
  // Admin panel: token custom claim required
  async function checkAdmin(){if(!user)return;try{const token=await user.getIdTokenResult(true);adminMode=token.claims.admin===true;if(!adminMode){status("authStatus","या खात्याला Admin अधिकार नाहीत. अधिकृत Admin custom claim आवश्यक.");return;}byId("adminPanel").classList.remove("hidden");status("authStatus","Admin access मंजूर.");loadAdmin();}catch(e){status("authStatus",e.message);}}
  async function reviewDriverApplication(id,decision){if(!adminMode)return;const reason=decision==="rejected"&&window.prompt?window.prompt("अर्ज नाकारण्याचे कारण (ऐच्छिक):")||"":"";try{await db.runTransaction(async tx=>{const appRef=db.collection("driverApplications").doc(id),app=await tx.get(appRef);if(!app.exists||app.data().status!=="pending")throw new Error("हा अर्ज आधीच तपासला आहे.");const userRef=db.collection("users").doc(app.data().ownerUid),profile=await tx.get(userRef);if(!profile.exists)throw new Error("अर्जदाराचे Customer खाते सापडले नाही.");const now=firebase.firestore.FieldValue.serverTimestamp();tx.update(appRef,{status:decision,reviewedBy:user.uid,reviewedAt:now,...(decision==="rejected"&&reason?{rejectionReason:reason}:{})});if(decision==="approved")tx.update(userRef,{role:"driver",driverApproved:true,isOnline:false,name:app.data().name,phone:app.data().phone,registration:app.data().registration,vehicleType:app.data().vehicleType,capacity:app.data().capacity,updatedAt:now});});status("authStatus",decision==="approved"?"Driver अर्ज मंजूर केला.":"Driver अर्ज नाकारला.");loadAdmin();}catch(e){status("authStatus","अर्ज अपडेट झाला नाही: "+e.message);}}
