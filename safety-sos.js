@@ -97,9 +97,8 @@
    if(!('Notification' in window)||Notification.permission!=='granted')return;
    const x=doc.data();
    const role=x.userRole==='driver'?'Driver SOS':'Customer SOS';
-   const who=x.accountName||x.accountEmail||'GoVehicle User';
    const notification=new Notification('GoVehicle · नवीन SOS अलर्ट',{
-     body:role+' · '+who,
+     body:role+' प्राप्त झाला. Admin Panel मध्ये तपासा.',
      tag:'govehicle-sos-'+doc.id,
      renotify:false
    });
