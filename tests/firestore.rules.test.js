@@ -15,6 +15,7 @@ const {
   updateDoc,
   serverTimestamp,
   Timestamp,
+  runTransaction,
 } = require('firebase/firestore');
 
 const projectId = 'demo-govehicle';
