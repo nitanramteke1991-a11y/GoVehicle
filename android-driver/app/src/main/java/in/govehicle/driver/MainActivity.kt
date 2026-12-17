@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
             status.text = "Firebase Android App कॉन्फिगरेशन जोडणे आवश्यक आहे."
             return
         }
+        status.text = "Google Login सुरू होत आहे..."
         val webClientId = getString(R.string.google_web_client_id)
         if (webClientId.startsWith("REPLACE_")) {
             status.text = "strings.xml मध्ये Firebase Web Client ID भरा."
@@ -92,14 +93,36 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Google Sign-In result callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != signInRequest || resultCode != Activity.RESULT_OK || data == null) return
+        if (requestCode != signInRequest) return
+
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            val signInException = try {
+                data?.let { GoogleSignIn.getSignedInAccountFromIntent(it).exception }
+            } catch (_: Exception) {
+                null
+            }
+            status.text = if (signInException is ApiException) {
+                "Google Login अयशस्वी (कोड ${signInException.statusCode}): ${signInException.status.message ?: "तपशील उपलब्ध नाही"}. Firebase SHA-1/OAuth सेटिंग तपासा."
+            } else {
+                "Google Login पूर्ण झाले नाही (resultCode=$resultCode). Firebase मधील SHA-1/OAuth सेटिंग तपासणे आवश्यक आहे."
+            }
+            return
+        }
+
         try {
             val account = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException::class.java)
-            val credential = GoogleAuthProvider.getCredential(account.idToken, null)
+            val idToken = account.idToken
+            if (idToken.isNullOrBlank()) {
+                status.text = "Google ID Token मिळाला नाही. Firebase Web Client ID/OAuth तपासा."
+                return
+            }
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            status.text = "Firebase मध्ये Login तपासत आहे..."
             auth.signInWithCredential(credential).addOnSuccessListener { updateStatus() }
-                .addOnFailureListener { status.text = "Login अयशस्वी: ${it.localizedMessage}" }
+                .addOnFailureListener { status.text = "Firebase Login अयशस्वी: ${it.localizedMessage ?: it.javaClass.simpleName}" }
         } catch (e: Exception) {
-            status.text = "Google Login अयशस्वी: ${e.localizedMessage}"
+            val detail = if (e is ApiException) "कोड ${e.statusCode}: ${e.status.message}" else e.localizedMessage
+            status.text = "Google Login अयशस्वी: ${detail ?: e.javaClass.simpleName}"
         }
     }
 
