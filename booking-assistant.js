@@ -135,7 +135,42 @@
     };
   }
 
-  const api = { parseBookingRequest };
+  function init(doc, win) {
+    if (!doc || !win || !doc.getElementById('bookingAssistantApply')) return;
+    const button = doc.getElementById('bookingAssistantApply');
+    const input = doc.getElementById('bookingAssistantInput');
+    const output = doc.getElementById('bookingAssistantStatus');
+    button.addEventListener('click', () => {
+      const savedLanguage = (() => { try { return win.localStorage.getItem('govehicle-language'); } catch (_) { return ''; } })();
+      const language = savedLanguage || (win.navigator && win.navigator.language) || 'mr';
+      const result = parseBookingRequest(input ? input.value : '', language, new Date());
+      const setValue = (id, value) => {
+        const element = doc.getElementById(id);
+        if (element && value) element.value = value;
+      };
+      setValue('pickup', result.pickup);
+      setValue('drop', result.drop);
+      setValue('date', result.date);
+      setValue('time', result.time);
+      if (result.date) {
+        const mode = doc.getElementById('bookingMode');
+        if (mode) { mode.value = 'scheduled'; mode.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+      if (result.service === 'goods') {
+        const service = doc.getElementById('service');
+        if (service) { service.value = 'goods'; service.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+      const vehicle = doc.getElementById('vehicle');
+      if (vehicle && Array.from(vehicle.options).some(option => option.value === result.suggestedVehicle || option.textContent === result.suggestedVehicle)) vehicle.value = result.suggestedVehicle;
+      if (output) output.textContent = result.message + (result.readyToFill ? ' आता मार्ग व अंतर तपासा; बुकिंग तुम्ही स्वतः सबमिट करा.' : '');
+    });
+  }
+
+  const api = { parseBookingRequest, init };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.GoVehicleBookingAssistant = api;
+  if (root.document) {
+    if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', () => init(root.document, root));
+    else init(root.document, root);
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
