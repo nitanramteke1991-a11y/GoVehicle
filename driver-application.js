@@ -21,7 +21,17 @@
     };
   }
 
-  const api = { getPortalProfileDecision, getDriverAccessState };
+  function getVehicleFormValues(profile, application) {
+    const primary = profile || {};
+    const fallback = application || {};
+    const fields = ["name", "phone", "registration", "vehicleType", "capacity"];
+    return fields.reduce((values, field) => {
+      values[field] = primary[field] || fallback[field] || "";
+      return values;
+    }, {});
+  }
+
+  const api = { getPortalProfileDecision, getDriverAccessState, getVehicleFormValues };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.GoVehicleDriverApplication = api;
 })(typeof window !== "undefined" ? window : globalThis);
