@@ -26,3 +26,13 @@ test('Firestore restricts SOS creation to own account and reads to Admin',()=>{
  assert.match(rules,/allow read: if isAdmin\(\)/);
  assert.match(rules,/contactPhone\.matches\("\^\[0-9\]\{10\}\$"\)/);
 });
+
+test('Admin can enable browser notifications and only newly arriving SOS alerts notify',()=>{
+ const admin=fs.readFileSync(path.join(root,'admin.html'),'utf8');
+ const safety=fs.readFileSync(path.join(root,'safety-sos.js'),'utf8');
+ assert.match(admin,/id="adminEnableNotifications"/);
+ assert.match(admin,/id="adminNotificationStatus"/);
+ assert.match(safety,/Notification\.requestPermission/);
+ assert.match(safety,/new Notification\(/);
+ assert.match(safety,/docChanges\(\)/);
+});
