@@ -13,4 +13,5 @@
   const codes=['mr','hi','en','gu','kn','te','ta','bn'];
   const dictionaries=Object.fromEntries(codes.map((code,index)=>[code,Object.fromEntries(rows.map(row=>[row[0],row[index]]))]));
   root.GoVehicleUiTranslations={codes,rows,dictionaries};
+  if(typeof module!=='undefined' && module.exports) module.exports=root.GoVehicleUiTranslations;
 })(typeof window!=='undefined'?window:globalThis);
