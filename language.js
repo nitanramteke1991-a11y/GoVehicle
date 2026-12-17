@@ -84,7 +84,7 @@
     const dictionary = uiDictionary(language);
     if (Object.prototype.hasOwnProperty.call(dictionary, source)) return dictionary[source];
     const htmlEntitySource = source.replace(/\n/g, '&#10;');
-    if (Object.prototype.hasOwnProperty.call(dictionary, htmlEntitySource)) return dictionary[htmlEntitySource];
+    if (Object.prototype.hasOwnProperty.call(dictionary, htmlEntitySource)) return dictionary[htmlEntitySource].replace(/&#10;/g, '\n');
     // Translate known full phrases inside dynamic status strings while preserving IDs, names and numbers.
     let output = source;
     Object.keys(dictionary).filter(key => key.length >= 18 && output.includes(key))
