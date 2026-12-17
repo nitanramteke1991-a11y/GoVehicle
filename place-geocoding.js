@@ -14,7 +14,7 @@
   function buildQueries(value) {
     const original = String(value || '').trim();
     if (!original) return [];
-    const normalized = original.toLocaleLowerCase('en-IN').replace(/[,.]/g, ' ').replace(/\\s+/g, ' ').trim();
+    const normalized = original.toLocaleLowerCase('en-IN').replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim();
     const isVillage = VILLAGE_ALIASES.has(normalized);
     const queries = [original];
     if (isVillage) {
@@ -53,7 +53,7 @@
         // Continue with the next spelling / administrative-area query.
       }
     }
-    const key = raw.toLocaleLowerCase('en-IN').replace(/[,.]/g, ' ').replace(/\\s+/g, ' ').trim();
+    const key = raw.toLocaleLowerCase('en-IN').replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim();
     if (VILLAGE_ALIASES.has(key)) return { ...VILLAGE_CENTER };
     throw new Error('ठिकाण नकाशावर सापडले नाही: ' + raw + '. गावाचे नाव + तालुका + जिल्हा वापरून पुन्हा प्रयत्न करा.');
   }
