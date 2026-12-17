@@ -16,12 +16,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Restore Firebase test configuration
         env:
-          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android-driver/app/google-services.json
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android-driver/app/google-services.json
+            python -m json.tool android-driver/app/google-services.json > /dev/null
           else
-            echo "Missing GOOGLE_SERVICES_JSON_BASE64 repository secret" >&2
+            echo "Missing GOOGLE_SERVICES_JSON repository secret" >&2
             exit 1
           fi
       - uses: actions/setup-java@v4
