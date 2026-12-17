@@ -121,9 +121,9 @@
       }, offerSnap.data());
       const bookingId = db.collection("seatBookings").doc().id;
       await window.GoVehicleShareRide.reserveSeats(db,firebase.firestore,offer.id,booking,bookingId);
-      setText("returnRideStatus", "परतीच्या प्रवासासाठी सीट बुकिंग विनंती पाठवली. चालकाने स्वीकारल्यानंतर स्थिती अपडेट होईल.");
       $("returnRideRequest").hidden = true;
       await searchReturnRides();
+      setText("returnRideStatus", "परतीच्या प्रवासासाठी सीट बुकिंग विनंती पाठवली. चालकाने स्वीकारल्यानंतर स्थिती अपडेट होईल.");
     } catch (error) {
       setText("returnRideStatus", "सीट बुकिंग झाली नाही: "+error.message);
       buttons.forEach(button => button.disabled = false);
