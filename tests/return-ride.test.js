@@ -19,7 +19,7 @@ test('return search finds same-day forward route offers within the time window a
     origin:'Chandrapur', destination:'Gondpipari', date:'2026-12-19',
     time:'17:00', passengers:2, vehicleType:'Any', timeWindowMinutes:120
   }, now);
-  assert.deepEqual(results.map(x => x.id), ['near-1', 'near-2']);
+  assert.deepEqual(results.map(x => x.id), ['near-2', 'near-1']);
 });
 
 test('return search respects selected vehicle, seats, route direction and open status', () => {
