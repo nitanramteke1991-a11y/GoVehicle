@@ -72,7 +72,9 @@
       if (words[key]) element.textContent = words[key];
     });
     doc.querySelectorAll('.gv-tab[data-tab], .gv-tab[data-page]').forEach(button => {
-      const key = button.getAttribute('data-tab') || button.getAttribute('data-page');
+      const rawKey = button.getAttribute('data-tab') || button.getAttribute('data-page');
+      const aliases = { driverHome: 'dashboard', driverBookings: 'bookings', driverVehicle: 'vehicle', driverShareRide: 'shareRide', driverEarningsPage: 'earnings', driverProfilePage: 'profile', adminOverview: 'overview', adminBookings: 'bookings', adminDrivers: 'drivers', adminShareRide: 'shareRide', adminPricingPage: 'fare', adminReportsPage: 'reports', adminSafetyPage: 'safety' };
+      const key = aliases[rawKey] || rawKey;
       const label = button.querySelector('span');
       if (label && words[key]) label.textContent = words[key];
       else if (!label && words[key]) button.setAttribute('aria-label', words[key]);
