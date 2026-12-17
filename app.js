@@ -20,7 +20,25 @@
  if(has("map")&&window.L){map=L.map("map").setView([20.0,79.0],6);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);map.on("click",e=>setPickup(e.latlng.lat,e.latlng.lng));setTimeout(()=>map.invalidateSize(),250);}
  function setPickup(lat,lon){if(marker)map.removeLayer(marker);marker=L.marker([lat,lon]).addTo(map);map.setView([lat,lon],14);byId("pickup").value=lat.toFixed(5)+", "+lon.toFixed(5);routeInfo=null;if(has("routeSummary"))put("routeSummary","Pickup बदलला. मार्ग पुन्हा तपासा.");}
 
- async function geocodePlace(q){return window.GoVehiclePlaceGeocoding.geocodePlace(q);}
+ async function geocodePlace(q){
+    const raw=String(q||"").trim(),parts=raw.split(",").map(Number);
+    if(parts.length===2&&Number.isFinite(parts[0])&&Number.isFinite(parts[1])&&Math.abs(parts[0])<=90&&Math.abs(parts[1])<=180)return {lat:parts[0],lon:parts[1]};
+    const norm=raw.toLocaleLowerCase("en-IN").replace(/[,.]/g," ").replace(/\\s+/g," ").trim();
+    const village=["bhangaram talodhi","bhangram talodhi","talodhi bhangaram","भंगाराम तळोधी","भंगाराम तलोधी","भंग्राम तळोधी"].includes(norm);
+    const queries=[raw];
+    if(village)queries.push("Bhangaram Talodhi, Gondpipri, Chandrapur, Maharashtra, India","Bhangram Talodhi, Gondpipri, Chandrapur, Maharashtra, India","Talodhi Bhangaram, Gondpipri, Chandrapur, Maharashtra, India");
+    else if(!/maharashtra|india/i.test(raw))queries.push(raw+", Chandrapur, Maharashtra, India",raw+", Maharashtra, India");
+    for(const query of [...new Set(queries)]){
+      try{
+        const response=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(query));
+        if(!response.ok)continue;
+        const results=await response.json();
+        if(results&&results.length){const lat=Number(results[0].lat),lon=Number(results[0].lon);if(Number.isFinite(lat)&&Number.isFinite(lon))return {lat,lon};}
+      }catch(_){}
+    }
+    if(village)return {lat:19.66226,lon:79.73087,source:"village-center-fallback"};
+    throw new Error("ठिकाण नकाशावर सापडले नाही: "+raw+". गावाचे नाव + तालुका + जिल्हा वापरून पुन्हा प्रयत्न करा.");
+  }
  if(has("pickup"))byId("pickup").addEventListener("input",()=>{routeInfo=null;if(has("routeSummary"))put("routeSummary","Pickup बदलला. मार्ग पुन्हा तपासा.");});if(has("drop"))byId("drop").addEventListener("input",()=>{routeInfo=null;if(has("routeSummary"))put("routeSummary","Destination बदलले. मार्ग पुन्हा तपासा.");});
  if(has("estimateRoute"))byId("estimateRoute").onclick=async()=>{const b=byId("estimateRoute");if(!val("pickup")||!val("drop")){status("bookingStatus","Pickup आणि Destination आधी भरा.");return;}try{window.GoVehicleBookingModel.buildBookingPayload(currentBookingInput());}catch(e){status("bookingStatus",e.message);return;}b.disabled=true;b.textContent="मार्ग शोधत आहे…";try{const places=await Promise.all([val("pickup"),...currentBookingInput().stops.filter(Boolean),val("drop")].map(geocodePlace));const p=places[0],d=places[places.length-1];const routePath=places.map(point=>point.lon+","+point.lat).join(";");const r=await fetch("https://router.project-osrm.org/route/v1/driving/"+routePath+"?overview=full&geometries=geojson");if(!r.ok)throw new Error("मार्ग सेवा सध्या उपलब्ध नाही.");const data=await r.json();if(!data.routes?.length)throw new Error("या ठिकाणांदरम्यान मार्ग सापडला नाही.");const km=data.routes[0].distance/1000,mins=Math.round(data.routes[0].duration/60);const pricingDoc=db&&user?await db.collection("fareSettings").doc("default").get():null;
 const fareSettings=pricingDoc&&pricingDoc.exists?pricingDoc.data():window.GoVehicleFarePricing.createDefaultFareSettings();
