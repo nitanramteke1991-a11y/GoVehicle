@@ -11,6 +11,7 @@
    if(!window.GV_FIREBASE_READY||!window.firebase||!firebase.apps.length)return;
    const auth=firebase.auth(),db=firebase.firestore();
    let current=null,contact={name:'',phone:''};
+   const contactStatusId=byId('driverSosButton')?'driverSosContactStatus':'customerSosStatus';
    auth.onAuthStateChanged(async user=>{
      current=user||null;
      if(!user)return;
@@ -20,43 +21,43 @@
        contact={name:data.emergencyContactName||'',phone:data.emergencyContactPhone||''};
        if(byId('sosEmergencyName'))byId('sosEmergencyName').value=contact.name;
        if(byId('sosEmergencyPhone'))byId('sosEmergencyPhone').value=contact.phone;
-       set('customerSosStatus','Emergency Contact तपशील तपासा आणि सेव्ह करा.');
-     }catch(e){set('customerSosStatus','Emergency Contact वाचता आले नाही: '+e.message);}
+       set(contactStatusId,'Emergency Contact तपशील तपासा आणि सेव्ह करा.');
+     }catch(e){set(contactStatusId,'Emergency Contact वाचता आले नाही: '+e.message);}
      if(byId('adminSosAlerts'))loadAdminAlerts(db,user);
    });
    const save=byId('saveSosContact');
    if(save)save.onclick=async()=>{
-     if(!current)return set('customerSosStatus','आधी Google Login करा.');
+     if(!current)return set(contactStatusId,'आधी Google Login करा.');
      const name=byId('sosEmergencyName').value.trim(),phone=byId('sosEmergencyPhone').value.trim();
-     if(name.length<2||!phoneOk(phone))return set('customerSosStatus','नाव आणि योग्य 10 अंकी मोबाईल नंबर भरा.');
+     if(name.length<2||!phoneOk(phone))return set(contactStatusId,'नाव आणि योग्य 10 अंकी मोबाईल नंबर भरा.');
      save.disabled=true;
      try{
        await db.collection('users').doc(current.uid).update({emergencyContactName:name,emergencyContactPhone:phone,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
-       contact={name,phone};set('customerSosStatus','Emergency Contact सेव्ह झाला.');
-     }catch(e){set('customerSosStatus','सेव्ह करता आले नाही: '+e.message);}
+       contact={name,phone};set(contactStatusId,'Emergency Contact सेव्ह झाला.');
+     }catch(e){set(contactStatusId,'सेव्ह करता आले नाही: '+e.message);}
      finally{save.disabled=false;}
    };
    async function sendSos(role,button,statusId){
      if(!current)return set(statusId,'आधी Google Login करा.');
      const emergencyName=byId('sosEmergencyName')?.value.trim()||contact.name;
      const emergencyPhone=byId('sosEmergencyPhone')?.value.trim()||contact.phone;
-     if(role==='customer'&&(!emergencyName||!phoneOk(emergencyPhone)))return set(statusId,'आधी Emergency Contact नाव व 10 अंकी नंबर सेव्ह करा.');
      if(!emergencyName||!phoneOk(emergencyPhone))return set(statusId,'आधी Emergency Contact नाव व 10 अंकी नंबर सेव्ह करा.');
-     const confirmed=window.confirm('तुमचा SOS अलर्ट GoVehicle Admin कडे नोंदवायचा आहे का? Emergency Contact ची माहिती Admin ला दिसेल.');
+     if(!emergencyName||!phoneOk(emergencyPhone))return set(statusId,'आधी Emergency Contact नाव व 10 अंकी नंबर सेव्ह करा.');
+     const confirmed=window.confirm('तुमचा SOS अलर्ट GoVehicle Admin कडे नोंदवला जाईल. तुमचे उपलब्ध लोकेशन आणि Emergency Contact तपशील Admin ला दिसतील. Emergency Contact ला SMS/WhatsApp आपोआप जाणार नाही आणि 112 वर कॉल आपोआप होणार नाही. पुढे जायचे आहे का?');
      if(!confirmed)return;
      button.disabled=true;set(statusId,'लोकेशन आणि SOS अलर्ट पाठवत आहे…');
      try{
        const location=await coords();
        const profile=await db.collection('users').doc(current.uid).get();
        const data=profile.exists?profile.data():{};
-       const finalName=role==='customer'?emergencyName:(data.emergencyContactName||'नोंद नाही');
-       const finalPhone=role==='customer'?emergencyPhone:(data.emergencyContactPhone||'');
+       const finalName=emergencyName;
+       const finalPhone=emergencyPhone;
        await db.collection('sosAlerts').add({
          ownerUid:current.uid,userRole:role,accountName:current.displayName||data.name||'',
          accountEmail:current.email||'',contactName:finalName,contactPhone:finalPhone,
          location:location,status:'open',createdAt:firebase.firestore.FieldValue.serverTimestamp()
        });
-       set(statusId,'SOS अलर्ट Admin कडे नोंदवला. Emergency Contact ला आत्ता SMS जात नाही. तातडीच्या मदतीसाठी 112 वर कॉल करा.');
+       set(statusId,'SOS अलर्ट GoVehicle Admin कडे नोंदवला. Emergency Contact ला SMS/WhatsApp पाठवलेले नाहीत आणि 112 वर कॉल केलेला नाही. तातडीच्या मदतीसाठी 112 वर कॉल करा.');
      }catch(e){set(statusId,'SOS पाठवता आला नाही: '+e.message+' — आवश्यक असल्यास 112 वर कॉल करा.');}
      finally{button.disabled=false;}
    }
@@ -93,6 +94,11 @@
      }catch(e){set('adminNotificationStatus','Notification सुरू करता आले नाही: '+e.message);}
    };
  }
+ function validCoordinates(location){
+   if(!location||typeof location!=='object')return false;
+   const lat=Number(location.lat),lng=Number(location.lng);
+   return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
+ }
  function notifyNewSos(doc){
    if(!('Notification' in window)||Notification.permission!=='granted')return;
    const x=doc.data();
@@ -126,10 +132,12 @@
        if(snap.empty){host.textContent='सध्या SOS अलर्ट नाहीत.';return;}
        host.innerHTML=snap.docs.map(doc=>{
          const x=doc.data(),loc=x.location;
-         const mapLink=loc&&Number.isFinite(loc.lat)&&Number.isFinite(loc.lng)?'https://maps.google.com/?q='+encodeURIComponent(loc.lat+','+loc.lng):'';
+         const mapLink=validCoordinates(loc)?'https://maps.google.com/?q='+encodeURIComponent(Number(loc.lat)+','+Number(loc.lng)):'';
          const contact=x.contactPhone?'<a href="tel:'+String(x.contactPhone).replace(/[^0-9+]/g,'')+'">कॉल करा: '+escapeHtml(x.contactPhone)+'</a>':'Emergency Contact नंबर उपलब्ध नाही';
          const map=mapLink?'<a target="_blank" rel="noopener" href="'+mapLink+'">लोकेशन नकाशावर पहा</a>':'GPS लोकेशन उपलब्ध नाही';
-         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+contact+'</p><p>'+map+'</p><p>स्थिती: '+escapeHtml(x.status||'open')+'</p><button class="btn secondary" data-sos-ack="'+doc.id+'">Acknowledged</button> <button class="btn" data-sos-resolve="'+doc.id+'">Resolved</button></article>';
+         const createdAt=x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleString('mr-IN'):'वेळ उपलब्ध नाही';
+         const statusLabel=x.status==='acknowledged'?'In Progress':x.status==='resolved'?'Resolved':'Open';
+         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+escapeHtml(x.accountEmail||'')+'</p><p>'+contact+'</p><p>'+map+'</p><p>अलर्ट वेळ: '+escapeHtml(createdAt)+'</p><p>स्थिती: '+escapeHtml(statusLabel)+'</p><button class="btn secondary" data-sos-ack="'+doc.id+'">Acknowledged</button> <button class="btn" data-sos-resolve="'+doc.id+'">Resolved</button></article>';
        }).join('');
        host.querySelectorAll('[data-sos-ack],[data-sos-resolve]').forEach(button=>button.onclick=async()=>{
          const status=button.hasAttribute('data-sos-ack')?'acknowledged':'resolved';
