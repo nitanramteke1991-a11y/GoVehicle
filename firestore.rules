@@ -136,10 +136,10 @@ service cloud.firestore {
             && request.resource.data.acceptedAt is timestamp
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
-        // During an active trip, a driver may update only their own GPS fields.
+        // GPS may be published only after the driver starts the trip.
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
-            && (resource.data.status == "accepted" || resource.data.status == "started")
+            && resource.data.status == "started"
             && request.resource.data.status == resource.data.status
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
