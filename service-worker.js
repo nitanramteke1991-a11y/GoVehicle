@@ -50,19 +50,14 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  event.respondWith((async () => {
-    const cached = await caches.match(request, {ignoreSearch:true});
-    const refresh = fetch(request).then(response => {
-      if (response && response.ok && response.type === "basic") {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
-      }
-      return response;
-    });
-    if (cached) {
-      event.waitUntil(refresh.catch(() => {}));
-      return cached;
+  const cachedPromise = caches.match(request, {ignoreSearch:true});
+  const networkPromise = fetch(request).then(response => {
+    if (response && response.ok && response.type === "basic") {
+      const copy = response.clone();
+      caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
     }
-    return refresh.catch(() => cached);
-  })());
+    return response;
+  });
+  event.waitUntil(networkPromise.catch(() => {}));
+  event.respondWith(cachedPromise.then(cached => cached || networkPromise).catch(() => networkPromise));
 });
