@@ -212,3 +212,13 @@ test('unapproved legacy driver cannot update trip GPS or status', async () => {
     status: 'started', updatedAt: serverTimestamp(),
   }));
 });
+
+test('signed-in users may read fare settings but only Admin may change them', async () => {
+  const settings = { currency: 'INR', version: 1, rates: { ride: { Sedan: { baseFare: 70, perKm: 16, minimumFare: 100 } } } };
+  const customerDb = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(getDoc(doc(customerDb, 'fareSettings', 'default')));
+  await assertFails(setDoc(doc(customerDb, 'fareSettings', 'default'), settings));
+  const adminDb = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertSucceeds(setDoc(doc(adminDb, 'fareSettings', 'default'), settings));
+  await assertSucceeds(getDoc(doc(customerDb, 'fareSettings', 'default')));
+});

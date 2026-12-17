@@ -1,7 +1,7 @@
 name: Customer booking tests
 on:
   push:
-    branches: [feature/customer-booking-engine]
+    branches: [feature/admin-fare-pricing]
   pull_request:
     branches: [main]
 jobs:
@@ -14,7 +14,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/booking-platform.test.js
+      - run: npm test
       - run: node --check app.js
       - run: node --check booking-model.js
+      - run: node --check fare-pricing.js
       - run: git diff --check origin/main...HEAD
