@@ -59,3 +59,16 @@ test('parses route phrases in Gujarati, Kannada, Telugu, Tamil and Bengali', () 
     assert.equal(result.date, '2026-12-18', language + ' tomorrow');
   }
 });
+
+test('detects the typed language from its script when it differs from the selected UI language', () => {
+  const result = assistant.parseBookingRequest('मला उद्या गोंडपिपरीवरून चंद्रपूरला जायचे आहे', 'en', new Date(2026, 11, 17, 9, 0));
+  assert.equal(result.pickup, 'गोंडपिपरी');
+  assert.equal(result.drop, 'चंद्रपूर');
+  assert.match(result.message, /प्रवासाचा मार्ग/);
+});
+
+test('removes capitalized English date words from the destination text', () => {
+  const result = assistant.parseBookingRequest('I want to go from Gondpipari to Chandrapur Tomorrow', 'en', new Date(2026, 11, 17, 9, 0));
+  assert.equal(result.drop, 'Chandrapur');
+  assert.equal(result.date, '2026-12-18');
+});
