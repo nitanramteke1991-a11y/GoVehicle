@@ -239,6 +239,31 @@ test('only Admin can read customer and driver profile details for booking review
   await assertFails(getDoc(doc(driver, 'users', 'customer-private')));
 });
 
+
+test('seat booking and inventory decrement must happen atomically', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'rideOffers', 'offer-1'), {
+      driverId: 'driver-online', status: 'open', totalSeats: 4, availableSeats: 4,
+      reservedSeats: 0, farePerSeat: 120, route: ['A', 'B', 'C'],
+    });
+  });
+  const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const offerRef = doc(db, 'rideOffers', 'offer-1');
+  const bookingRef = doc(db, 'seatBookings', 'seat-1');
+  await assertSucceeds(runTransaction(db, async tx => {
+    const offer = await tx.get(offerRef);
+    tx.update(offerRef, { availableSeats: offer.data().availableSeats - 2, reservedSeats: 2,
+      status: 'open', lastSeatBookingId: 'seat-1', updatedAt: serverTimestamp() });
+    tx.set(bookingRef, { offerId: 'offer-1', customerId: 'customer-1', driverId: 'driver-online',
+      seatCount: 2, pickup: 'A', drop: 'C', status: 'pending', totalFare: 240,
+      createdAt: serverTimestamp() });
+  }));
+  await assertFails(setDoc(doc(db, 'seatBookings', 'forged-seat'), {
+    offerId: 'offer-1', customerId: 'customer-1', driverId: 'driver-online',
+    seatCount: 1, pickup: 'A', drop: 'C', status: 'pending',
+  }));
+});
+
 test('signed-in users may read fare settings but only Admin may change them', async () => {
   const settings = { currency: 'INR', version: 1, rates: { ride: { Sedan: { baseFare: 70, perKm: 16, minimumFare: 100 } } } };
   const customerDb = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
