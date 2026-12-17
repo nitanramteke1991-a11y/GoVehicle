@@ -511,3 +511,20 @@ test('customer approval cannot change booking route or start the trip directly',
     status: 'started', pickup: 'Other place',
   }));
 });
+
+
+test('Admin cannot forge customer approval or create a trip start request', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookings', 'admin-cannot-approve'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      startRequestId: '3'.repeat(32), startRequestAt: Timestamp.now(),
+      startRequestBy: 'driver-online', customerStartDecision: 'pending',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
+  });
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertFails(updateDoc(doc(admin, 'bookings', 'admin-cannot-approve'), {
+    customerStartDecision: 'confirmed', customerStartRespondedAt: serverTimestamp(),
+  }));
+});
