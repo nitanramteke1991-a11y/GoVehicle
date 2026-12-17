@@ -50,6 +50,7 @@ test('declined, stale, cancelled, or reassigned requests never authorize trip st
   assert.equal(getTripStartViewState(booking(base), 'driver-1', 'driver', 'd'.repeat(32)), 'unavailable');
   assert.equal(getTripStartViewState(booking({ ...base, status: 'cancelled' }), 'driver-1', 'driver'), 'unavailable');
   assert.equal(getTripStartViewState(booking({ ...base, assignedDriverId: 'another-driver' }), 'driver-1', 'driver'), 'unavailable');
+  assert.equal(getTripStartViewState(booking({ ...base, assignedDriverId: 'new-driver' }), 'new-driver', 'driver'), 'unavailable');
 });
 
 test('request ID generation requires a secure random source and returns an opaque ID', () => {
