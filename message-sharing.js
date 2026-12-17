@@ -9,6 +9,11 @@
 
   function clean(value) {
     if (value === undefined || value === null) return '';
+    if (value && typeof value.toDate === 'function') {
+      try { return value.toDate().toLocaleString('mr-IN'); } catch (_) { return ''; }
+    }
+    if (value instanceof Date) return value.toLocaleString('mr-IN');
+    if (typeof value === 'object') return '';
     const result = String(value).trim();
     return result === 'undefined' || result === 'null' || result === 'NaN' ? '' : result;
   }
