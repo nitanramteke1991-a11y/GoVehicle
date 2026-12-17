@@ -3,7 +3,7 @@
 function clean(value) { return String(value || '').trim(); }
 
 function parseLocalDateTime(date, time, label) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(clean(date)) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(clean(time))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean(date)) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(clean(time))) {
     throw new Error(label + ' योग्य भरा.');
   }
   const [year, month, day] = date.split('-').map(Number);
