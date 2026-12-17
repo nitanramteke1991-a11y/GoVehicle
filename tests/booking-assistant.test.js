@@ -34,7 +34,7 @@ test('does not invent missing route or time details', () => {
   assert.equal(result.pickup, '');
   assert.equal(result.drop, '');
   assert.equal(result.time, '');
-  assert.deepEqual(result.missingFields, ['pickup', 'drop']);
+  assert.deepEqual(result.missingFields, ['pickup', 'drop', 'time']);
 });
 
 test('rejects empty requests and invalid dates without throwing', () => {
