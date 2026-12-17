@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const language = require('../language.js');
 
 test('detects supported languages from browser language tags and falls back safely', () => {
@@ -66,5 +68,23 @@ test('UI dictionary includes customer booking, driver and admin safety workflows
     assert.ok(translations[code]['वाहन नोंदणी सेव्ह करा']);
     assert.ok(translations[code]['🆘 SOS अलर्ट पाठवा']);
     assert.ok(translations[code]['भाडे दर व्यवस्थापन']);
+  }
+});
+
+test('covers all visible Marathi portal copy in Customer, Driver and Admin HTML', () => {
+  const translations = require('../ui-translations.js').dictionaries;
+  for (const page of ['customer.html', 'driver.html', 'admin.html']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8')
+      .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')
+      .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')
+      .replace(/<!--[\\s\\S]*?-->/g, ' ');
+    const textNodes = [...html.matchAll(/>([^<>]+)</g)]
+      .map(match => match[1].replace(/\\s+/g, ' ').trim())
+      .filter(value => value && /[\\u0900-\\u097F]/.test(value));
+    for (const value of new Set(textNodes)) {
+      for (const code of ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']) {
+        assert.ok(translations[code][value], page + ' has untranslated copy: ' + value + ' (' + code + ')');
+      }
+    }
   }
 });
