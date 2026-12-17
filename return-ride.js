@@ -40,9 +40,13 @@ function findMatchingReturnOffers(offers, criteria, now) {
   const windowMs = windowMinutes * 60 * 1000;
   return (Array.isArray(offers) ? offers : []).map(offer => {
     const item = offer || {};
-    const departureAt = parseLocalDateTime(item.date, item.time, 'चालकाच्या प्रवासाची तारीख आणि वेळ');
-    return { ...item, _departureAt: departureAt, _timeDistance: Math.abs(departureAt.getTime() - requestedAt.getTime()) };
-  }).filter(item => {
+    try {
+      const departureAt = parseLocalDateTime(item.date, item.time, 'चालकाच्या प्रवासाची तारीख आणि वेळ');
+      return { ...item, _departureAt: departureAt, _timeDistance: Math.abs(departureAt.getTime() - requestedAt.getTime()) };
+    } catch (_) {
+      return null;
+    }
+  }).filter(item => item && item.status === 'open').filter(item => {
     const route = item.route || [item.origin, ...(Array.isArray(item.stops) ? item.stops : []), item.destination];
     return item.status === 'open'
       && item.date === input.date
