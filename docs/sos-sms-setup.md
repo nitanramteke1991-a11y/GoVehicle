@@ -27,13 +27,7 @@ firebase use govehicle-911c0
 firebase functions:secrets:set MSG91_AUTHKEY
 ```
 
-Enter the MSG91 Auth Key only at the secure CLI prompt. Then set the non-secret Flow ID:
-
-```sh
-firebase functions:config:set # Not required; Flow ID is supplied as a deploy parameter
-```
-
-Set the Flow ID for deployment by adding a Firebase parameter value when prompted for MSG91_TEMPLATE_ID, or configure it in the Firebase Functions parameter configuration. Then deploy:
+Enter the MSG91 Auth Key only at the secure CLI prompt. During deployment, Firebase CLI will prompt for the non-secret MSG91_TEMPLATE_ID parameter if it is not already configured. Enter the Flow Template ID copied from the verified MSG91 template. Then deploy:
 
 ```sh
 firebase deploy --only functions:notifyEmergencyContactOnSos
