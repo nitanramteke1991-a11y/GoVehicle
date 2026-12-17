@@ -22,8 +22,19 @@ await getAuth().setCustomUserClaims("ADMIN_USER_UID", { admin: true });
 ```
 त्यानंतर Admin खात्यातून sign out/in करा. ADMIN_USER_UID हा Firebase Authentication मधील त्या खात्याचा UID आहे. Service Account private key browser किंवा GitHub public repository मध्ये ठेवू नका.
 
-## सध्याची मर्यादा
-Firebase config रिकामी असेपर्यंत login, shared bookings, driver assignment आणि Admin reports चालणार नाहीत. Firebase जोडल्यावरच सर्व उपकरणांमध्ये डेटा sync होईल. GPS/नकाशा Customer portal मध्ये OpenStreetMap + browser geolocation वापरतो. Payment gateway, live driver tracking, fare calculation, push notifications आणि Play Store APK या पुढील स्वतंत्र कामाच्या गोष्टी आहेत.
+## सध्याची स्थिती आणि मर्यादा
+- Customer, Driver आणि Admin पोर्टलसाठी स्वतंत्र PWA install manifests तयार आहेत.
+- Customer मध्ये Share Ride आणि परतीच्या प्रवासासाठी तारीख/वेळेनुसार उपलब्ध गाड्या शोधता येतात. निवडलेल्या वेळेच्या 2 तास आधी/नंतरच्या गाड्याही शोधात येतात.
+- गाडी/सीट उपलब्ध नसेल तर ग्राहक scheduled return-ride booking विनंती पाठवू शकतो. Online आणि Admin-मंजूर चालकांना Driver App मधील उपलब्ध बुकिंग यादीत ती live दिसते.
+- GPS live tracking आणि fare estimate चे विद्यमान modules उपलब्ध आहेत.
+- Razorpay/payment gateway, SOS, OTP trip verification, driver payouts, push notifications, full KYC/document expiry, आणि Play Store साठी स्वतंत्र Android APK हे पुढील विकास टप्पे आहेत.
+- Firebase config, Google Sign-In domains आणि Firestore Rules योग्यरित्या सेट व Publish केले नसतील तर प्रत्यक्ष login/booking चालणार नाही. PWA shell offline उघडू शकतो; live booking, GPS sync आणि Firebase data साठी internet आवश्यक आहे.
+
+## मोबाईलमध्ये PWA Install करण्याच्या पायऱ्या
+1. Android मोबाईलवर Chrome उघडा आणि HTTPS GoVehicle GitHub Pages लिंक उघडा.
+2. Customer साठी `customer.html`, Driver साठी `driver.html`, Admin साठी `admin.html` उघडा.
+3. Browser मध्ये उपलब्ध `GoVehicle Install करा` बटण दाबा; किंवा Chrome ⋮ > Install app / Add to Home screen निवडा.
+4. तिन्ही पोर्टल स्वतंत्र PWA म्हणून Install करता येतात. Admin PWA फक्त अधिकृत Admin खात्याने वापरा.
 
 ## Google Login जोडणी
 - Customer, Driver आणि Admin तिन्ही पोर्टलवर Google Sign-In redirect वापरला आहे.
