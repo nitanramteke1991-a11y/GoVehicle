@@ -218,7 +218,7 @@ service cloud.firestore {
             && request.resource.data.status == "accepted"
             && request.resource.data.assignedDriverId == request.auth.uid
             && request.resource.data.driverEmail == request.auth.token.email
-            && request.resource.data.acceptedAt == request.time
+            && request.resource.data.acceptedAt is timestamp
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
         // Assigned approved driver creates a fresh, pending start request.
