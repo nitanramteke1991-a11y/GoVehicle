@@ -67,7 +67,7 @@ service cloud.firestore {
             && request.resource.data.email == resource.data.email
             && request.resource.data.role == resource.data.role
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["name", "phone", "registration", "vehicleType", "capacity", "isOnline", "updatedAt"]));
+              .hasOnly(["name", "phone", "registration", "vehicleType", "capacity", "isOnline", "emergencyContactName", "emergencyContactPhone", "updatedAt"]));
 
       allow delete: if isAdmin();
     }
