@@ -1,6 +1,8 @@
 'use strict';
 
 const test = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const assert = require('node:assert/strict');
 const {
   createStartRequestId,
@@ -62,3 +64,14 @@ test('request ID generation requires a secure random source and returns an opaqu
   assert.throws(() => createStartRequestId(null), /secure random/i);
   assert.throws(() => createStartRequestId({}), /secure random/i);
 });
+
+test('Customer and Driver portals wire explicit request, confirm, decline, and start actions', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /data-start-decision/);
+  assert.match(app, /data-request-start/);
+  assert.match(app, /data-request-id/);
+  assert.match(app, /aria-live="polite"/);
+  assert.match(app, /respondTripStart/);
+  assert.match(app, /requestTripStart/);
+});
+
