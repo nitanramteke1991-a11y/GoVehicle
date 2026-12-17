@@ -32,3 +32,7 @@ Firebase config रिकामी असेपर्यंत login, shared boo
 - Customer आणि Driver साठी वेगवेगळे Google accounts वापरा; पहिल्या लॉगिनवेळी संबंधित role profile तयार होतो.
 - Admin साठी Google login पुरेसा नाही: trusted Firebase Admin SDK मधून संबंधित UID ला `admin: true` custom claim देणे आवश्यक आहे.
 - `firebase-config.js` मध्ये GoVehicle Web App config आहे. Web API key ही browser client config असते; Service Account private key कधीही GitHub मध्ये ठेवू नका.
+
+
+## TEST Admin Custom Claim (मराठी)
+अलग Test Admin claim सेट करण्यासाठी [`docs/test-admin-setup-mr.md`](docs/test-admin-setup-mr.md) मधील Cloud Shell पायऱ्या वापरा. ही प्रक्रिया फक्त `govehicle-test` साठी आहे.
