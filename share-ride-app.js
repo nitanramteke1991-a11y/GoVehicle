@@ -108,6 +108,7 @@
     currentUser=user;
     if (!user) return;
     bindCustomer(user);
-    initDriver(user).catch(e=>text("rideOfferStatus",e.message));\n    initAdmin(user).catch(e=>console.error("Admin Share Ride:",e));
+    initDriver(user).catch(e=>text("rideOfferStatus",e.message));
+    initAdmin(user).catch(e=>console.error("Admin Share Ride:",e));
   });
 })();
