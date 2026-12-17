@@ -1,0 +1,21 @@
+{
+  "id": "./driver.html",
+  "name": "GoVehicle Driver",
+  "short_name": "GoVehicle Partner",
+  "description": "वाहनमालक आणि चालकांसाठी बुकिंग व ट्रिप व्यवस्थापन",
+  "lang": "mr-IN",
+  "start_url": "./driver.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fb",
+  "theme_color": "#101c3a",
+  "icons": [
+    {
+      "src": "./icons/govehicle-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

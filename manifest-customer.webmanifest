@@ -1,0 +1,21 @@
+{
+  "id": "./customer.html",
+  "name": "GoVehicle Customer",
+  "short_name": "GoVehicle",
+  "description": "ग्राहकांसाठी टॅक्सी, परतीचा प्रवास आणि Share Ride बुकिंग",
+  "lang": "mr-IN",
+  "start_url": "./customer.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fb",
+  "theme_color": "#101c3a",
+  "icons": [
+    {
+      "src": "./icons/govehicle-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

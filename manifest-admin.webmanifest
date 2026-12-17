@@ -1,0 +1,21 @@
+{
+  "id": "./admin.html",
+  "name": "GoVehicle Admin",
+  "short_name": "GoVehicle Admin",
+  "description": "GoVehicle प्लॅटफॉर्म व्यवस्थापन आणि मॉनिटरिंग",
+  "lang": "mr-IN",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fb",
+  "theme_color": "#101c3a",
+  "icons": [
+    {
+      "src": "./icons/govehicle-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
