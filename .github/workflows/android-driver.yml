@@ -1,5 +1,6 @@
 name: Android Driver Build
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "android-driver/**"
@@ -14,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Restore Firebase test configuration
+      - name: Restore Firebase configuration
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
