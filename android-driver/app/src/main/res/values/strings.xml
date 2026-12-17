@@ -1,1 +1,4 @@
-<resources><string name="app_name">GoVehicle Driver</string><string name="google_web_client_id">REPLACE_WITH_WEB_CLIENT_ID_FROM_FIREBASE</string></resources>
+<resources>
+    <string name="app_name">GoVehicle Driver</string>
+    <string name="google_web_client_id">800300239501-m3sgtptck5vfpdap7dh30sc5h9vrsrrm.apps.googleusercontent.com</string>
+</resources>
