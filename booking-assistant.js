@@ -88,7 +88,7 @@
       hi: /(.+?)\s*से\s*(.+?)(?:\s+जाना(?:\s+है)?)?$/u,
       en: /\bfrom\s+(.+?)\s+to\s+(.+?)$/i,
       gu: /(.+?)\s*થી\s*(.+?)(?:\s*જવું)?$/u,
-      kn: /(.+?)\s*ಇಂದ\s*(.+?)(?:\s*ಗೆ)?$/u,
+      kn: /(.+?)(?:ಯಿಂದ|ನಿಂದ|ಇಂದ)\s*(.+?)(?:ಗೆ|ಕ್ಕೆ)?$/u,
       te: /(.+?)\s*నుండి\s*(.+?)(?:\s*కి)?$/u,
       ta: /(.+?)\s*இருந்து\s*(.+?)(?:\s*க்கு)?$/u,
       bn: /(.+?)\s*থেকে\s*(.+?)(?:\s*যাবেন?)?$/u
@@ -114,7 +114,8 @@
     cleaned = cleaned.replace(suffixes[language] || /$^/, '').trim();
     const match = cleaned.match(patterns[language]);
     if (!match) return { pickup: '', drop: '' };
-    const pickup = match[1].replace(/^[\s,]+|[\s,]+$/g, '').trim();
+    let pickup = match[1].replace(/^[\s,]+|[\s,]+$/g, '').trim();
+    if (language === 'ta') pickup = pickup.replace(/யில்$/u, '').trim();
     const drop = match[2].replace(/[\s,]+$/g, '').trim();
     return { pickup, drop };
   }
