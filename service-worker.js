@@ -21,6 +21,9 @@ const APP_SHELL = [
   "./firebase-config.js",
   "./test-firebase-config.js",
   "./manifest.webmanifest",
+  "./manifest-customer.webmanifest",
+  "./manifest-driver.webmanifest",
+  "./manifest-admin.webmanifest",
   "./pwa-register.js",
   "./icons/govehicle-icon.svg"
 ];
