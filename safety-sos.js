@@ -136,8 +136,14 @@
          const map=mapLink?'<a target="_blank" rel="noopener" href="'+mapLink+'">लोकेशन नकाशावर पहा</a>':'GPS लोकेशन उपलब्ध नाही';
          const createdAt=x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleString('mr-IN'):'वेळ उपलब्ध नाही';
          const statusLabel=x.status==='acknowledged'?'In Progress':x.status==='resolved'?'Resolved':'Open';
-         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+escapeHtml(x.accountEmail||'')+'</p><p>'+contact+'</p><p>'+map+'</p><p>अलर्ट वेळ: '+escapeHtml(createdAt)+'</p><p>स्थिती: '+escapeHtml(statusLabel)+'</p><button class="btn secondary" data-sos-ack="'+doc.id+'">In Progress</button> <button class="btn" data-sos-resolve="'+doc.id+'">Resolved</button></article>';
+         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+escapeHtml(x.accountEmail||'')+'</p><p>'+contact+'</p><p>'+map+'</p><p>अलर्ट वेळ: '+escapeHtml(createdAt)+'</p><p>स्थिती: '+escapeHtml(statusLabel)+'</p><div class="toolbar"><button class="btn secondary" data-sos-share="sms" data-sos-id="'+doc.id+'">SMS</button><button class="btn secondary" data-sos-share="whatsapp" data-sos-id="'+doc.id+'">WhatsApp</button></div><button class="btn secondary" data-sos-ack="'+doc.id+'">In Progress</button> <button class="btn" data-sos-resolve="'+doc.id+'">Resolved</button></article>';
        }).join('');
+       host.querySelectorAll('[data-sos-share]').forEach(button=>button.onclick=()=>{
+         const record=snap.docs.find(item=>item.id===button.dataset.sosId);
+         if(!record)return;
+         if(typeof window.GoVehicleOpenShareEditor!=='function'){set('adminSosAlerts','संदेश शेअर सुविधा उपलब्ध नाही.');return;}
+         window.GoVehicleOpenShareEditor('sos',record.data(),'Emergency Contact',button.dataset.sosShare,record.data().location||null);
+       });
        host.querySelectorAll('[data-sos-ack],[data-sos-resolve]').forEach(button=>button.onclick=async()=>{
          const status=button.hasAttribute('data-sos-ack')?'acknowledged':'resolved';
          const patch={status};if(status==='resolved')patch.resolvedAt=firebase.firestore.FieldValue.serverTimestamp();
