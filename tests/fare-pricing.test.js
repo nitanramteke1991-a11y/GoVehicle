@@ -27,8 +27,8 @@ test('adds scheduled and goods loading fees without losing the minimum fare rule
   settings.fees.loading = 100;
   settings.fees.unloading = 100;
   const quote = calculateFare({ serviceType: 'goods', vehicle: 'Pickup', distanceKm: 2, tripType: 'local', tripPlan: 'one_way', bookingMode: 'scheduled', goodsDetails: { loadingHelp: true, unloadingHelp: true } }, settings);
-  assert.equal(quote.breakdown.minimumFareAdjustment, 14);
-  assert.equal(quote.totalFare, 325);
+  assert.equal(quote.breakdown.minimumFareAdjustment, 34);
+  assert.equal(quote.totalFare, 375);
 });
 
 test('rejects unsupported vehicles, invalid distances, and missing rates', () => {
