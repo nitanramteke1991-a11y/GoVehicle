@@ -45,8 +45,13 @@
     $("driverSeatBookings").textContent = "सीट बुकिंग लोड होत आहे…";
     db.collection("seatBookings").where("driverId","==",user.uid).onSnapshot(snap => {
       $("driverSeatBookings").innerHTML = snap.empty ? "अजून सीट बुकिंग नाही." : snap.docs.map(d => {
-        const b=d.data(); return '<div class="item"><h3>'+esc(b.pickup)+' → '+esc(b.drop)+'</h3><p>'+esc(b.customerName||"ग्राहक")+' · '+b.seatCount+' सीट्स · ₹'+b.totalFare+'</p><span class="tag">'+esc(b.status)+'</span></div>';
+        const b=d.data(); return '<div class="item"><h3>'+esc(b.pickup)+' → '+esc(b.drop)+'</h3><p>'+esc(b.customerName||"ग्राहक")+' · '+b.seatCount+' सीट्स · ₹'+b.totalFare+'</p><span class="tag">'+esc(b.status)+'</span>'+(b.status==="pending"?'<button class="btn" data-accept-seat="'+esc(d.id)+'">बुकिंग स्वीकारा</button>':"")+'</div>';
       }).join("");
+      $("driverSeatBookings").querySelectorAll("[data-accept-seat]").forEach(button => button.onclick=async()=>{
+        button.disabled=true;
+        try { await db.collection("seatBookings").doc(button.dataset.acceptSeat).update({status:"accepted",acceptedAt:firebase.firestore.FieldValue.serverTimestamp()}); }
+        catch(e) { button.disabled=false; text("rideOfferStatus","बुकिंग स्वीकारता आली नाही: "+e.message); }
+      });
     }, e => text("driverSeatBookings","बुकिंग वाचता आली नाही: "+e.message));
   }
   async function loadDriverOffers(uid) {
@@ -108,6 +113,11 @@
     currentUser=user;
     if (!user) return;
     bindCustomer(user);
+    if ($("mySeatBookings")) db.collection("seatBookings").where("customerId","==",user.uid).onSnapshot(snap=>{
+      $("mySeatBookings").innerHTML=snap.empty?"अजून सीट बुकिंग नाही.":snap.docs.map(d=>{
+        const b=d.data(); return '<div class="item"><h3>'+esc(b.pickup)+' → '+esc(b.drop)+'</h3><p>'+esc(b.seatCount)+' सीट्स · ₹'+esc(b.totalFare)+'</p><span class="tag">'+esc(b.status)+'</span></div>';
+      }).join("");
+    },e=>text("shareRideStatus","सीट बुकिंग स्थिती वाचता आली नाही: "+e.message));
     initDriver(user).catch(e=>text("rideOfferStatus",e.message));
     initAdmin(user).catch(e=>console.error("Admin Share Ride:",e));
   });

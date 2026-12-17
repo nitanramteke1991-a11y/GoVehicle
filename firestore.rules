@@ -139,7 +139,13 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/rideOffers/$(request.resource.data.offerId)).data.driverId == request.resource.data.driverId;
       allow read: if isAdmin()
         || (signedIn() && (resource.data.customerId == request.auth.uid || resource.data.driverId == request.auth.uid));
-      allow update: if isAdmin();
+      allow update: if isAdmin()
+        || (isDriver()
+            && resource.data.driverId == request.auth.uid
+            && resource.data.status == "pending"
+            && request.resource.data.status == "accepted"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "acceptedAt"])
+            && request.resource.data.acceptedAt is timestamp);
       allow delete: if false;
     }
 

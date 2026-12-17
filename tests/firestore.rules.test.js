@@ -265,6 +265,24 @@ test('seat booking and inventory decrement must happen atomically', async () => 
   }));
 });
 
+
+test('only the assigned driver may accept a pending seat booking', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'seatBookings', 'pending-seat'), {
+      offerId: 'offer-1', customerId: 'customer-1', driverId: 'driver-online',
+      seatCount: 2, pickup: 'A', drop: 'C', status: 'pending',
+    });
+  });
+  const assigned = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const other = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(assigned, 'seatBookings', 'pending-seat'), {
+    status: 'accepted', acceptedAt: Timestamp.now(),
+  }));
+  await assertFails(updateDoc(doc(other, 'seatBookings', 'pending-seat'), {
+    status: 'accepted', acceptedAt: Timestamp.now(),
+  }));
+});
+
 test('signed-in users may read fare settings but only Admin may change them', async () => {
   const settings = { currency: 'INR', version: 1, rates: { ride: { Sedan: { baseFare: 70, perKm: 16, minimumFare: 100 } } } };
   const customerDb = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
