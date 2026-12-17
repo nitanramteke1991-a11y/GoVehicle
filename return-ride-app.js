@@ -27,8 +27,11 @@
     const parts = raw.split(",").map(Number);
     if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1]) &&
         Math.abs(parts[0]) <= 90 && Math.abs(parts[1]) <= 180) return {lat:parts[0],lon:parts[1]};
+    const normalized = raw.toLocaleLowerCase("en-IN").replace(/[,.]/g," ").replace(/\\s+/g," ").trim();
+    const village = ["bhangaram talodhi","bhangram talodhi","talodhi bhangaram","भंगाराम तळोधी","भंगाराम तलोधी","भंग्राम तळोधी"].includes(normalized);
     const queries = [raw];
-    if (!/maharashtra|india/i.test(raw)) queries.push(raw+", Chandrapur, Maharashtra, India",raw+", Maharashtra, India");
+    if (village) queries.push("Bhangaram Talodhi, Gondpipri, Chandrapur, Maharashtra, India","Bhangram Talodhi, Gondpipri, Chandrapur, Maharashtra, India","Talodhi Bhangaram, Gondpipri, Chandrapur, Maharashtra, India");
+    else if (!/maharashtra|india/i.test(raw)) queries.push(raw+", Chandrapur, Maharashtra, India",raw+", Maharashtra, India");
     for (const q of [...new Set(queries)]) {
       try {
         const response = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(q));
@@ -40,6 +43,7 @@
         }
       } catch (_) {}
     }
+    if (village) return {lat:19.66226,lon:79.73087,source:"village-center-fallback"};
     throw new Error("ठिकाण नकाशावर सापडले नाही. गाव + तालुका + जिल्हा लिहून पुन्हा प्रयत्न करा.");
   }
 
