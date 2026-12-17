@@ -42,3 +42,20 @@ test('rejects empty requests and invalid dates without throwing', () => {
   assert.equal(result.readyToFill, false);
   assert.ok(result.message);
 });
+
+test('parses route phrases in Gujarati, Kannada, Telugu, Tamil and Bengali', () => {
+  const now = new Date(2026, 11, 17, 9, 0);
+  const samples = [
+    ['gu', 'મારે આવતીકાલે ગોંડપિપરીથી ચંદ્રપુર જવું છે', 'ગોંડપિપરી', 'ચંદ્રપુર'],
+    ['kn', 'ನನಗೆ ನಾಳೆ ಗೊಂಡಪಿಪರಿಯಿಂದ ಚಂದ್ರಪುರಕ್ಕೆ ಹೋಗಬೇಕು', 'ಗೊಂಡಪಿಪರಿ', 'ಚಂದ್ರಪುರ'],
+    ['te', 'నాకు రేపు గోండిపిపరి నుండి చంద్రపూర్ కి వెళ్లాలి', 'గోండిపిపరి', 'చంద్రపూర్'],
+    ['ta', 'எனக்கு நாளை கோண்டிபிபரியில் இருந்து சந்திரபூருக்கு செல்ல வேண்டும்', 'கோண்டிபிபரி', 'சந்திரபூரு'],
+    ['bn', 'আমি আগামীকাল গন্ডিপিপরি থেকে চন্দ্রপুর যাব', 'গন্ডিপিপরি', 'চন্দ্রপুর']
+  ];
+  for (const [language, phrase, pickup, drop] of samples) {
+    const result = assistant.parseBookingRequest(phrase, language, now);
+    assert.equal(result.pickup, pickup, language + ' pickup');
+    assert.equal(result.drop, drop, language + ' destination');
+    assert.equal(result.date, '2026-12-18', language + ' tomorrow');
+  }
+});
