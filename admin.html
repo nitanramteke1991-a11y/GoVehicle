@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c3a"><title>GoVehicle Admin</title><link rel="stylesheet" href="style.css"></head>
-<body><header class="page-head"><a href="index.html">← GoVehicle Home</a><h1>GoVehicle Admin</h1><p>प्लॅटफॉर्म व्यवस्थापन आणि मॉनिटरिंग</p></header>
+<body>
+<div id="environmentBanner" class="notice" hidden style="position:sticky;top:0;z-index:1000;background:#fff3cd;border:2px solid #d97706;color:#7c2d12;font-weight:700;text-align:center">TEST MODE</div><header class="page-head"><a href="index.html">← GoVehicle Home</a><h1>GoVehicle Admin</h1><p>प्लॅटफॉर्म व्यवस्थापन आणि मॉनिटरिंग</p></header>
 <main class="container"><section class="card" style="margin-bottom:16px"><h2>अधिकृत Admin Login</h2><p class="muted">फक्त Firebase custom claim admin: true असलेल्या Google खात्यालाच प्रवेश मिळेल.</p><div class="toolbar"><button class="btn" id="googleLogin">Google द्वारे Login</button><button class="btn secondary" id="logout">Logout</button></div><div id="authStatus" class="status">Admin प्रवेशासाठी अधिकृत खाते आवश्यक आहे.</div></section>
 <section id="adminPanel" class="hidden">
 <nav class="gv-tabs gv-tabs-four" aria-label="Admin navigation"><button class="gv-tab active" data-page="adminOverview">📊<span>Overview</span></button><button class="gv-tab" data-page="adminBookings">📋<span>Bookings</span></button><button class="gv-tab" data-page="adminDrivers">🚘<span>Drivers</span></button><button class="gv-tab" data-page="adminReportsPage">📈<span>Reports</span></button></nav>
@@ -13,4 +14,4 @@
 <script>
 document.querySelectorAll(".gv-tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".gv-tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".gv-page").forEach(p=>p.classList.toggle("active",p.id===b.dataset.page));}));
 </script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="firebase-config.js"></script><script src="driver-application.js"></script><script src="app.js?v=20261216a"></script></body></html>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="test-firebase-config.js"></script><script src="firebase-config.js"></script><script src="driver-application.js"></script><script src="app.js?v=20261217-testmode"></script></body></html>
