@@ -69,3 +69,22 @@ test("missing fare and distance are labeled unavailable", () => {
   assert.equal(model.fare, "उपलब्ध नाही");
   assert.equal(model.distance, "उपलब्ध नाही");
 });
+
+test("Admin booking details show trip start request decision and timestamps", () => {
+  const model = details.buildDetailsModel({
+    bookingId: "b-start",
+    booking: {
+      status: "accepted",
+      startRequestId: "a".repeat(32),
+      startRequestBy: "driver-1",
+      startRequestAtLabel: "17/12/2026, 10:00",
+      customerStartDecision: "confirmed",
+      customerStartRespondedAtLabel: "17/12/2026, 10:02",
+      startedAtLabel: ""
+    }
+  });
+  const html = details.renderDetailsMarkup(model);
+  assert.match(html, /Trip Start/);
+  assert.match(html, /confirmed|मंजुरी/);
+  assert.match(html, /17\/12\/2026, 10:00/);
+});
