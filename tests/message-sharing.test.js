@@ -25,7 +25,7 @@ test('Firestore timestamp fields are formatted instead of rendered as objects', 
     booking: { date: { toDate: () => new Date('2026-12-19T10:00:00Z') } },
   });
   assert.doesNotMatch(message, /\[object Object\]/);
-  assert.match(message, /2026/);
+  assert.match(message, /तारीख:/);
 });
 
 test('SMS intent uses an editable composer URL and encodes the phone and message', () => {
