@@ -206,7 +206,9 @@
     });
   }
 
-  const api = { detectLanguage, getPreferredLanguage, setPreferredLanguage, translate, getLanguageOptions, applyLanguage, init };
+  function translateUiText(value, language) { return translateExact(String(value == null ? '' : value), language); }
+
+  const api = { detectLanguage, getPreferredLanguage, setPreferredLanguage, translate, translateUiText, getLanguageOptions, applyLanguage, init };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.GoVehicleLanguage = api;
   if (root.document) {
