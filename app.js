@@ -29,7 +29,7 @@
   const message=helper.buildShareMessage({eventType,language,booking,recipientRole,location,includeLocation:false});
   if(byId("gvShareMessage"))byId("gvShareMessage").value=message;
   put("gvShareStatus",channel==="sms"?"SMS संदेश तपासा; उघडल्यानंतर SMS ॲपमध्ये Send दाबा.":channel==="whatsapp"?"WhatsApp संदेश तपासा; उघडल्यानंतर WhatsApp मध्ये Send दाबा.":"संदेश तपासून संबंधित ॲपमधून Send करा.");
-  if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","open");
+  if(dialog.open&&typeof dialog.close==="function")dialog.close();if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","open");
   if(byId("gvShareMessage"))byId("gvShareMessage").focus();
  }
  window.GoVehicleOpenShareEditor=openShareEditor;
@@ -50,7 +50,7 @@
   catch(e){put("gvShareStatus","SMS उघडता आले नाही: "+e.message+" संदेश Copy करून वापरा.");}
  };
  if(has("gvShareWhatsApp"))byId("gvShareWhatsApp").onclick=()=>{
-  try{const helper=window.GoVehicleMessageSharing,url=helper.buildWhatsAppIntent(val("gvSharePhone"),val("gvShareMessage"));const opened=window.open(url,"_blank","noopener");if(!opened)put("gvShareStatus","WhatsApp विंडो उघडली नाही. संदेश Copy करून WhatsApp मध्ये पेस्ट करा.");else put("gvShareStatus","WhatsApp उघडत आहे. संदेश तपासून WhatsApp मध्ये Send दाबा.");}
+  try{const helper=window.GoVehicleMessageSharing,url=helper.buildWhatsAppIntent(val("gvSharePhone"),val("gvShareMessage"));const opened=window.open(url,"_blank");if(!opened)put("gvShareStatus","WhatsApp विंडो उघडली नाही. संदेश Copy करून WhatsApp मध्ये पेस्ट करा.");else{opened.opener=null;put("gvShareStatus","WhatsApp उघडत आहे. संदेश तपासून WhatsApp मध्ये Send दाबा.");}}
   catch(e){put("gvShareStatus","WhatsApp उघडता आले नाही: "+e.message+" संदेश Copy करून वापरा.");}
  };
  if(has("gvShareCopy"))byId("gvShareCopy").onclick=async()=>{
