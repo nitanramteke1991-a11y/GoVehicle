@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { calculateFare, createDefaultFareSettings } = require('../fare-pricing.js');
 
 test('calculates local ride fare using the selected vehicle rate and minimum fare', () => {
@@ -36,4 +37,13 @@ test('rejects unsupported vehicles, invalid distances, and missing rates', () =>
   assert.throws(() => calculateFare({ serviceType: 'ride', vehicle: 'Truck', distanceKm: 10 }, settings), /दर उपलब्ध नाही/);
   assert.throws(() => calculateFare({ serviceType: 'ride', vehicle: 'Sedan', distanceKm: 0 }, settings), /अंतर/);
   assert.throws(() => calculateFare({ serviceType: 'ride', vehicle: 'Sedan', distanceKm: -2 }, settings), /अंतर/);
+});
+
+test('Admin pricing editor and customer fare engine are included in the live pages', () => {
+  const admin = fs.readFileSync(require.resolve('../admin.html'), 'utf8');
+  const customer = fs.readFileSync(require.resolve('../customer.html'), 'utf8');
+  assert.match(admin, /data-page="adminPricingPage"/);
+  assert.match(admin, /id="fareRateEditor"/);
+  assert.match(admin, /id="saveFareSettings"/);
+  assert.ok(customer.indexOf('fare-pricing.js') < customer.indexOf('app.js'));
 });
