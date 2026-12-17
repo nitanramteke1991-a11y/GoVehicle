@@ -30,7 +30,7 @@
 
   function normalizeLanguage(tag) {
     const code = String(tag || '').toLowerCase().split(/[-_]/)[0];
-    return LANGUAGES.some(item => item.code === code) ? code : 'en';
+    return LANGUAGES.some(item => item.code === code) ? code : 'mr';
   }
 
   function detectLanguage(preferred) {
@@ -39,7 +39,7 @@
       const code = String(candidate || '').toLowerCase().split(/[-_]/)[0];
       if (LANGUAGES.some(item => item.code === code)) return code;
     }
-    return 'en';
+    return 'mr';
   }
 
   function getPreferredLanguage(browserLanguages, storage) {
@@ -53,7 +53,11 @@
   function setPreferredLanguage(code, storage) {
     const language = String(code || '').toLowerCase();
     if (!LANGUAGES.some(item => item.code === language)) throw new Error('असमर्थित भाषा निवडली आहे.');
-    if (storage && typeof storage.setItem === 'function') storage.setItem(STORAGE_KEY, language);
+    try {
+      if (storage && typeof storage.setItem === 'function') storage.setItem(STORAGE_KEY, language);
+    } catch (_) {
+      // Keep the current session usable when browser storage is unavailable.
+    }
     return language;
   }
 
