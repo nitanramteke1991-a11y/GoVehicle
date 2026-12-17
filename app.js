@@ -25,7 +25,7 @@
   const defaultPhone=recipientRole==="Emergency Contact"?booking.contactPhone:recipientRole==="ग्राहक"?booking.customerPhone:"";
   if(phone)phone.value=defaultPhone||"";
   const locationOption=byId("gvShareLocationOption"),includeLocation=byId("gvShareIncludeLocation");
-  if(locationOption)locationOption.hidden=eventType!=="sos";
+  if(locationOption)locationOption.hidden=eventType!=="sos"||!helper.isValidLocation(location);
   if(includeLocation)includeLocation.checked=false;
   const message=helper.buildShareMessage({eventType,language,booking,recipientRole,location,includeLocation:false});
   if(byId("gvShareMessage"))byId("gvShareMessage").value=message;
