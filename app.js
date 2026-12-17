@@ -34,7 +34,7 @@
  }
  window.GoVehicleOpenShareEditor=openShareEditor;
  function renderShareButton(bookingId,eventType,label){
-  return '<button class="btn secondary" type="button" data-share-event="'+esc(eventType)+'" data-share-booking-id="'+esc(bookingId)+'">'+esc(label)+'</button>';
+  return '<button class="btn secondary" type="button" data-share-event="'+esc(eventType)+'" data-share-booking-id="'+esc(bookingId)+'"'+esc(languageText(label))+'</button>';
  }
  if(has("gvShareIncludeLocation"))byId("gvShareIncludeLocation").onchange=()=>{
   if(!currentShareContext||currentShareContext.eventType!=="sos")return;
