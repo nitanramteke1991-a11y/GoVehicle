@@ -58,7 +58,7 @@ test('SOS consent and success copy never claim automatic contact or emergency no
  const safety=fs.readFileSync(path.join(root,'safety-sos.js'),'utf8');
  assert.ok(safety.includes('Emergency Contact ला SMS/WhatsApp आपोआप'));
  assert.ok(safety.includes('112 वर कॉल आपोआप होणार नाही'));
- assert.match(safety,/SOS अलर्ट Admin कडे नोंदवला/);
+ assert.match(safety,/SOS अलर्ट GoVehicle Admin कडे नोंदवला/);
  assert.ok(safety.includes('if(!navigator.geolocation)return resolve(null)'));
 });
 
