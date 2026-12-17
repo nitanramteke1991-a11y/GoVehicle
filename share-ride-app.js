@@ -81,6 +81,18 @@
       await searchOffers(user);
     } catch(e) { text("shareRideStatus",e.message); buttons.forEach(b=>b.disabled=false); }
   }
+  async function initAdmin(user) {
+    if (!$("adminRideOffers")) return;
+    const token=await user.getIdTokenResult(true);
+    if (token.claims.admin !== true) return;
+    const [offers,bookings]=await Promise.all([db.collection("rideOffers").get(),db.collection("seatBookings").get()]);
+    $("adminRideOffers").innerHTML=offers.empty?"प्रकाशित प्रवास नाही.":offers.docs.map(d=>{
+      const x=d.data(); return '<div class="item"><h3>'+esc(x.origin)+' → '+esc(x.destination)+'</h3><p>'+esc(x.driverName)+' · '+esc(x.registration)+' · '+esc(x.date)+' '+esc(x.time)+'</p><p>सीट्स '+esc(x.availableSeats)+' / '+esc(x.totalSeats)+' · प्रति सीट ₹'+esc(x.farePerSeat)+'</p><span class="tag">'+esc(x.status)+'</span></div>';
+    }).join("");
+    $("adminSeatBookings").innerHTML=bookings.empty?"सीट बुकिंग नाही.":bookings.docs.map(d=>{
+      const x=d.data(); return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>ग्राहक: '+esc(x.customerName)+' · चालक ID: '+esc(x.driverId)+'</p><p>'+esc(x.seatCount)+' सीट्स · ₹'+esc(x.totalFare)+'</p><span class="tag">'+esc(x.status)+'</span></div>';
+    }).join("");
+  }
   function bindCustomer(user) {
     if (!$("customerBookingKind")) return;
     $("customerBookingKind").addEventListener("change", () => {
@@ -93,6 +105,6 @@
     currentUser=user;
     if (!user) return;
     bindCustomer(user);
-    initDriver(user).catch(e=>text("rideOfferStatus",e.message));
+    initDriver(user).catch(e=>text("rideOfferStatus",e.message));\n    initAdmin(user).catch(e=>console.error("Admin Share Ride:",e));
   });
 })();
