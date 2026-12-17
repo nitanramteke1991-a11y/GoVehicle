@@ -28,9 +28,12 @@
     $("publishRideOffer").onclick = async () => {
       const button = $("publishRideOffer"); button.disabled = true;
       try {
-        if (profile.isOnline !== true) throw new Error("प्रवास प्रकाशित करण्यापूर्वी Driver App मध्ये Online व्हा.");
+        const freshSnap = await db.collection("users").doc(user.uid).get();
+        const freshProfile = freshSnap.exists ? freshSnap.data() : {};
+        if (freshProfile.role !== "driver" || freshProfile.driverApproved !== true) throw new Error("Admin मंजूर Driver खाते आवश्यक आहे.");
+        if (freshProfile.isOnline !== true) throw new Error("प्रवास प्रकाशित करण्यापूर्वी Driver App मध्ये Online व्हा.");
         const offer = api.buildOffer({origin:val("offerOrigin"),destination:val("offerDestination"),stops:val("offerStops"),
-          date:val("offerDate"),time:val("offerTime"),totalSeats:val("offerSeats"),farePerSeat:val("offerFare")}, profile);
+          date:val("offerDate"),time:val("offerTime"),totalSeats:val("offerSeats"),farePerSeat:val("offerFare")}, {...freshProfile,uid:user.uid});
         offer.createdAt = firebase.firestore.FieldValue.serverTimestamp();
         offer.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
         const ref = await db.collection("rideOffers").add(offer);
