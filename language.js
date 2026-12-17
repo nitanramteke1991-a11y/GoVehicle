@@ -82,7 +82,13 @@
 
   function translateExact(source, language) {
     const dictionary = uiDictionary(language);
-    return Object.prototype.hasOwnProperty.call(dictionary, source) ? dictionary[source] : source;
+    if (Object.prototype.hasOwnProperty.call(dictionary, source)) return dictionary[source];
+    // Translate known full phrases inside dynamic status strings while preserving IDs, names and numbers.
+    let output = source;
+    Object.keys(dictionary).filter(key => key.length >= 18 && output.includes(key))
+      .sort((a, b) => b.length - a.length)
+      .forEach(key => { output = output.split(key).join(dictionary[key]); });
+    return output;
   }
 
   function translateTextNode(node, language) {
