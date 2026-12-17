@@ -29,10 +29,11 @@
     const isCustomer = viewerRole === 'customer' && viewerUid === booking.customerId;
     if (!isDriver && !isCustomer) return 'unavailable';
 
-    const hasRequest = typeof booking.startRequestId === 'string'
-      && REQUEST_ID_PATTERN.test(booking.startRequestId)
-      && booking.startRequestBy === booking.assignedDriverId;
-    if (!hasRequest) return isDriver ? 'driver-can-request' : 'unavailable';
+    const hasRequestId = typeof booking.startRequestId === 'string'
+      && REQUEST_ID_PATTERN.test(booking.startRequestId);
+    const hasAnyRequestId = Object.prototype.hasOwnProperty.call(booking, 'startRequestId');
+    if (!hasRequestId) return isDriver && !hasAnyRequestId ? 'driver-can-request' : 'unavailable';
+    if (booking.startRequestBy !== booking.assignedDriverId) return 'unavailable';
     if (expectedRequestId && expectedRequestId !== booking.startRequestId) return 'unavailable';
 
     if (booking.customerStartDecision === 'pending') {
