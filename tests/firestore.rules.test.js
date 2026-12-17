@@ -213,6 +213,32 @@ test('unapproved legacy driver cannot update trip GPS or status', async () => {
   }));
 });
 
+test('only Admin can read customer and driver profile details for booking review', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users', 'customer-private'), {
+      uid: 'customer-private', email: 'private-customer@example.com', role: 'customer',
+      name: 'Private Customer', phone: '9876543210',
+    });
+    await setDoc(doc(db, 'users', 'driver-private'), {
+      uid: 'driver-private', email: 'private-driver@example.com', role: 'driver',
+      driverApproved: true, name: 'Private Driver', phone: '9123456780',
+    });
+    await setDoc(doc(db, 'bookings', 'private-booking'), {
+      customerId: 'customer-private', assignedDriverId: 'driver-private',
+      customerEmail: 'private-customer@example.com', status: 'started',
+    });
+  });
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(getDoc(doc(admin, 'bookings', 'private-booking')));
+  await assertSucceeds(getDoc(doc(admin, 'users', 'customer-private')));
+  await assertSucceeds(getDoc(doc(admin, 'users', 'driver-private')));
+  await assertFails(getDoc(doc(customer, 'users', 'driver-private')));
+  await assertFails(getDoc(doc(driver, 'users', 'customer-private')));
+});
+
 test('signed-in users may read fare settings but only Admin may change them', async () => {
   const settings = { currency: 'INR', version: 1, rates: { ride: { Sedan: { baseFare: 70, perKm: 16, minimumFare: 100 } } } };
   const customerDb = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
