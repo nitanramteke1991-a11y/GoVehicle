@@ -32,7 +32,7 @@
   function detectLanguage(preferred) {
     const candidates = Array.isArray(preferred) ? preferred : [preferred];
     for (const candidate of candidates) {
-      const code = normalizeLanguage(candidate);
+      const code = String(candidate || '').toLowerCase().split(/[-_]/)[0];
       if (LANGUAGES.some(item => item.code === code)) return code;
     }
     return 'en';
