@@ -1,0 +1,126 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const language = require('../language.js');
+
+test('detects supported languages from browser language tags and falls back safely', () => {
+  assert.equal(language.detectLanguage(['mr-IN']), 'mr');
+  assert.equal(language.detectLanguage(['hi-IN']), 'hi');
+  assert.equal(language.detectLanguage(['en-US']), 'en');
+  assert.equal(language.detectLanguage(['te-IN']), 'te');
+  assert.equal(language.detectLanguage(['fr-FR']), 'mr');
+  assert.equal(language.detectLanguage(['fr-FR', 'mr-IN']), 'mr');
+  assert.equal(language.detectLanguage(['fr-FR', 'de-DE']), 'mr');
+});
+
+test('uses a saved language preference before browser detection', () => {
+  const storage = { getItem: key => key === 'govehicle-language' ? 'gu' : null };
+  assert.equal(language.getPreferredLanguage(['mr-IN'], storage), 'gu');
+});
+
+test('persists only supported language preferences', () => {
+  const values = {};
+  const storage = {
+    setItem: (key, value) => { values[key] = value; },
+    getItem: key => values[key] || null
+  };
+  assert.equal(language.setPreferredLanguage('kn', storage), 'kn');
+  assert.equal(values['govehicle-language'], 'kn');
+  assert.throws(() => language.setPreferredLanguage('xx', storage), /भाषा/);
+});
+
+test('translates known keys and falls back to Marathi source text', () => {
+  assert.equal(language.translate('booking', 'en'), 'Booking');
+  assert.equal(language.translate('booking', 'hi'), 'बुकिंग');
+  assert.equal(language.translate('unknown-key', 'en'), 'unknown-key');
+});
+
+test('exposes the supported language choices with native labels', () => {
+  const codes = language.getLanguageOptions().map(item => item.code);
+  assert.deepEqual(codes, ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']);
+});
+
+test('keeps the selected language active when browser storage is blocked', () => {
+  const blockedStorage = { setItem: () => { throw new Error('storage blocked'); } };
+  assert.equal(language.setPreferredLanguage('ta', blockedStorage), 'ta');
+});
+
+test('shared UI dictionary covers all eight supported languages', () => {
+  const translations = require('../ui-translations.js');
+  const codes = ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn'];
+  assert.deepEqual(translations.codes, codes);
+  for (const code of codes) {
+    assert.ok(translations.dictionaries[code], 'missing dictionary: ' + code);
+    for (const row of translations.rows) {
+      assert.equal(typeof translations.dictionaries[code][row[0]], 'string');
+      assert.ok(translations.dictionaries[code][row[0]].length > 0);
+    }
+  }
+});
+
+test('UI dictionary includes customer booking, driver and admin safety workflows', () => {
+  const translations = require('../ui-translations.js').dictionaries;
+  for (const code of ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']) {
+    assert.ok(translations[code]['बुकिंग विनंती पाठवा']);
+    assert.ok(translations[code]['वाहन नोंदणी सेव्ह करा']);
+    assert.ok(translations[code]['🆘 SOS अलर्ट पाठवा']);
+    assert.ok(translations[code]['भाडे दर व्यवस्थापन']);
+  }
+});
+
+test('covers all visible Marathi portal copy in Customer, Driver and Admin HTML', () => {
+  const translations = require('../ui-translations.js').dictionaries;
+  for (const page of ['customer.html', 'driver.html', 'admin.html']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8')
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ');
+    const textNodes = [...html.matchAll(/>([^<>]+)</g)]
+      .map(match => match[1].replace(/\s+/g, ' ').trim())
+      .filter(value => value && /[\u0900-\u097F]/.test(value));
+    for (const value of new Set(textNodes)) {
+      for (const code of ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']) {
+        assert.ok(translations[code][value], page + ' has untranslated copy: ' + value + ' (' + code + ')');
+      }
+    }
+  }
+});
+
+test('translates dynamic status messages while preserving variable details', () => {
+  assert.equal(
+    language.translateUiText('बुकिंग सेव्ह झाली नाही: NETWORK_ERROR', 'en'),
+    'Booking could not be saved: NETWORK_ERROR'
+  );
+  assert.equal(
+    language.translateUiText('आधी Google Login करा.', 'hi'),
+    'पहले Google से लॉगिन करें।'
+  );
+  assert.equal(language.translateUiText('A user-entered village name', 'en'), 'A user-entered village name');
+  assert.equal(language.translateUiText('उदा. Warora\nBhadravati', 'en'), 'e.g. Warora\nBhadravati');
+});
+
+test('covers Marathi placeholders and accessibility labels in all portal pages', () => {
+  const translations = require('../ui-translations.js').dictionaries;
+  for (const page of ['customer.html', 'driver.html', 'admin.html']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
+    const attributes = [...html.matchAll(/\b(?:placeholder|title|aria-label)=["']([^"']+)["']/g)]
+      .map(match => match[1])
+      .filter(value => /[\u0900-\u097F]/.test(value));
+    for (const value of new Set(attributes)) {
+      for (const code of ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']) {
+        assert.ok(translations[code][value], page + ' has untranslated attribute: ' + value + ' (' + code + ')');
+      }
+    }
+  }
+});
+
+test('loads translation data before the language runtime in every portal', () => {
+  for (const page of ['customer.html', 'driver.html', 'admin.html']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', page), 'utf8');
+    assert.ok(html.indexOf('ui-translations.js') >= 0);
+    assert.ok(html.indexOf('ui-translations.js') < html.indexOf('language.js'));
+  }
+});
