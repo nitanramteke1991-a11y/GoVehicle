@@ -63,12 +63,67 @@
    const customer=byId('customerSosButton');if(customer)customer.onclick=()=>sendSos('customer',customer,'customerSosStatus');
    const driver=byId('driverSosButton');if(driver)driver.onclick=()=>sendSos('driver',driver,'driverSosStatus');
  }
+ function setupAdminNotifications(){
+   const button=byId('adminEnableNotifications');
+   if(!button)return;
+   if(!('Notification' in window)){
+     button.disabled=true;
+     set('adminNotificationStatus','या Browser मध्ये Notification सुविधा उपलब्ध नाही.');
+     return;
+   }
+   const refresh=()=>{
+     const permission=Notification.permission;
+     set('adminNotificationStatus',permission==='granted'
+       ?'Browser Notification सुरू आहे. नवीन SOS आल्यावर सूचना दिसेल.'
+       :permission==='denied'
+         ?'Notification बंद आहे. Browser Settings मधून GoVehicle साठी परवानगी द्या.'
+         :'नवीन SOS अलर्टसाठी Notification परवानगी द्या.');
+     button.disabled=permission==='granted';
+   };
+   refresh();
+   button.onclick=async()=>{
+     if(!window.isSecureContext){
+       set('adminNotificationStatus','Notification साठी सुरक्षित HTTPS पेज आवश्यक आहे.');
+       return;
+     }
+     try{
+       const permission=await Notification.requestPermission();
+       refresh();
+       if(permission!=='granted')set('adminNotificationStatus','Notification परवानगी मिळाली नाही. Browser Settings तपासा.');
+     }catch(e){set('adminNotificationStatus','Notification सुरू करता आले नाही: '+e.message);}
+   };
+ }
+ function notifyNewSos(doc){
+   if(!('Notification' in window)||Notification.permission!=='granted')return;
+   const x=doc.data();
+   const role=x.userRole==='driver'?'Driver SOS':'Customer SOS';
+   const who=x.accountName||x.accountEmail||'GoVehicle User';
+   const notification=new Notification('GoVehicle · नवीन SOS अलर्ट',{
+     body:role+' · '+who,
+     tag:'govehicle-sos-'+doc.id,
+     renotify:false
+   });
+   notification.onclick=()=>{
+     window.focus();
+     const safetyTab=document.querySelector('[data-page="adminSafetyPage"]');
+     if(safetyTab)safetyTab.click();
+     notification.close();
+   };
+ }
  function loadAdminAlerts(db,user){
    if(!(user&&user.getIdTokenResult))return;
    user.getIdTokenResult().then(token=>{
      if(!token.claims.admin){set('adminSosAlerts','Admin परवानगी आवश्यक.');return;}
+     setupAdminNotifications();
+     let initialSnapshot=true;
      db.collection('sosAlerts').orderBy('createdAt','desc').limit(50).onSnapshot(snap=>{
        const host=byId('adminSosAlerts');if(!host)return;
+       if(!initialSnapshot){
+         snap.docChanges().forEach(change=>{
+           if(change.type==='added')notifyNewSos(change.doc);
+         });
+       }
+       initialSnapshot=false;
        if(snap.empty){host.textContent='सध्या SOS अलर्ट नाहीत.';return;}
        host.innerHTML=snap.docs.map(doc=>{
          const x=doc.data(),loc=x.location;
