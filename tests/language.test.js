@@ -40,3 +40,8 @@ test('exposes the supported language choices with native labels', () => {
   const codes = language.getLanguageOptions().map(item => item.code);
   assert.deepEqual(codes, ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']);
 });
+
+test('keeps the selected language active when browser storage is blocked', () => {
+  const blockedStorage = { setItem: () => { throw new Error('storage blocked'); } };
+  assert.equal(language.setPreferredLanguage('ta', blockedStorage), 'ta');
+});
