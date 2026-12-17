@@ -87,7 +87,13 @@
   function removeDateAndTime(text, language) {
     let value = text;
     const words = [...(TOMORROW[language] || []), ...(TODAY[language] || []), ...(DAY_AFTER[language] || []), 'tomorrow', 'today', 'day after tomorrow'];
-    words.forEach(word => { value = value.replace(new RegExp(word.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\words.forEach(word => { value = value.split(word).join(' '); });'), 'giu'), ' '); });
+    words.forEach(word => {
+      let index = value.toLocaleLowerCase().indexOf(word.toLocaleLowerCase());
+      while (index >= 0) {
+        value = value.slice(0, index) + ' ' + value.slice(index + word.length);
+        index = value.toLocaleLowerCase().indexOf(word.toLocaleLowerCase());
+      }
+    });
     value = value.replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ');
     value = value.replace(/(?:\bat\s*)?\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, ' ');
     value = value.replace(/\b\d{1,2}\s*(?:am|pm)\b/gi, ' ');
