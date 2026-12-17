@@ -22,8 +22,8 @@
 
  async function geocodePlace(q){const textValue=String(q||"").trim(),parts=textValue.split(",").map(Number);if(parts.length===2&&Number.isFinite(parts[0])&&Number.isFinite(parts[1])&&Math.abs(parts[0])<=90&&Math.abs(parts[1])<=180)return {lat:parts[0],lon:parts[1]};const r=await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q="+encodeURIComponent(textValue));if(!r.ok)throw new Error("ठिकाण शोधता आले नाही.");const a=await r.json();if(!a.length)throw new Error("ठिकाण नकाशावर सापडले नाही: "+textValue);return {lat:Number(a[0].lat),lon:Number(a[0].lon)};}
  if(has("pickup"))byId("pickup").addEventListener("input",()=>{routeInfo=null;if(has("routeSummary"))put("routeSummary","Pickup बदलला. मार्ग पुन्हा तपासा.");});if(has("drop"))byId("drop").addEventListener("input",()=>{routeInfo=null;if(has("routeSummary"))put("routeSummary","Destination बदलले. मार्ग पुन्हा तपासा.");});
- if(has("estimateRoute"))byId("estimateRoute").onclick=async()=>{const b=byId("estimateRoute");if(!val("pickup")||!val("drop")){status("bookingStatus","Pickup आणि Destination आधी भरा.");return;}try{window.GoVehicleBookingModel.buildBookingPayload(currentBookingInput());}catch(e){status("bookingStatus",e.message);return;}b.disabled=true;b.textContent="मार्ग शोधत आहे…";try{const places=await Promise.all([val("pickup"),...currentBookingInput().stops.filter(Boolean),val("drop")].map(geocodePlace));const p=places[0],d=places[places.length-1];const routePath=places.map(point=>point.lon+","+point.lat).join(";");const r=await fetch("https://router.project-osrm.org/route/v1/driving/"+routePath+"?overview=full&geometries=geojson");if(!r.ok)throw new Error("मार्ग सेवा सध्या उपलब्ध नाही.");const data=await r.json();if(!data.routes?.length)throw new Error("या ठिकाणांदरम्यान मार्ग सापडला नाही.");const km=data.routes[0].distance/1000,mins=Math.round(data.routes[0].duration/60);const pricingDoc=await db.collection("fareSettings").doc("default").get();
-const fareSettings=pricingDoc.exists?pricingDoc.data():window.GoVehicleFarePricing.createDefaultFareSettings();
+ if(has("estimateRoute"))byId("estimateRoute").onclick=async()=>{const b=byId("estimateRoute");if(!val("pickup")||!val("drop")){status("bookingStatus","Pickup आणि Destination आधी भरा.");return;}try{window.GoVehicleBookingModel.buildBookingPayload(currentBookingInput());}catch(e){status("bookingStatus",e.message);return;}b.disabled=true;b.textContent="मार्ग शोधत आहे…";try{const places=await Promise.all([val("pickup"),...currentBookingInput().stops.filter(Boolean),val("drop")].map(geocodePlace));const p=places[0],d=places[places.length-1];const routePath=places.map(point=>point.lon+","+point.lat).join(";");const r=await fetch("https://router.project-osrm.org/route/v1/driving/"+routePath+"?overview=full&geometries=geojson");if(!r.ok)throw new Error("मार्ग सेवा सध्या उपलब्ध नाही.");const data=await r.json();if(!data.routes?.length)throw new Error("या ठिकाणांदरम्यान मार्ग सापडला नाही.");const km=data.routes[0].distance/1000,mins=Math.round(data.routes[0].duration/60);const pricingDoc=db&&user?await db.collection("fareSettings").doc("default").get():null;
+const fareSettings=pricingDoc&&pricingDoc.exists?pricingDoc.data():window.GoVehicleFarePricing.createDefaultFareSettings();
 const quote=window.GoVehicleFarePricing.calculateFare({serviceType:val("service"),vehicle:val("vehicle"),distanceKm:km,tripType:val("tripType"),tripPlan:val("tripPlan"),bookingMode:val("bookingMode"),goodsDetails:{loadingHelp:has("loadingHelp")&&byId("loadingHelp").checked,unloadingHelp:has("unloadingHelp")&&byId("unloadingHelp").checked}},fareSettings);
 routeInfo={pickupCoords:{lat:p.lat,lon:p.lon},dropCoords:{lat:d.lat,lon:d.lon},distanceKm:Number(km.toFixed(1)),durationMin:mins,estimatedFare:quote.totalFare,fareQuote:quote};
 put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे वेळ: "+mins+" मिनिटे · अंदाजे भाडे: ₹"+quote.totalFare+" (दर आवृत्ती "+quote.settingsVersion+")");if(map&&window.L){if(routeLine)map.removeLayer(routeLine);routeLine=L.geoJSON(data.routes[0].geometry,{style:{color:"#2457d6",weight:5}}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[20,20]});}}catch(e){routeInfo=null;put("routeSummary","मार्ग/भाडे मिळाले नाही: "+e.message);}finally{b.disabled=false;b.textContent="मार्ग व अंतर तपासा";}};
@@ -42,6 +42,7 @@ put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे व
   const button=byId("book");if(button.disabled)return;
   if(!need()||!user){status("bookingStatus","बुकिंगसाठी आधी ग्राहक खाते Login करा.");return;}
   let booking;try{booking=window.GoVehicleBookingModel.buildBookingPayload(currentBookingInput());}catch(e){status("bookingStatus",e.message);return;}
+  if(!routeInfo||!Number.isFinite(routeInfo.estimatedFare)){status("bookingStatus","बुकिंगपूर्वी मार्ग व अंदाजे भाडे तपासा.");return;}
   button.disabled=true;button.textContent="बुकिंग तपासत आहे…";
   try{
    const existing=await db.collection("bookings").where("customerId","==",user.uid).where("status","==","pending").get();
@@ -80,11 +81,11 @@ put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे व
     rows.push('<div class="item"><h3>'+esc(service==="ride"?"प्रवासी राईड":"मालवाहतूक")+' · '+esc(vehicle)+'</h3><div class="row-fields"><div class="field"><label>Base Fare (₹)</label><input type="number" min="0" step="1" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="baseFare" value="'+esc(rate.baseFare)+'"></div><div class="field"><label>प्रति km (₹)</label><input type="number" min="0" step="0.5" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="perKm" value="'+esc(rate.perKm)+'"></div><div class="field"><label>किमान भाडे (₹)</label><input type="number" min="0" step="1" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="minimumFare" value="'+esc(rate.minimumFare)+'"></div></div></div>');
    }));
    byId("fareRateEditor").innerHTML=rows.join("");
-   put("fareOutstationMultiplier",settings.multipliers?.outstation??1.2);
-   put("fareRoundTripMultiplier",settings.multipliers?.roundTrip??2);
-   put("fareScheduledFee",settings.fees?.scheduled??0);
-   put("fareLoadingFee",settings.fees?.loading??0);
-   put("fareUnloadingFee",settings.fees?.unloading??0);
+   byId("fareOutstationMultiplier").value=settings.multipliers?.outstation??1.2;
+   byId("fareRoundTripMultiplier").value=settings.multipliers?.roundTrip??2;
+   byId("fareScheduledFee").value=settings.fees?.scheduled??0;
+   byId("fareLoadingFee").value=settings.fees?.loading??0;
+   byId("fareUnloadingFee").value=settings.fees?.unloading??0;
    window.GV_CURRENT_FARE_SETTINGS=settings;
    put("fareSettingsStatus",snap.exists?"सध्याचे दर लोड झाले. बदल करून Save करा.":"नमुना दर लोड झाले. आपल्या दरांनुसार बदल करून Save करा.");
   }catch(e){put("fareSettingsStatus","भाडे दर लोड झाले नाहीत: "+e.message);}
