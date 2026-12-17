@@ -83,7 +83,7 @@
   function translateExact(source, language) {
     const dictionary = uiDictionary(language);
     if (Object.prototype.hasOwnProperty.call(dictionary, source)) return dictionary[source];
-    const htmlEntitySource = source.replace(/\\n/g, '&#10;');
+    const htmlEntitySource = source.replace(/\n/g, '&#10;');
     if (Object.prototype.hasOwnProperty.call(dictionary, htmlEntitySource)) return dictionary[htmlEntitySource];
     // Translate known full phrases inside dynamic status strings while preserving IDs, names and numbers.
     let output = source;
