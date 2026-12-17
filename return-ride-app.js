@@ -27,7 +27,7 @@
     const parts = raw.split(",").map(Number);
     if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1]) &&
         Math.abs(parts[0]) <= 90 && Math.abs(parts[1]) <= 180) return {lat:parts[0],lon:parts[1]};
-    const normalized = raw.toLocaleLowerCase("en-IN").replace(/[,.]/g," ").replace(/\\s+/g," ").trim();
+    const normalized = raw.toLocaleLowerCase("en-IN").replace(/[,.]/g," ").replace(/\s+/g," ").trim();
     const village = ["bhangaram talodhi","bhangram talodhi","talodhi bhangaram","भंगाराम तळोधी","भंगाराम तलोधी","भंग्राम तळोधी"].includes(normalized);
     const queries = [raw];
     if (village) queries.push("Bhangaram Talodhi, Gondpipri, Chandrapur, Maharashtra, India","Bhangram Talodhi, Gondpipri, Chandrapur, Maharashtra, India","Talodhi Bhangaram, Gondpipri, Chandrapur, Maharashtra, India");
