@@ -222,3 +222,33 @@ test('signed-in users may read fare settings but only Admin may change them', as
   await assertSucceeds(setDoc(doc(adminDb, 'fareSettings', 'default'), settings));
   await assertSucceeds(getDoc(doc(customerDb, 'fareSettings', 'default')));
 });
+
+
+test('only a started trip may publish driver GPS, and completed trips cannot keep publishing', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'bookings', 'assigned-accepted'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      pickup: 'Bhangaram Talodhi', drop: 'Chandrapur',
+    });
+    await setDoc(doc(db, 'bookings', 'assigned-started'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'started', assignedDriverId: 'driver-online',
+      pickup: 'Bhangaram Talodhi', drop: 'Chandrapur',
+    });
+    await setDoc(doc(db, 'bookings', 'assigned-completed'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'completed', assignedDriverId: 'driver-online',
+      pickup: 'Bhangaram Talodhi', drop: 'Chandrapur',
+    });
+  });
+  const driverDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const locationUpdate = {
+    driverLocation: { lat: 19.66226, lng: 79.73087, accuracy: 12 },
+    driverLocationUpdatedAt: serverTimestamp(),
+  };
+  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-accepted'), locationUpdate));
+  await assertSucceeds(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), locationUpdate));
+  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-completed'), locationUpdate));
+});
