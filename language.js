@@ -70,9 +70,81 @@
     return LANGUAGES.map(item => ({ code: item.code, label: item.label }));
   }
 
+  const translatedNodes = new WeakMap();
+  const translatedAttributes = new WeakMap();
+  let activeLanguage = 'mr';
+  let domObserver = null;
+
+  function uiDictionary(language) {
+    const all = root.GoVehicleUiTranslations && root.GoVehicleUiTranslations.dictionaries;
+    return all && all[language] ? all[language] : {};
+  }
+
+  function translateExact(source, language) {
+    const dictionary = uiDictionary(language);
+    return Object.prototype.hasOwnProperty.call(dictionary, source) ? dictionary[source] : source;
+  }
+
+  function translateTextNode(node, language) {
+    if (!node || node.nodeType !== 3 || !node.parentElement) return;
+    if (node.parentElement.closest('script,style,textarea,noscript')) return;
+    const current = node.nodeValue || '';
+    const prior = translatedNodes.get(node);
+    const source = prior && prior.last === current ? prior.source : current;
+    const match = source.match(/^(\\s*)([\\s\\S]*?)(\\s*)$/);
+    if (!match) return;
+    const translated = match[1] + translateExact(match[2], language) + match[3];
+    translatedNodes.set(node, { source, last: translated });
+    if (translated !== current) node.nodeValue = translated;
+  }
+
+  function translateAttributes(node, language) {
+    if (!node || node.nodeType !== 1) return;
+    ['placeholder', 'title', 'aria-label'].forEach(name => {
+      if (!node.hasAttribute(name)) return;
+      let state = translatedAttributes.get(node);
+      if (!state) { state = {}; translatedAttributes.set(node, state); }
+      const current = node.getAttribute(name) || '';
+      const prior = state[name];
+      const source = prior && prior.last === current ? prior.source : current;
+      const translated = translateExact(source, language);
+      state[name] = { source, last: translated };
+      if (translated !== current) node.setAttribute(name, translated);
+    });
+  }
+
+  function translateSubtree(node, language) {
+    if (!node) return;
+    if (node.nodeType === 3) { translateTextNode(node, language); return; }
+    if (node.nodeType !== 1 && node.nodeType !== 9 && node.nodeType !== 11) return;
+    if (node.nodeType === 1) translateAttributes(node, language);
+    const doc = node.ownerDocument || (node.nodeType === 9 ? node : null);
+    if (!doc || !doc.createTreeWalker) return;
+    const walker = doc.createTreeWalker(node, 4);
+    let textNode;
+    while ((textNode = walker.nextNode())) translateTextNode(textNode, language);
+    if (node.querySelectorAll) node.querySelectorAll('[placeholder],[title],[aria-label]').forEach(el => translateAttributes(el, language));
+  }
+
+  function observeTranslations(doc) {
+    if (domObserver || !root.MutationObserver || !doc.documentElement) return;
+    domObserver = new root.MutationObserver(records => {
+      records.forEach(record => {
+        if (record.type === 'characterData') translateTextNode(record.target, activeLanguage);
+        if (record.type === 'attributes') translateAttributes(record.target, activeLanguage);
+        if (record.type === 'childList') record.addedNodes.forEach(node => translateSubtree(node, activeLanguage));
+      });
+    });
+    domObserver.observe(doc.documentElement, {
+      subtree: true, childList: true, characterData: true, attributes: true,
+      attributeFilter: ['placeholder', 'title', 'aria-label']
+    });
+  }
+
   function applyLanguage(language, doc) {
     if (!doc) return;
     const selected = LANGUAGES.some(item => item.code === language) ? language : 'mr';
+    activeLanguage = selected;
     doc.documentElement.lang = selected;
     const words = TEXT[selected] || TEXT.mr;
     doc.querySelectorAll('[data-gv-language-key]').forEach(element => {
@@ -95,6 +167,9 @@
     if (homeLink) homeLink.textContent = words.homeLink;
     const selectorLabel = doc.querySelector('#gvLanguageLabel');
     if (selectorLabel) selectorLabel.textContent = words.language;
+    translateSubtree(doc, selected);
+    observeTranslations(doc);
+    doc.dispatchEvent(new (root.Event || Event)('govehicle:languagechange', { detail: { language: selected } }));
   }
 
   function init(doc, win) {
