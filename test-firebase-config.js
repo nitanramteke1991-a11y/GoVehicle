@@ -1,11 +1,9 @@
-// GoVehicle TEST Firebase Web App configuration.
-// Replace every placeholder with the config from a SEPARATE Firebase test project.
-// Never paste production project values here.
+
 window.GV_TEST_FIREBASE_CONFIG = {
-  apiKey: "PASTE_TEST_PROJECT_API_KEY",
-  authDomain: "YOUR-TEST-PROJECT.firebaseapp.com",
-  projectId: "YOUR-TEST-PROJECT-ID",
-  storageBucket: "YOUR-TEST-PROJECT.firebasestorage.app",
-  messagingSenderId: "PASTE_TEST_PROJECT_SENDER_ID",
-  appId: "PASTE_TEST_PROJECT_APP_ID"
+  apiKey: "AIzaSyD5jGy9wFon0rQMIyoL1aYqPUjNGjZHcmM",
+  authDomain: "govehicle-test.firebaseapp.com",
+  projectId: "govehicle-test",
+  storageBucket: "govehicle-test.firebasestorage.app",
+  messagingSenderId: "800300239501",
+  appId: "1:800300239501:web:4b15796bded601fdb3f0c4"
 };
