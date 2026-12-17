@@ -45,3 +45,26 @@ test('keeps the selected language active when browser storage is blocked', () =>
   const blockedStorage = { setItem: () => { throw new Error('storage blocked'); } };
   assert.equal(language.setPreferredLanguage('ta', blockedStorage), 'ta');
 });
+
+test('shared UI dictionary covers all eight supported languages', () => {
+  const translations = require('../ui-translations.js');
+  const codes = ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn'];
+  assert.deepEqual(translations.codes, codes);
+  for (const code of codes) {
+    assert.ok(translations.dictionaries[code], 'missing dictionary: ' + code);
+    for (const row of translations.rows) {
+      assert.equal(typeof translations.dictionaries[code][row[0]], 'string');
+      assert.ok(translations.dictionaries[code][row[0]].length > 0);
+    }
+  }
+});
+
+test('UI dictionary includes customer booking, driver and admin safety workflows', () => {
+  const translations = require('../ui-translations.js').dictionaries;
+  for (const code of ['mr', 'hi', 'en', 'gu', 'kn', 'te', 'ta', 'bn']) {
+    assert.ok(translations[code]['बुकिंग विनंती पाठवा']);
+    assert.ok(translations[code]['वाहन नोंदणी सेव्ह करा']);
+    assert.ok(translations[code]['🆘 SOS अलर्ट पाठवा']);
+    assert.ok(translations[code]['भाडे दर व्यवस्थापन']);
+  }
+});
