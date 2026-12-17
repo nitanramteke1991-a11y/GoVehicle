@@ -3,10 +3,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 
 test('SOS notification backend uses MSG91 Flow API without exposing credentials to clients', () => {
   const fn = fs.readFileSync(path.join(root, 'functions', 'index.js'), 'utf8');
+  assert.doesNotThrow(() => new vm.Script(fn), 'Cloud Function source must parse as JavaScript');
   assert.match(fn, /onDocumentCreated/);
   assert.match(fn, /defineSecret\(['"]MSG91_AUTHKEY['"]\)/);
   assert.match(fn, /defineString\(['"]MSG91_TEMPLATE_ID['"]\)/);
