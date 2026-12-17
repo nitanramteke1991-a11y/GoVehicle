@@ -11,6 +11,9 @@
     window.GV_FIREBASE_CONFIG &&
     window.GV_FIREBASE_CONFIG.apiKey &&
     window.GV_FIREBASE_CONFIG.projectId &&
-    window.GV_FIREBASE_CONFIG.appId
+    window.GV_FIREBASE_CONFIG.appId &&
+    !String(window.GV_FIREBASE_CONFIG.apiKey).includes("PASTE_") &&
+    !String(window.GV_FIREBASE_CONFIG.projectId).startsWith("YOUR-") &&
+    !String(window.GV_FIREBASE_CONFIG.appId).includes("PASTE_")
   );
 })();
