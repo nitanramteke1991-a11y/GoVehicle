@@ -42,7 +42,6 @@
      const emergencyName=byId('sosEmergencyName')?.value.trim()||contact.name;
      const emergencyPhone=byId('sosEmergencyPhone')?.value.trim()||contact.phone;
      if(!emergencyName||!phoneOk(emergencyPhone))return set(statusId,'आधी Emergency Contact नाव व 10 अंकी नंबर सेव्ह करा.');
-     if(!emergencyName||!phoneOk(emergencyPhone))return set(statusId,'आधी Emergency Contact नाव व 10 अंकी नंबर सेव्ह करा.');
      const confirmed=window.confirm('तुमचा SOS अलर्ट GoVehicle Admin कडे नोंदवला जाईल. तुमचे उपलब्ध लोकेशन आणि Emergency Contact तपशील Admin ला दिसतील. Emergency Contact ला SMS/WhatsApp आपोआप जाणार नाही आणि 112 वर कॉल आपोआप होणार नाही. पुढे जायचे आहे का?');
      if(!confirmed)return;
      button.disabled=true;set(statusId,'लोकेशन आणि SOS अलर्ट पाठवत आहे…');
@@ -137,7 +136,7 @@
          const map=mapLink?'<a target="_blank" rel="noopener" href="'+mapLink+'">लोकेशन नकाशावर पहा</a>':'GPS लोकेशन उपलब्ध नाही';
          const createdAt=x.createdAt&&x.createdAt.toDate?x.createdAt.toDate().toLocaleString('mr-IN'):'वेळ उपलब्ध नाही';
          const statusLabel=x.status==='acknowledged'?'In Progress':x.status==='resolved'?'Resolved':'Open';
-         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+escapeHtml(x.accountEmail||'')+'</p><p>'+contact+'</p><p>'+map+'</p><p>अलर्ट वेळ: '+escapeHtml(createdAt)+'</p><p>स्थिती: '+escapeHtml(statusLabel)+'</p><button class="btn secondary" data-sos-ack="'+doc.id+'">Acknowledged</button> <button class="btn" data-sos-resolve="'+doc.id+'">Resolved</button></article>';
+         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+escapeHtml(x.accountEmail||'')+'</p><p>'+contact+'</p><p>'+map+'</p><p>अलर्ट वेळ: '+escapeHtml(createdAt)+'</p><p>स्थिती: '+escapeHtml(statusLabel)+'</p><button class="btn secondary" data-sos-ack="'+doc.id+'">In Progress</button> <button class="btn" data-sos-resolve="'+doc.id+'">Resolved</button></article>';
        }).join('');
        host.querySelectorAll('[data-sos-ack],[data-sos-resolve]').forEach(button=>button.onclick=async()=>{
          const status=button.hasAttribute('data-sos-ack')?'acknowledged':'resolved';
