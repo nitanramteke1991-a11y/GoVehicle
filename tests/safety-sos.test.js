@@ -56,8 +56,8 @@ test('Customer and Driver SOS panels provide a separate Call 112 action',()=>{
 
 test('SOS consent and success copy never claim automatic contact or emergency notification',()=>{
  const safety=fs.readFileSync(path.join(root,'safety-sos.js'),'utf8');
- assert.match(safety,/Emergency Contact ला SMS\\/WhatsApp आपोआप/i);
- assert.match(safety,/112 वर कॉल आपोआप/i);
+ assert.ok(safety.includes('Emergency Contact ला SMS/WhatsApp आपोआप'));
+ assert.ok(safety.includes('112 वर कॉल आपोआप होणार नाही'));
  assert.match(safety,/SOS अलर्ट Admin कडे नोंदवला/);
  assert.ok(safety.includes('if(!navigator.geolocation)return resolve(null)'));
 });
