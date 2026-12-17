@@ -37,3 +37,35 @@ test("untrusted profile and booking values are HTML escaped", () => {
   assert.match(html, /&lt;script&gt;/);
   assert.match(html, /&lt;img&gt;/);
 });
+
+test("booking contact snapshot fields are used when profiles are incomplete", () => {
+  const model = details.buildDetailsModel({
+    bookingId: "b-3",
+    booking: {
+      customerName: "Snapshot Customer",
+      customerPhone: "9988776655",
+      customerEmail: "snapshot@example.com",
+      driverEmail: "partner@example.com",
+      estimatedFare: 850,
+      distanceKm: 42.5
+    },
+    customerProfile: {},
+    driverProfile: { name: "Partner Driver", phone: "8877665544" }
+  });
+  const html = details.renderDetailsMarkup(model);
+  assert.match(html, /Snapshot Customer/);
+  assert.match(html, /9988776655/);
+  assert.match(html, /Partner Driver/);
+  assert.match(html, /8877665544/);
+  assert.match(html, /₹850/);
+  assert.match(html, /42\.5 km/);
+});
+
+test("missing fare and distance are labeled unavailable", () => {
+  const model = details.buildDetailsModel({ bookingId: "b-4", booking: {} });
+  const html = details.renderDetailsMarkup(model);
+  assert.match(html, /अंदाजे भाडे/);
+  assert.match(html, /अंतर \(km\)/);
+  assert.equal(model.fare, "उपलब्ध नाही");
+  assert.equal(model.distance, "उपलब्ध नाही");
+});
