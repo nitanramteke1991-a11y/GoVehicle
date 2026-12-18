@@ -117,6 +117,7 @@ put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे व
   if(!need()||!user){status("bookingStatus","बुकिंगसाठी आधी ग्राहक खाते Login करा.");return;}
   let booking;try{booking=window.GoVehicleBookingModel.buildBookingPayload(currentBookingInput());if(booking.serviceType==="goods")Object.assign(booking,window.GoVehicleGoodsCustomer.buildCustomerGoodsBookingFields(goodsFleetCache,selectedGoodsVehicleId,{category:val("goodsCategory"),weight:val("goodsWeight"),unit:val("goodsWeightUnit")||"kg",dimensions:val("goodsDimensions"),loadingHelp:has("loadingHelp")&&byId("loadingHelp").checked,unloadingHelp:has("unloadingHelp")&&byId("unloadingHelp").checked}));}catch(e){status("bookingStatus",e.message);return;}
   if(!routeInfo||!Number.isFinite(routeInfo.estimatedFare)){status("bookingStatus","बुकिंगपूर्वी मार्ग व अंदाजे भाडे तपासा.");return;}
+  if(!workerMode()){status("bookingStatus","सुरक्षित Server Route Verification आणि Worker Checkout अद्याप सक्रिय नाही. कृपया नंतर प्रयत्न करा; या टप्प्यावर पेमेंट घेतले जाणार नाही.");return;}
   button.disabled=true;button.textContent="बुकिंग तपासत आहे…";
   if(workerMode()){
    try{
