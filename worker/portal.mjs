@@ -26,10 +26,10 @@ function validateApplication(input, profile, claims) {
   const registration = cleanString(input.registration, 20, 'वाहन क्रमांक', true).toUpperCase();
   const vehicleType = cleanString(input.vehicleType, 40, 'वाहन प्रकार', true);
   const capacity = cleanString(String(input.capacity ?? ''), 40, 'वाहन क्षमता', true);
-  if (!/^\\d{10}$/.test(phone)) fail(400, 'मोबाईल नंबर 10 अंकी असावा.');
+  if (!/^[0-9]{10}$/.test(phone)) fail(400, 'मोबाईल नंबर 10 अंकी असावा.');
   if (!/^[A-Z0-9 -]{5,20}$/.test(registration)) fail(400, 'वाहन क्रमांक योग्य भरा.');
   if (!['Auto', 'Hatchback', 'Sedan', 'SUV', 'Premium', 'Pickup', 'Mini Truck', 'Truck'].includes(vehicleType)) fail(400, 'वाहन प्रकार योग्य निवडा.');
-  if (!/^[0-9]+(?:\\.[0-9]+)?(?:\\s?(?:kg|ton|seats?))?$/i.test(capacity)) fail(400, 'वाहन क्षमता योग्य भरा.');
+  if (!/^[0-9]+([.][0-9]+)?([ ]?(kg|ton|seats?))?$/i.test(capacity)) fail(400, 'वाहन क्षमता योग्य भरा.');
   return { ownerUid: claims.sub, applicantEmail: cleanString(claims.email || '', 254, 'Email', true),
     name, phone, registration, vehicleType, capacity };
 }
