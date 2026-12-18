@@ -17,6 +17,7 @@ Create these secrets in Google Cloud Secret Manager and grant the Cloud Run runt
 - `RAZORPAY_KEY_ID` — Razorpay Test Mode Key ID.
 - `RAZORPAY_KEY_SECRET` — Razorpay Test Mode Key Secret.
 - `FIREBASE_SERVICE_ACCOUNT_JSON` — service-account JSON for the GoVehicle Firebase project.
+- `RAZORPAY_WEBHOOK_SECRET` — the webhook signing secret generated when you configure the webhook in Razorpay.
 
 Set this ordinary environment variable on the service:
 
@@ -50,7 +51,8 @@ Use the actual Secret Manager secret names if they differ. The service is public
 - Confirm unauthenticated payment API calls return HTTP 401.
 - In Razorpay Test Mode, test order creation, successful payment, cancelled/failed payment, signature mismatch, duplicate verification, and retry behavior.
 - Verify Firestore rules and booking ownership checks in a separate test Firebase project before production.
-- Configure a Razorpay webhook with raw-body signature verification and idempotent event processing before production. **A webhook endpoint is not included in this initial Cloud Run preparation branch.**
+- In Razorpay Dashboard Test Mode, configure the webhook URL as `https://YOUR_CLOUD_RUN_URL/api/webhooks/razorpay`; subscribe to `payment.captured` and `order.paid`, then store the generated webhook secret as `RAZORPAY_WEBHOOK_SECRET` in Secret Manager.
+- The webhook verifies the HMAC against the exact raw request body, checks the captured amount/currency/order against the booking, and records each Razorpay event idempotently. Test duplicate deliveries, invalid signatures, unmatched orders, and amount mismatches before production.
 - Automatic vehicle-owner payouts are not implemented. The current payment code records the owner payable amount only; Razorpay Route/linked-account approval and payout implementation are separate work.
 - Review Cloud Run billing, Secret Manager billing, Firebase usage, and Razorpay fees before public commercial launch.
 
