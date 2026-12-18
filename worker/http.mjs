@@ -6,6 +6,7 @@ const PORTAL_METHODS = new Map([
   ['/api/bookings', new Set(['POST'])],
   ['/api/bookings/mine', new Set(['GET'])],
   ['/api/admin/bookings', new Set(['GET'])],
+  ['/api/admin/reports', new Set(['GET'])],
   ['/api/driver/application', new Set(['GET', 'POST'])],
   ['/api/admin/driver-applications', new Set(['GET'])],
   ['/api/admin/drivers', new Set(['GET'])],
