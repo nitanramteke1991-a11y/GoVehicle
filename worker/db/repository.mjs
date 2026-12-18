@@ -178,6 +178,133 @@ export function createRepository(binding) {
       }));
     },
 
+
+    async getAvailableGoodsVehicle(vehicleId) {
+      const row = await db.prepare(
+        `SELECT gv.vehicle_id, gv.owner_uid, gv.registration, gv.vehicle_type, gv.capacity_kg, gv.vehicle_json
+         FROM goods_vehicles gv JOIN users u ON u.uid = gv.owner_uid
+         WHERE gv.vehicle_id = ?1 AND gv.status = 'approved'
+           AND u.role = 'driver' AND u.driver_approved = 1 AND u.is_online = 1`
+      ).bind(vehicleId).first();
+      return row ? { id: row.vehicle_id, ownerUid: row.owner_uid, registration: row.registration,
+        vehicleType: row.vehicle_type, capacityKg: row.capacity_kg, ...parseJson(row.vehicle_json, {}) } : null;
+    },
+
+    async listAvailableGoodsVehicles({ vehicleType = null, minCapacityKg = 0, limit = 100 } = {}) {
+      const result = await db.prepare(
+        `SELECT gv.vehicle_id, gv.owner_uid, gv.registration, gv.vehicle_type, gv.capacity_kg, gv.vehicle_json
+         FROM goods_vehicles gv JOIN users u ON u.uid = gv.owner_uid
+         WHERE gv.status = 'approved' AND u.role = 'driver' AND u.driver_approved = 1 AND u.is_online = 1
+           AND (?1 IS NULL OR gv.vehicle_type = ?1) AND gv.capacity_kg >= ?2
+         ORDER BY gv.capacity_kg ASC LIMIT ?3`
+      ).bind(vehicleType, minCapacityKg, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({ id: row.vehicle_id, ownerUid: row.owner_uid,
+        registration: row.registration, vehicleType: row.vehicle_type, capacityKg: row.capacity_kg,
+        ...parseJson(row.vehicle_json, {}) }));
+    },
+
+    async listOwnerGoodsVehicles(ownerUid, limit = 100) {
+      const result = await db.prepare(
+        'SELECT vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, vehicle_json, created_at, updated_at, reviewed_at, rejection_reason FROM goods_vehicles WHERE owner_uid = ?1 ORDER BY created_at DESC LIMIT ?2'
+      ).bind(ownerUid, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({ id: row.vehicle_id, ownerUid: row.owner_uid,
+        registration: row.registration, vehicleType: row.vehicle_type, capacityKg: row.capacity_kg,
+        status: row.status, ...parseJson(row.vehicle_json, {}), createdAt: row.created_at,
+        updatedAt: row.updated_at, reviewedAt: row.reviewed_at, rejectionReason: row.rejection_reason }));
+    },
+
+    async registerGoodsVehicle({ vehicleId, ownerUid, registration, vehicleType, capacityKg, details, now }) {
+      const result = await db.prepare(
+        `INSERT INTO goods_vehicles (vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, vehicle_json, created_at, updated_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?7, ?7
+         WHERE EXISTS (SELECT 1 FROM users WHERE uid = ?2 AND role = 'driver' AND driver_approved = 1)`
+      ).bind(vehicleId, ownerUid, registration, vehicleType, capacityKg, JSON.stringify(details), now).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('मंजूर Driver खाते आवश्यक आहे किंवा वाहन नोंदणी आधीच अस्तित्वात आहे.'), { status: 409 });
+      return { id: vehicleId, ownerUid, registration, vehicleType, capacityKg, status: 'pending', ...details, createdAt: now };
+    },
+
+    async updateOwnerGoodsVehicle({ vehicleId, ownerUid, registration, vehicleType, capacityKg, details, now }) {
+      const result = await db.prepare(
+        `UPDATE goods_vehicles SET registration = ?1, vehicle_type = ?2, capacity_kg = ?3,
+          vehicle_json = ?4, status = 'pending', reviewed_by = NULL, reviewed_at = NULL, rejection_reason = NULL, updated_at = ?5
+         WHERE vehicle_id = ?6 AND owner_uid = ?7 AND status IN ('pending', 'rejected')`
+      ).bind(registration, vehicleType, capacityKg, JSON.stringify(details), now, vehicleId, ownerUid).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('हे वाहन बदलण्यासाठी उपलब्ध नाही.'), { status: 409 });
+      return { id: vehicleId, ownerUid, registration, vehicleType, capacityKg, status: 'pending', ...details, updatedAt: now };
+    },
+
+    async listAdminGoodsVehicles(status = 'pending', limit = 100) {
+      const result = await db.prepare(
+        'SELECT vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, vehicle_json, created_at, updated_at, reviewed_by, reviewed_at, rejection_reason FROM goods_vehicles WHERE (?1 IS NULL OR status = ?1) ORDER BY created_at DESC LIMIT ?2'
+      ).bind(status, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({ id: row.vehicle_id, ownerUid: row.owner_uid,
+        registration: row.registration, vehicleType: row.vehicle_type, capacityKg: row.capacity_kg,
+        status: row.status, ...parseJson(row.vehicle_json, {}), createdAt: row.created_at,
+        updatedAt: row.updated_at, reviewedBy: row.reviewed_by, reviewedAt: row.reviewed_at,
+        rejectionReason: row.rejection_reason }));
+    },
+
+    async reviewGoodsVehicle({ vehicleId, reviewerUid, decision, reason = '', now }) {
+      if (!['approved', 'rejected'].includes(decision)) throw Object.assign(new Error('वाहनाचा निर्णय योग्य नाही.'), { status: 400 });
+      const result = await db.prepare(
+        `UPDATE goods_vehicles SET status = ?1, reviewed_by = ?2, reviewed_at = ?3, rejection_reason = ?4, updated_at = ?3
+         WHERE vehicle_id = ?5 AND status = 'pending'
+           AND EXISTS (SELECT 1 FROM users WHERE uid = goods_vehicles.owner_uid AND role = 'driver' AND driver_approved = 1)`
+      ).bind(decision, reviewerUid, now, reason, vehicleId).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('वाहन सापडले नाही किंवा आधीच तपासले आहे.'), { status: 409 });
+      return { reviewed: true, approved: decision === 'approved' };
+    },
+
+    async recordDriverLocation({ bookingId, driverUid, latitude, longitude, accuracyM, now }) {
+      const result = await db.prepare(
+        `INSERT INTO booking_locations (booking_id, driver_uid, latitude, longitude, accuracy_m, updated_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6
+         WHERE EXISTS (SELECT 1 FROM bookings WHERE id = ?1 AND owner_uid = ?2 AND status = 'started'
+           AND json_extract(booking_json, '$.serviceType') IN ('ride', 'goods'))
+         ON CONFLICT(booking_id) DO UPDATE SET driver_uid = excluded.driver_uid,
+           latitude = excluded.latitude, longitude = excluded.longitude, accuracy_m = excluded.accuracy_m, updated_at = excluded.updated_at
+         WHERE booking_locations.driver_uid = excluded.driver_uid`
+      ).bind(bookingId, driverUid, latitude, longitude, accuracyM, now).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('फक्त स्वतःच्या सुरू असलेल्या Trip साठी Location पाठवता येते.'), { status: 403 });
+      return { bookingId, latitude, longitude, accuracyM, updatedAt: now };
+    },
+
+    async getCustomerTripLocation({ bookingId, customerUid }) {
+      const row = await db.prepare(
+        `SELECT l.booking_id, l.latitude, l.longitude, l.accuracy_m, l.updated_at
+         FROM booking_locations l JOIN bookings b ON b.id = l.booking_id
+         WHERE l.booking_id = ?1 AND b.customer_uid = ?2 AND b.status = 'started'`
+      ).bind(bookingId, customerUid).first();
+      return row ? { bookingId: row.booking_id, latitude: row.latitude, longitude: row.longitude,
+        accuracyM: row.accuracy_m, updatedAt: row.updated_at } : null;
+    },
+
+    async markGoodsDeliveryArrived({ bookingId, driverUid, now }) {
+      const result = await db.prepare(
+        `UPDATE bookings SET booking_json = json_set(booking_json,
+          '$.deliveryStatus', 'awaiting_customer_confirmation', '$.deliveryArrivedAt', ?1),
+          updated_at = ?1
+         WHERE id = ?2 AND owner_uid = ?3 AND status = 'started'
+           AND json_extract(booking_json, '$.serviceType') = 'goods'
+           AND (json_extract(booking_json, '$.deliveryStatus') IS NULL OR json_extract(booking_json, '$.deliveryStatus') = 'in_transit')`
+      ).bind(now, bookingId, driverUid).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('हे Goods Delivery Arrival साठी पात्र नाही.'), { status: 409 });
+      return this.getBooking(bookingId);
+    },
+
+    async confirmGoodsDelivery({ bookingId, customerUid, now }) {
+      const result = await db.prepare(
+        `UPDATE bookings SET status = 'completed',
+          booking_json = json_set(booking_json, '$.status', 'completed', '$.deliveryStatus', 'received',
+            '$.receiptConfirmedAt', ?1), updated_at = ?1
+         WHERE id = ?2 AND customer_uid = ?3 AND status = 'started'
+           AND json_extract(booking_json, '$.serviceType') = 'goods'
+           AND json_extract(booking_json, '$.deliveryStatus') = 'awaiting_customer_confirmation'`
+      ).bind(now, bookingId, customerUid).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('Delivery ग्राहकाकडून पुष्टी करण्यासाठी उपलब्ध नाही.'), { status: 409 });
+      return this.getBooking(bookingId);
+    },
+
     async setDriverAvailability(uid, isOnline, now) {
       const result = await db.prepare(
         `UPDATE users SET is_online = ?1,
@@ -193,7 +320,13 @@ export function createRepository(binding) {
       const result = await db.prepare(
         `SELECT id, status, payment_status, booking_json, created_at, updated_at
          FROM bookings WHERE status = 'pending' AND owner_uid IS NULL AND payment_status = 'paid'
-         AND json_extract(booking_json, '$.serviceType') = 'ride'
+         AND (
+           json_extract(booking_json, '$.serviceType') = 'ride'
+           OR (json_extract(booking_json, '$.serviceType') = 'goods'
+             AND EXISTS (SELECT 1 FROM goods_vehicles gv
+               WHERE gv.vehicle_id = json_extract(bookings.booking_json, '$.goodsVehicleId')
+                 AND gv.owner_uid = ?1 AND gv.status = 'approved'))
+         )
          AND EXISTS (SELECT 1 FROM users WHERE uid = ?1 AND role = 'driver' AND driver_approved = 1 AND is_online = 1)
          ORDER BY created_at ASC LIMIT ?2`
       ).bind(uid, Math.max(1, Math.min(100, limit))).all();
@@ -215,7 +348,13 @@ export function createRepository(binding) {
           booking_json = json_set(booking_json, '$.status', 'accepted', '$.assignedDriverId', ?1, '$.driverEmail', ?2, '$.acceptedAt', ?3),
           updated_at = ?3
          WHERE id = ?4 AND status = 'pending' AND owner_uid IS NULL AND payment_status = 'paid'
-           AND json_extract(booking_json, '$.serviceType') = 'ride'
+           AND (
+             json_extract(booking_json, '$.serviceType') = 'ride'
+             OR (json_extract(booking_json, '$.serviceType') = 'goods'
+               AND EXISTS (SELECT 1 FROM goods_vehicles gv
+                 WHERE gv.vehicle_id = json_extract(bookings.booking_json, '$.goodsVehicleId')
+                   AND gv.owner_uid = ?1 AND gv.status = 'approved'))
+           )
            AND EXISTS (SELECT 1 FROM users WHERE uid = ?1 AND role = 'driver' AND driver_approved = 1 AND is_online = 1)`
       ).bind(driverUid, driverEmail, now, bookingId).run();
       if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('हे बुकिंग उपलब्ध नाही किंवा आधीच स्वीकारले आहे.'), { status: 409 });
