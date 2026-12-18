@@ -214,21 +214,37 @@ export function createRepository(binding) {
     },
 
     async registerGoodsVehicle({ vehicleId, ownerUid, registration, vehicleType, capacityKg, details, now }) {
-      const result = await db.prepare(
-        `INSERT INTO goods_vehicles (vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, vehicle_json, created_at, updated_at)
-         SELECT ?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?7, ?7
-         WHERE EXISTS (SELECT 1 FROM users WHERE uid = ?2 AND role = 'driver' AND driver_approved = 1)`
-      ).bind(vehicleId, ownerUid, registration, vehicleType, capacityKg, JSON.stringify(details), now).run();
-      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('मंजूर Driver खाते आवश्यक आहे किंवा वाहन नोंदणी आधीच अस्तित्वात आहे.'), { status: 409 });
+      let result;
+      try {
+        result = await db.prepare(
+          `INSERT INTO goods_vehicles (vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, vehicle_json, created_at, updated_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, 'pending', ?6, ?7, ?7
+           WHERE EXISTS (SELECT 1 FROM users WHERE uid = ?2 AND role = 'driver' AND driver_approved = 1)`
+        ).bind(vehicleId, ownerUid, registration, vehicleType, capacityKg, JSON.stringify(details), now).run();
+      } catch (error) {
+        if (/unique constraint|constraint failed/i.test(String(error?.message || error))) {
+          throw Object.assign(new Error('या वाहन क्रमांकाची नोंद आधीच आहे.'), { status: 409 });
+        }
+        throw error;
+      }
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('मंजूर Driver खाते आवश्यक आहे.'), { status: 409 });
       return { id: vehicleId, ownerUid, registration, vehicleType, capacityKg, status: 'pending', ...details, createdAt: now };
     },
 
     async updateOwnerGoodsVehicle({ vehicleId, ownerUid, registration, vehicleType, capacityKg, details, now }) {
-      const result = await db.prepare(
-        `UPDATE goods_vehicles SET registration = ?1, vehicle_type = ?2, capacity_kg = ?3,
-          vehicle_json = ?4, status = 'pending', reviewed_by = NULL, reviewed_at = NULL, rejection_reason = NULL, updated_at = ?5
-         WHERE vehicle_id = ?6 AND owner_uid = ?7 AND status IN ('pending', 'rejected')`
-      ).bind(registration, vehicleType, capacityKg, JSON.stringify(details), now, vehicleId, ownerUid).run();
+      let result;
+      try {
+        result = await db.prepare(
+          `UPDATE goods_vehicles SET registration = ?1, vehicle_type = ?2, capacity_kg = ?3,
+            vehicle_json = ?4, status = 'pending', reviewed_by = NULL, reviewed_at = NULL, rejection_reason = NULL, updated_at = ?5
+           WHERE vehicle_id = ?6 AND owner_uid = ?7 AND status IN ('pending', 'rejected')`
+        ).bind(registration, vehicleType, capacityKg, JSON.stringify(details), now, vehicleId, ownerUid).run();
+      } catch (error) {
+        if (/unique constraint|constraint failed/i.test(String(error?.message || error))) {
+          throw Object.assign(new Error('या वाहन क्रमांकाची नोंद आधीच आहे.'), { status: 409 });
+        }
+        throw error;
+      }
       if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('हे वाहन बदलण्यासाठी उपलब्ध नाही.'), { status: 409 });
       return { id: vehicleId, ownerUid, registration, vehicleType, capacityKg, status: 'pending', ...details, updatedAt: now };
     },
