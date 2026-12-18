@@ -22,6 +22,24 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isOnline == true;
     }
 
+    function goodsVehiclePath(vehicleId) {
+      return /databases/$(database)/documents/goodsVehicles/$(vehicleId);
+    }
+
+    function validGoodsVehicleBooking() {
+      return request.resource.data.goodsVehicleId is string
+        && request.resource.data.goodsVehicleOwnerUid is string
+        && request.resource.data.goodsDetails is map
+        && request.resource.data.goodsDetails.weightKg is number
+        && request.resource.data.goodsDetails.weightKg > 0
+        && exists(goodsVehiclePath(request.resource.data.goodsVehicleId))
+        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.ownerUid == request.resource.data.goodsVehicleOwnerUid
+        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.approvalStatus == "approved"
+        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.availability == "online"
+        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.capacityKg is number
+        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.capacityKg >= request.resource.data.goodsDetails.weightKg;
+    }
+
 
     // SOS reports are created by the signed-in account and are visible only to Admin.
     match /sosAlerts/{alertId} {
@@ -69,6 +87,34 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["name", "phone", "registration", "vehicleType", "capacity", "isOnline", "emergencyContactName", "emergencyContactPhone", "updatedAt"]));
 
+      allow delete: if isAdmin();
+    }
+
+    match /goodsVehicles/{vehicleId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.approvalStatus == "pending"
+        && request.resource.data.vehicleType in ["Pickup", "Mini Truck", "Truck"]
+        && request.resource.data.capacityKg is number
+        && request.resource.data.capacityKg > 0
+        && request.resource.data.registration is string
+        && request.resource.data.availability in ["online", "offline"]
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasAll([
+          "ownerUid", "vehicleType", "capacityKg", "registration",
+          "approvalStatus", "availability", "createdAt"
+        ]);
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid)
+        || (signedIn() && resource.data.approvalStatus == "approved"
+            && resource.data.availability == "online");
+      allow update: if isAdmin()
+        || (signedIn()
+            && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.approvalStatus == resource.data.approvalStatus
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["availability", "updatedAt"])
+            && request.resource.data.availability in ["online", "offline"]);
       allow delete: if isAdmin();
     }
 
@@ -201,13 +247,16 @@ service cloud.firestore {
                         && request.resource.data.goodsDetails.category is string
                         && request.resource.data.goodsDetails.weight is string
                         && request.resource.data.goodsDetails.loadingHelp is bool
-                        && request.resource.data.goodsDetails.unloadingHelp is bool))));
+                        && request.resource.data.goodsDetails.unloadingHelp is bool
+                        && validGoodsVehicleBooking()))));
 
       allow read: if isAdmin()
         || (signedIn()
             && (resource.data.customerId == request.auth.uid
                 || (isDriver() && resource.data.assignedDriverId == request.auth.uid)
-                || (isOnlineDriver() && resource.data.status == "pending")));
+                || (isOnlineDriver() && resource.data.status == "pending"
+                    && (resource.data.get("serviceType", "ride") != "goods"
+                        || resource.data.get("goodsVehicleOwnerUid", "") == request.auth.uid))));
 
       // Admin may review booking data but cannot bypass customer approval to start a trip.
       allow update: if (isAdmin()
@@ -224,6 +273,13 @@ service cloud.firestore {
             && request.resource.data.assignedDriverId == request.auth.uid
             && request.resource.data.driverEmail == request.auth.token.email
             && request.resource.data.acceptedAt is timestamp
+            && (resource.data.get("serviceType", "ride") != "goods"
+                || (resource.data.goodsVehicleOwnerUid == request.auth.uid
+                    && exists(goodsVehiclePath(resource.data.goodsVehicleId))
+                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.ownerUid == request.auth.uid
+                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.approvalStatus == "approved"
+                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.availability == "online"
+                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.capacityKg >= resource.data.goodsDetails.weightKg))
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
         // Assigned approved driver creates a fresh, pending start request.
