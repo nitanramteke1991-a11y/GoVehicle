@@ -111,7 +111,7 @@ function validateBooking(input, profile, claims, now) {
   };
 }
 
-export async function handlePortalRequest({ request, url, env, claims, db, now = new Date() }) {
+export async function handlePortalRequest({ request, url, env, claims, db, body, now = new Date() }) {
   const repo = createRepository(db);
   const uid = claims.sub;
   const method = request.method;
@@ -133,7 +133,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, now =
   if (url.pathname === '/api/profile' && method === 'PATCH') {
     const current = await repo.getUserProfile(uid);
     if (!current) fail(404, 'प्रोफाइल सापडले नाही.');
-    const input = await request.json();
+    const input = body;
     const keys = Object.keys(input || {});
     if (!keys.length || keys.some(key => !PROFILE_FIELDS.has(key))) fail(400, 'प्रोफाइलमध्ये बदलण्यास परवानगी नसलेले फील्ड आहे.');
     const patch = {};
