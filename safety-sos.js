@@ -11,19 +11,21 @@
    if(!window.GV_FIREBASE_READY||!window.firebase||!firebase.apps.length)return;
    const auth=firebase.auth(),db=firebase.firestore();
    let current=null,contact={name:'',phone:''};
+   let workerApi=null;
+   function getWorkerApi(){if(!workerApi&&window.GoVehicleWorkerApi)workerApi=window.GoVehicleWorkerApi.createClient({auth,config:window.GV_WORKER_API_CONFIG});return workerApi;}
+   function workerMode(){const api=getWorkerApi();return !!(api&&api.isEnabled());}
    const contactStatusId=byId('driverSosButton')?'driverSosContactStatus':'customerSosStatus';
    auth.onAuthStateChanged(async user=>{
      current=user||null;
      if(!user)return;
      try{
-       const snap=await db.collection('users').doc(user.uid).get();
-       const data=snap.exists?snap.data():{};
-       contact={name:data.emergencyContactName||'',phone:data.emergencyContactPhone||''};
+       const profileData=workerMode()?(await getWorkerApi().getProfile()).profile||{}:(await db.collection('users').doc(user.uid).get()).data()||{};
+       contact={name:profileData.emergencyContactName||'',phone:profileData.emergencyContactPhone||''};
        if(byId('sosEmergencyName'))byId('sosEmergencyName').value=contact.name;
        if(byId('sosEmergencyPhone'))byId('sosEmergencyPhone').value=contact.phone;
        set(contactStatusId,'Emergency Contact तपशील तपासा आणि सेव्ह करा.');
      }catch(e){set(contactStatusId,'Emergency Contact वाचता आले नाही: '+e.message);}
-     if(byId('adminSosAlerts'))loadAdminAlerts(db,user);
+     if(byId('adminSosAlerts')){if(workerMode())loadAdminAlertsWorker();else loadAdminAlerts(db,user);}     if(byId('adminSosAlerts'))loadAdminAlerts(db,user);
    });
    const save=byId('saveSosContact');
    if(save)save.onclick=async()=>{
@@ -32,7 +34,8 @@
      if(name.length<2||!phoneOk(phone))return set(contactStatusId,'नाव आणि योग्य 10 अंकी मोबाईल नंबर भरा.');
      save.disabled=true;
      try{
-       await db.collection('users').doc(current.uid).update({emergencyContactName:name,emergencyContactPhone:phone,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+       if(workerMode())await getWorkerApi().updateProfile({emergencyContactName:name,emergencyContactPhone:phone});
+       else await db.collection('users').doc(current.uid).update({emergencyContactName:name,emergencyContactPhone:phone,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
        contact={name,phone};set(contactStatusId,'Emergency Contact सेव्ह झाला.');
      }catch(e){set(contactStatusId,'सेव्ह करता आले नाही: '+e.message);}
      finally{save.disabled=false;}
@@ -47,15 +50,16 @@
      button.disabled=true;set(statusId,'लोकेशन आणि SOS अलर्ट पाठवत आहे…');
      try{
        const location=await coords();
-       const profile=await db.collection('users').doc(current.uid).get();
-       const data=profile.exists?profile.data():{};
-       const finalName=emergencyName;
-       const finalPhone=emergencyPhone;
-       await db.collection('sosAlerts').add({
-         ownerUid:current.uid,userRole:role,accountName:current.displayName||data.name||'',
-         accountEmail:current.email||'',contactName:finalName,contactPhone:finalPhone,
-         location:location,status:'open',createdAt:firebase.firestore.FieldValue.serverTimestamp()
-       });
+       if(workerMode())await getWorkerApi().createSosAlert(location);
+       else {
+         const profile=await db.collection('users').doc(current.uid).get();
+         const data=profile.exists?profile.data():{};
+         await db.collection('sosAlerts').add({
+           ownerUid:current.uid,userRole:role,accountName:current.displayName||data.name||'',
+           accountEmail:current.email||'',contactName:emergencyName,contactPhone:emergencyPhone,
+           location:location,status:'open',createdAt:firebase.firestore.FieldValue.serverTimestamp()
+         });
+       }
        set(statusId,'SOS अलर्ट GoVehicle Admin कडे नोंदवला. Emergency Contact ला SMS/WhatsApp पाठवलेले नाहीत आणि 112 वर कॉल केलेला नाही. तातडीच्या मदतीसाठी 112 वर कॉल करा.');
      }catch(e){set(statusId,'SOS पाठवता आला नाही: '+e.message+' — आवश्यक असल्यास 112 वर कॉल करा.');}
      finally{button.disabled=false;}
