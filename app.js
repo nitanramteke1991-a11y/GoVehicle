@@ -120,11 +120,29 @@ put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे व
    const duplicate=existing.docs.some(d=>{const x=d.data(),sameSchedule=booking.scheduleAt?!!x.scheduleAt&&((x.scheduleAt.toDate?x.scheduleAt.toDate():new Date(x.scheduleAt)).getTime()===booking.scheduleAt.getTime()):!x.scheduleAt,sameReturn=booking.returnAt?!!x.returnAt&&((x.returnAt.toDate?x.returnAt.toDate():new Date(x.returnAt)).toDateString()===booking.returnAt.toDateString()):!x.returnAt;return x.pickup===booking.pickup&&x.drop===booking.drop&&x.service===booking.service&&x.date===booking.date&&x.time===booking.time&&x.vehicle===booking.vehicle&&(x.tripType||"local")===booking.tripType&&(x.bookingMode||"now")===booking.bookingMode&&(x.tripPlan||"one_way")===booking.tripPlan&&sameSchedule&&sameReturn&&JSON.stringify(x.stops||[])===JSON.stringify(booking.stops||[])&&JSON.stringify(x.goodsDetails||null)===JSON.stringify(booking.goodsDetails||null)&&(x.goodsVehicleId||null)===(booking.goodsVehicleId||null);});
    if(duplicate){status("bookingStatus","याच तपशीलांची प्रलंबित बुकिंग आधीच आहे. पुन्हा बुकिंग पाठवलेली नाही.");return;}
    button.textContent="बुकिंग पाठवत आहे…";
-   const customerProfileSnap=await db.collection("users").doc(user.uid).get();const customerProfileData=customerProfileSnap.exists?customerProfileSnap.data():{};const saveData={...booking,customerId:user.uid,customerEmail:user.email,customerName:customerProfileData.name||user.displayName||"",customerPhone:customerProfileData.phone||"",pickupCoords:routeInfo?.pickupCoords||null,dropCoords:routeInfo?.dropCoords||null,distanceKm:routeInfo?.distanceKm||null,estimatedDurationMin:routeInfo?.durationMin||null,estimatedFare:routeInfo?.estimatedFare??null,fareQuote:routeInfo?.fareQuote||null,fareSettingsVersion:routeInfo?.fareQuote?.settingsVersion||null,status:"pending",assignedDriverId:null,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+   const customerProfileSnap=await db.collection("users").doc(user.uid).get();const customerProfileData=customerProfileSnap.exists?customerProfileSnap.data():{};const saveData={...booking,customerId:user.uid,customerEmail:user.email,customerName:customerProfileData.name||user.displayName||"",customerPhone:customerProfileData.phone||"",pickupCoords:routeInfo?.pickupCoords||null,dropCoords:routeInfo?.dropCoords||null,distanceKm:routeInfo?.distanceKm||null,estimatedDurationMin:routeInfo?.durationMin||null,estimatedFare:routeInfo?.estimatedFare??null,fareQuote:routeInfo?.fareQuote||null,fareSettingsVersion:routeInfo?.fareQuote?.settingsVersion||null,paymentRequired:true,paymentStatus:"unpaid",status:"pending",assignedDriverId:null,createdAt:firebase.firestore.FieldValue.serverTimestamp()};
    saveData.scheduleAt=booking.scheduleAt?firebase.firestore.Timestamp.fromDate(booking.scheduleAt):null;
    saveData.returnAt=booking.returnAt?firebase.firestore.Timestamp.fromDate(booking.returnAt):null;
-   await db.collection("bookings").add(saveData);
-   status("bookingStatus","बुकिंग विनंती पाठवली! वाहनमालक प्रतिसाद दिल्यावर status अपडेट होईल.");loadCustomer();
+   const bookingRef=await db.collection("bookings").add(saveData);
+   status("bookingStatus","बुकिंग सेव्ह झाली. सुरक्षित पेमेंट विंडो उघडत आहे…");loadCustomer();
+   try{
+    if(typeof window.Razorpay!=="function")throw new Error("पेमेंट Checkout script उपलब्ध नाही. पेज पुन्हा उघडा.");
+    const idToken=await user.getIdToken();
+    const orderResponse=await fetch("/api/payments/create-order",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+idToken},body:JSON.stringify({bookingId:bookingRef.id})});
+    const orderData=await orderResponse.json();
+    if(!orderResponse.ok)throw new Error(orderData.error||"पेमेंट ऑर्डर तयार झाली नाही.");
+    const checkout=new window.Razorpay({key:orderData.keyId,amount:orderData.amount,currency:orderData.currency,name:"GoVehicle",description:"Booking payment",order_id:orderData.orderId,prefill:{name:orderData.customerName,email:orderData.customerEmail,contact:orderData.customerPhone},theme:{color:"#101c3a"},handler:async payment=>{
+     try{
+      const verifyResponse=await fetch("/api/payments/verify-payment",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+await user.getIdToken()},body:JSON.stringify({bookingId:bookingRef.id,razorpay_order_id:payment.razorpay_order_id,razorpay_payment_id:payment.razorpay_payment_id,razorpay_signature:payment.razorpay_signature})});
+      const verifyData=await verifyResponse.json();
+      if(!verifyResponse.ok||!verifyData.verified)throw new Error(verifyData.error||"पेमेंट पडताळणी अयशस्वी.");
+      status("bookingStatus","पेमेंट यशस्वी व पडताळले गेले! तुमची बुकिंग वाहनमालकांना पाठवली आहे.");loadCustomer();
+     }catch(error){status("bookingStatus","पेमेंट झाले असू शकते; मात्र पडताळणी पूर्ण झाली नाही. पुन्हा पेमेंट करू नका. Admin शी संपर्क करा. "+error.message);}
+    }});
+    checkout.on("payment.failed",failure=>{status("bookingStatus","पेमेंट पूर्ण झाले नाही. बुकिंग प्रलंबित आहे. "+(failure.error?.description||"पुन्हा प्रयत्न करा."));});
+    checkout.open();
+   }catch(paymentError){status("bookingStatus","बुकिंग सेव्ह झाली; पेमेंट सुरू झाले नाही. या बुकिंगसाठी Driver स्वीकार करू शकणार नाही. "+paymentError.message);}
+
   }catch(e){status("bookingStatus","बुकिंग सेव्ह झाली नाही: "+e.message);}
   finally{button.disabled=false;button.textContent="बुकिंग विनंती पाठवा";}
  };

@@ -282,6 +282,7 @@ service cloud.firestore {
         || (isOnlineDriver()
             && resource.data.status == "pending"
             && resource.data.assignedDriverId == null
+            && (resource.data.get("paymentRequired", false) != true || resource.data.get("paymentStatus", "unpaid") == "paid")
             && request.resource.data.status == "accepted"
             && request.resource.data.assignedDriverId == request.auth.uid
             && request.resource.data.driverEmail == request.auth.token.email
