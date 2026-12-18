@@ -153,7 +153,7 @@ export async function handleRequest(request, env = {}) {
     }
   } catch (error) {
     const status = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599 ? error.status : 500;
-    response = json({ error: status === 500 ? 'Payment request could not be completed.' : error.message }, status);
+    response = json({ error: status === 500 ? 'API request could not be completed.' : error.message }, status);
   }
   return withCors(response, origin, allowedOrigin);
 }
