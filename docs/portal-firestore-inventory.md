@@ -84,7 +84,7 @@ These endpoints are implemented only on the draft migration branch. The existing
 D1 migration `0004_driver_workflow.sql` adds `driver_applications`, status indexes, a one-pending-application-per-user unique index, and a driver booking index.
 
 Implemented authenticated routes:
-- `POST /api/driver/application`: submit an owner-linked application from a Customer profile (or unapproved legacy Driver profile). The applicant cannot set approval, role, or online state. Only one pending application is allowed; rejected applicants may submit a fresh application.
+- `POST /api/driver/application`: submit an owner-linked application from a Customer profile (or unapproved legacy Driver profile). The same Google account keeps Customer booking access after approval; booking creation is permitted for both customer and driver profiles. The applicant cannot set approval, role, or online state. Only one pending application is allowed; rejected applicants may submit a fresh application.
 - `GET /api/driver/application`: read own latest application and approval state.
 - `GET /api/admin/driver-applications?status=pending|approved|rejected|all`: Admin custom-claim-only review queue.
 - `GET /api/admin/drivers`: Admin-only directory of approved/legacy Driver-role profiles with approval and Online/Offline status.
