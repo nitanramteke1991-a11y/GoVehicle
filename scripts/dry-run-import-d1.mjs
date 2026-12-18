@@ -10,21 +10,21 @@ import { pathToFileURL } from "node:url";
 import { COLLECTIONS } from "./export-firestore-for-d1.mjs";
 
 const REQUIRED = {
-  users: ["email"],
-  bookings: ["customerUid", "customer_uid", "customerId", "status"],
-  driverApplications: ["ownerUid", "owner_uid", "userId", "status"],
-  fareSettings: ["settings", "baseFare", "updatedAt", "updated_at"],
-  goodsVehicles: ["ownerUid", "owner_uid", "registration", "vehicleType", "vehicle_type", "capacityKg", "capacity_kg", "status"],
-  rideOffers: ["driverUid", "driver_uid", "status"],
-  seatBookings: ["offerId", "offer_id", "customerUid", "customer_uid", "driverUid", "driver_uid", "status"],
-  sosAlerts: ["ownerUid", "owner_uid", "userId", "contactName", "contact_name", "contactPhone", "contact_phone", "status"]
+  users: [["email"]],
+  bookings: [["customerUid", "customer_uid", "customerId"], ["status"]],
+  driverApplications: [["ownerUid", "owner_uid", "userId"], ["status"]],
+  fareSettings: [["settings", "settingsJson", "baseFare", "updatedAt", "updated_at"]],
+  goodsVehicles: [["ownerUid", "owner_uid"], ["registration"], ["vehicleType", "vehicle_type"], ["capacityKg", "capacity_kg"], ["status"]],
+  rideOffers: [["driverUid", "driver_uid"], ["status"]],
+  seatBookings: [["offerId", "offer_id"], ["customerUid", "customer_uid"], ["driverUid", "driver_uid"], ["status"]],
+  sosAlerts: [["ownerUid", "owner_uid", "userId"], ["contactName", "contact_name"], ["contactPhone", "contact_phone"], ["status"]]
 };
 const TARGETS = {
   users: "users", bookings: "bookings", driverApplications: "driver_applications",
   fareSettings: "fare_settings", goodsVehicles: "goods_vehicles",
   rideOffers: "ride_offers", seatBookings: "seat_bookings", sosAlerts: "sos_alerts"
 };
-const hasAny = (obj, keys) => keys.some(key => obj[key] !== undefined && obj[key] !== null && obj[key] !== "");
+const hasAllGroups = (obj, groups) => groups.every(keys => keys.some(key => obj[key] !== undefined && obj[key] !== null && obj[key] !== ""));
 export function inspectExport(inputDir) {
   const manifestPath = path.join(inputDir, "manifest.json");
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
@@ -38,7 +38,7 @@ export function inspectExport(inputDir) {
     const seen = new Set();
     const issues = [];
     let count = 0;
-    for (const [index, line] of fs.readFileSync(file, "utf8").split(/\\r?\\n/).entries()) {
+    for (const [index, line] of fs.readFileSync(file, "utf8").split(/\r?\n/).entries()) {
       if (!line.trim()) continue;
       let record;
       try { record = JSON.parse(line); } catch { issues.push({ line: index + 1, reason: "invalid_json" }); continue; }
@@ -51,7 +51,7 @@ export function inspectExport(inputDir) {
         issues.push({ line: index + 1, id: record.id, reason: "invalid_document_data" }); continue;
       }
       const required = REQUIRED[name] || [];
-      if (required.length && !hasAny(record.data, required)) {
+      if (required.length && !hasAllGroups(record.data, required)) {
         issues.push({ line: index + 1, id: record.id, reason: "missing_minimum_fields", fields: required });
       }
       count++;
