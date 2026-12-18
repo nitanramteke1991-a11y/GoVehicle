@@ -15,9 +15,9 @@ const REQUIRED = {
   driverApplications: [["ownerUid", "owner_uid", "userId"], ["status"]],
   fareSettings: [["settings", "settingsJson", "baseFare", "updatedAt", "updated_at"]],
   goodsVehicles: [["ownerUid", "owner_uid"], ["registration"], ["vehicleType", "vehicle_type"], ["capacityKg", "capacity_kg"], ["status"]],
-  rideOffers: [["driverUid", "driver_uid"], ["status"]],
+  rideOffers: [["driverUid", "driver_uid"], ["status"], ["departureAt", "departure_at"]],
   seatBookings: [["offerId", "offer_id"], ["customerUid", "customer_uid"], ["driverUid", "driver_uid"], ["status"]],
-  sosAlerts: [["ownerUid", "owner_uid", "userId"], ["contactName", "contact_name"], ["contactPhone", "contact_phone"], ["status"]]
+  sosAlerts: [["ownerUid", "owner_uid", "userId"], ["userRole", "user_role", "role"], ["contactName", "contact_name"], ["contactPhone", "contact_phone"], ["status"]]
 };
 const TARGETS = {
   users: "users", bookings: "bookings", driverApplications: "driver_applications",
@@ -31,35 +31,78 @@ export function inspectExport(inputDir) {
   if (manifest.format !== "govehicle-firestore-ndjson-v1" || manifest.readOnly !== true) {
     throw new Error("Unsupported or unsafe export manifest format");
   }
-  const report = { mode: "DRY_RUN_ONLY_NO_DATABASE_CONNECTION_NO_WRITES", exportedAt: manifest.exportedAt, collections: {}, totals: { documents: 0, issues: 0 } };
+  const report = {
+    mode: "DRY_RUN_ONLY_NO_DATABASE_CONNECTION_NO_WRITES",
+    exportedAt: manifest.exportedAt,
+    collections: {},
+    totals: { documents: 0, candidateRows: 0, issues: 0 }
+  };
   for (const name of COLLECTIONS) {
     const file = path.join(inputDir, `${name}.ndjson`);
     if (!fs.existsSync(file)) throw new Error(`Missing collection file: ${name}.ndjson`);
-    const seen = new Set();
     const issues = [];
-    let count = 0;
-    for (const [index, line] of fs.readFileSync(file, "utf8").split(/\r?\n/).entries()) {
+    const parsed = [];
+    let documentCount = 0;
+    for (const [index, line] of fs.readFileSync(file, "utf8").split(/\\r?\\n/).entries()) {
       if (!line.trim()) continue;
       let record;
-      try { record = JSON.parse(line); } catch { issues.push({ line: index + 1, reason: "invalid_json" }); continue; }
-      if (record.collection !== name || typeof record.id !== "string" || !record.id) {
-        issues.push({ line: index + 1, reason: "invalid_collection_or_document_id" }); continue;
+      try { record = JSON.parse(line); }
+      catch { issues.push({ line: index + 1, reason: "invalid_json" }); continue; }
+      documentCount++;
+      parsed.push({ record, line: index + 1 });
+    }
+    const idCounts = new Map();
+    for (const { record } of parsed) {
+      if (record && typeof record.id === "string" && record.id) {
+        idCounts.set(record.id, (idCounts.get(record.id) || 0) + 1);
       }
-      if (seen.has(record.id)) issues.push({ line: index + 1, id: record.id, reason: "duplicate_document_id" });
-      seen.add(record.id);
+    }
+    let candidateRows = 0;
+    for (const { record, line } of parsed) {
+      if (!record || record.collection !== name || typeof record.id !== "string" || !record.id) {
+        issues.push({ line, reason: "invalid_collection_or_document_id" });
+        continue;
+      }
+      if (idCounts.get(record.id) > 1) {
+        issues.push({ line, id: record.id, reason: "duplicate_document_id" });
+        continue;
+      }
       if (!record.data || typeof record.data !== "object" || Array.isArray(record.data)) {
-        issues.push({ line: index + 1, id: record.id, reason: "invalid_document_data" }); continue;
+        issues.push({ line, id: record.id, reason: "invalid_document_data" });
+        continue;
       }
       const required = REQUIRED[name] || [];
       if (required.length && !hasAllGroups(record.data, required)) {
-        issues.push({ line: index + 1, id: record.id, reason: "missing_minimum_fields", fields: required });
+        issues.push({ line, id: record.id, reason: "missing_minimum_fields", fields: required });
+        continue;
       }
-      count++;
+      if (name === "users" && record.data.role !== undefined && !["customer", "driver"].includes(record.data.role)) {
+        issues.push({ line, id: record.id, reason: "unsupported_user_role" });
+        continue;
+      }
+      if (name === "goodsVehicles") {
+        const capacity = record.data.capacityKg ?? record.data.capacity_kg;
+        if (typeof capacity !== "number" || !Number.isFinite(capacity) || capacity <= 0 || capacity > 100000) {
+          issues.push({ line, id: record.id, reason: "invalid_vehicle_capacity" });
+          continue;
+        }
+        if (!["pending", "approved", "rejected"].includes(record.data.status)) {
+          issues.push({ line, id: record.id, reason: "unsupported_vehicle_status" });
+          continue;
+        }
+      }
+      candidateRows++;
     }
     const declared = manifest.collections?.[name]?.count;
-    if (declared !== count) issues.push({ reason: "manifest_count_mismatch", declared, actual: count });
-    report.collections[name] = { targetTable: TARGETS[name], sourceDocuments: count, candidateRows: count - issues.filter(x => x.reason === "missing_minimum_fields" || x.reason === "invalid_document_data" || x.reason === "invalid_collection_or_document_id").length, issues };
-    report.totals.documents += count;
+    if (declared !== documentCount) issues.push({ reason: "manifest_count_mismatch", declared, actual: documentCount });
+    report.collections[name] = {
+      targetTable: TARGETS[name],
+      sourceDocuments: documentCount,
+      candidateRows,
+      issues
+    };
+    report.totals.documents += documentCount;
+    report.totals.candidateRows += candidateRows;
     report.totals.issues += issues.length;
   }
   return report;
