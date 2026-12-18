@@ -418,6 +418,9 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     if (existing.status !== 'pending' || !['unpaid', 'failed'].includes(existing.payment_status)) {
       fail(409, 'या बुकिंगसाठी मार्ग पडताळणी करता येणार नाही.');
     }
+    if (existing.booking.tripPlan === 'multi_city') {
+      fail(422, 'Multi-city मार्ग पडताळणीसाठी प्रत्येक मधल्या थांब्याचे नकाशा coordinates आवश्यक आहेत.');
+    }
     const route = await verifyOsrmRoute({
       pickupCoords: existing.booking.pickupCoords,
       dropCoords: existing.booking.dropCoords,
