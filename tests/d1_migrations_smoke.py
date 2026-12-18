@@ -21,7 +21,7 @@ def apply_migrations(connection):
 def production_report_sql():
     source = REPOSITORY.read_text(encoding="utf-8")
     match = re.search(
-        r"async getAdminReports\(range = null\).*?\x60(SELECT.*?FROM bookings\s+WHERE \(\?1 IS NULL.*?\))\x60",
+        r"async getAdminReports\(range = null\).*?\x60(SELECT.*?FROM bookings\s+WHERE \(\?1 IS NULL OR \(created_at >= \?1 AND created_at < \?2\)\))\x60",
         source,
         re.S,
     )
