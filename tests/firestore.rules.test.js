@@ -55,6 +55,17 @@ test.beforeEach(async () => {
       status: 'accepted', assignedDriverId: 'unapproved-driver',
       pickup: 'Gondpipari', drop: 'Chandrapur',
     });
+    await setDoc(doc(db, 'goodsVehicles', 'approved-online'), goodsVehicleRecord());
+    await setDoc(doc(db, 'goodsVehicles', 'pending-vehicle'), goodsVehicleRecord({
+      approvalStatus: 'pending',
+    }));
+    await setDoc(doc(db, 'goodsVehicles', 'review-vehicle'), goodsVehicleRecord({
+      approvalStatus: 'pending',
+    }));
+    await setDoc(doc(db, 'goodsVehicles', 'goods-vehicle-1'), goodsVehicleRecord());
+    await setDoc(doc(db, 'goodsVehicles', 'small-vehicle'), goodsVehicleRecord({ capacityKg: 999 }));
+    await setDoc(doc(db, 'goodsVehicles', 'offline-vehicle'), goodsVehicleRecord({ availability: 'offline' }));
+    await setDoc(doc(db, 'bookings', 'goods-owner-booking'), goodsBookingRecord());
   });
 });
 
@@ -585,12 +596,6 @@ test('goods vehicle owner can create a pending vehicle; another account cannot i
 });
 
 test('goods vehicle visibility is limited to owner, Admin, or approved online fleet', async () => {
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), 'goodsVehicles', 'approved-online'), goodsVehicleRecord());
-    await setDoc(doc(context.firestore(), 'goodsVehicles', 'pending-vehicle'), goodsVehicleRecord({
-      approvalStatus: 'pending',
-    }));
-  });
   const owner = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
   const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
@@ -601,11 +606,6 @@ test('goods vehicle visibility is limited to owner, Admin, or approved online fl
 });
 
 test('goods vehicle owner cannot change capacity or approval state; Admin can review pending record', async () => {
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), 'goodsVehicles', 'review-vehicle'), goodsVehicleRecord({
-      approvalStatus: 'pending',
-    }));
-  });
   const owner = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
   const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
   await assertSucceeds(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { availability: 'offline' }));
@@ -617,12 +617,6 @@ test('goods vehicle owner cannot change capacity or approval state; Admin can re
 });
 
 test('goods booking requires a selected approved online vehicle with sufficient capacity', async () => {
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), 'goodsVehicles', 'goods-vehicle-1'), goodsVehicleRecord());
-    await setDoc(doc(context.firestore(), 'goodsVehicles', 'small-vehicle'), goodsVehicleRecord({ capacityKg: 999 }));
-    await setDoc(doc(context.firestore(), 'goodsVehicles', 'offline-vehicle'), goodsVehicleRecord({ availability: 'offline' }));
-    await setDoc(doc(context.firestore(), 'goodsVehicles', 'pending-vehicle'), goodsVehicleRecord({ approvalStatus: 'pending' }));
-  });
   const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   await assertSucceeds(setDoc(doc(customer, 'bookings', 'goods-exact-fit'), goodsBookingRecord()));
   await assertFails(setDoc(doc(customer, 'bookings', 'goods-no-vehicle'), goodsBookingRecord({
@@ -646,10 +640,6 @@ test('goods booking requires a selected approved online vehicle with sufficient 
 });
 
 test('only the approved goods vehicle owner can read and accept its pending goods booking', async () => {
-  await env.withSecurityRulesDisabled(async context => {
-    await setDoc(doc(context.firestore(), 'goodsVehicles', 'goods-vehicle-1'), goodsVehicleRecord());
-    await setDoc(doc(context.firestore(), 'bookings', 'goods-owner-booking'), goodsBookingRecord());
-  });
   const owner = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
   const other = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
   await assertSucceeds(getDoc(doc(owner, 'bookings', 'goods-owner-booking')));
