@@ -47,6 +47,22 @@ function validateGoodsVehicle(input) {
     bodyType: cleanString(input.bodyType || '', 60, 'बॉडी प्रकार') };
 }
 
+function validateReportRange(url) {
+  const from = url.searchParams.get('from');
+  const to = url.searchParams.get('to');
+  if (from == null && to == null) return null;
+  const valid = value => {
+    if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00.000Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  };
+  if (!valid(from) || !valid(to) || from > to) fail(400, 'रिपोर्टसाठी तारीख योग्य निवडा.');
+  const startMs = Date.parse(from + 'T00:00:00+05:30');
+  const endMs = Date.parse(to + 'T00:00:00+05:30') + 86400000;
+  if (endMs - startMs > 3660 * 86400000) fail(400, 'एका रिपोर्टमध्ये जास्तीत जास्त 10 वर्षांचा कालावधी निवडा.');
+  return { from, to, startAt: new Date(startMs).toISOString(), endBefore: new Date(endMs).toISOString() };
+}
+
 function validateFareSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || value.currency !== 'INR' ||
       !value.rates || typeof value.rates !== 'object' || !value.rates.ride || !value.rates.goods ||
@@ -400,7 +416,13 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
 
   if (url.pathname === '/api/admin/reports' && method === 'GET') {
     if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
-    return { summary: await repo.getAdminReports(), generatedAt: now.toISOString(), scope: 'all_time' };
+    const range = validateReportRange(url);
+    return {
+      summary: await repo.getAdminReports(range),
+      generatedAt: now.toISOString(),
+      scope: range ? 'date_range' : 'all_time',
+      range: range ? { from: range.from, to: range.to, timezone: 'Asia/Kolkata' } : null
+    };
   }
 
   if (url.pathname === '/api/admin/bookings' && method === 'GET') {
