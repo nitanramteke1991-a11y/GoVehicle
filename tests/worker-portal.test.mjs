@@ -209,7 +209,7 @@ test('Admin reports filter booking creation dates using inclusive IST calendar d
   assert.deepEqual(result.range, { from: '2026-12-01', to: '2026-12-18', timezone: 'Asia/Kolkata' });
   assert.equal(result.summary.totalBookings, 12);
   const query = db.calls.find(x => x.kind === 'first' && x.sql.includes('AS totalBookings'));
-  assert.match(query.sql, /created_at >= \\?1 AND created_at < \\?2/);
+  assert.match(query.sql, /created_at >= \?1 AND created_at < \?2/);
   assert.deepEqual(query.values, ['2026-11-30T18:30:00.000Z', '2026-12-18T18:30:00.000Z']);
 });
 
