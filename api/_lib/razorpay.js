@@ -1,0 +1,101 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const admin = require('firebase-admin');
+const { calculateFare, createDefaultFareSettings } = require('../../fare-pricing.js');
+
+function json(res, status, payload) {
+  res.status(status).setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(payload));
+}
+
+function getAdmin() {
+  if (!admin.apps.length) {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is not configured.');
+    const serviceAccount = JSON.parse(raw);
+    admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+  }
+  return admin;
+}
+
+async function authenticate(req) {
+  const header = req.headers.authorization || '';
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    const error = new Error('Authentication required.');
+    error.status = 401;
+    throw error;
+  }
+  const decoded = await getAdmin().auth().verifyIdToken(match[1]);
+  return decoded;
+}
+
+function getRazorpayCredentials() {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) throw new Error('Razorpay test credentials are not configured in Vercel.');
+  return { keyId, keySecret };
+}
+
+async function getFareQuote(db, booking) {
+  let settings = createDefaultFareSettings();
+  const settingsSnap = await db.collection('fareSettings').doc('default').get();
+  if (settingsSnap.exists) settings = { ...settings, ...settingsSnap.data() };
+  const quote = calculateFare({
+    serviceType: booking.serviceType || booking.service || 'ride',
+    vehicle: booking.vehicle,
+    distanceKm: booking.distanceKm,
+    tripType: booking.tripType || 'local',
+    tripPlan: booking.tripPlan || 'one_way',
+    bookingMode: booking.bookingMode || 'now',
+    goodsDetails: booking.goodsDetails || {}
+  }, settings);
+  return { quote, settingsVersion: quote.settingsVersion };
+}
+
+async function createOrder({ bookingId, booking, db }) {
+  const { keyId, keySecret } = getRazorpayCredentials();
+  const { quote } = await getFareQuote(db, booking);
+  if (!Number.isSafeInteger(quote.totalFare) || quote.totalFare < 1 || quote.totalFare > 500000) {
+    const error = new Error('Booking fare is outside the supported payment range.');
+    error.status = 400;
+    throw error;
+  }
+  const commissionPercent = Number(process.env.GOVehicle_COMMISSION_PERCENT || 10);
+  if (!Number.isFinite(commissionPercent) || commissionPercent < 0 || commissionPercent > 30) {
+    throw new Error('GOVEHICLE_COMMISSION_PERCENT must be between 0 and 30.');
+  }
+  const amount = quote.totalFare * 100;
+  const receipt = ('gv_' + bookingId).slice(0, 40);
+  const response = await fetch('https://api.razorpay.com/v1/orders', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64'),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ amount, currency: 'INR', receipt, notes: { bookingId, platform: 'GoVehicle' } })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.id) {
+    const error = new Error(result.error?.description || 'Razorpay order could not be created.');
+    error.status = 502;
+    throw error;
+  }
+  const commissionAmount = Math.round(quote.totalFare * commissionPercent) / 100;
+  return {
+    keyId, orderId: result.id, amount, currency: 'INR', quote,
+    commissionPercent, commissionAmount,
+    ownerPayableAmount: Number((quote.totalFare - commissionAmount).toFixed(2))
+  };
+}
+
+function verifyCheckoutSignature(orderId, paymentId, signature, secret) {
+  if (![orderId, paymentId, signature, secret].every(value => typeof value === 'string' && value.length)) return false;
+  const expected = crypto.createHmac('sha256', secret).update(orderId + '|' + paymentId).digest();
+  let actual;
+  try { actual = Buffer.from(signature, 'hex'); } catch (_) { return false; }
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, verifyCheckoutSignature };
