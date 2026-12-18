@@ -51,6 +51,45 @@ export function createRepository(binding) {
       return true;
     },
 
+
+    async settleCapturedPaymentWithWebhook({ eventDigest, eventId, eventType, paymentId, orderId, amountPaise, currency = 'INR', now = new Date().toISOString() }) {
+      if (![eventDigest, eventId, eventType, paymentId, orderId].every(value => typeof value === 'string' && value.length) ||
+          !Number.isSafeInteger(amountPaise) || amountPaise < 1) {
+        throw new TypeError('Valid webhook and captured payment details are required.');
+      }
+      if (typeof db.batch !== 'function') throw new TypeError('D1 batch transactions are required.');
+      const recordEvent = db.prepare(
+        `INSERT OR IGNORE INTO razorpay_webhook_events
+          (event_digest, event_id, event_type, payment_id, order_id, processed_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6
+         WHERE EXISTS (
+           SELECT 1 FROM bookings
+           WHERE razorpay_order_id = ?5
+             AND payment_amount_paise = ?7
+             AND payment_currency = ?8
+             AND status = 'pending'
+             AND payment_status IN ('created', 'paid')
+             AND (payment_status != 'paid' OR razorpay_payment_id = ?4)
+         )`
+      ).bind(eventDigest, eventId, eventType, paymentId, orderId, now, amountPaise, currency);
+      const settleBooking = db.prepare(
+        `UPDATE bookings SET payment_status = 'paid', razorpay_payment_id = ?1,
+          updated_at = ?2
+         WHERE razorpay_order_id = ?3 AND payment_amount_paise = ?4
+           AND payment_currency = ?5 AND status = 'pending'
+           AND payment_status = 'created'
+           AND EXISTS (
+             SELECT 1 FROM razorpay_webhook_events
+             WHERE event_digest = ?6 AND event_id = ?7
+               AND payment_id = ?1 AND order_id = ?3
+           )`
+      ).bind(paymentId, now, orderId, amountPaise, currency, eventDigest, eventId);
+      const results = await db.batch([recordEvent, settleBooking]);
+      const eventChanges = results?.[0]?.meta?.changes || 0;
+      const bookingChanges = results?.[1]?.meta?.changes || 0;
+      return { eventRecorded: eventChanges === 1, bookingSettled: bookingChanges === 1 };
+    },
+
     async recordWebhookEvent({ eventDigest, eventId, eventType, paymentId = null, orderId = null, now = new Date().toISOString() }) {
       const result = await db.prepare(
         `INSERT OR IGNORE INTO razorpay_webhook_events
