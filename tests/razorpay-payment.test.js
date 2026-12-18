@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { verifyCheckoutSignature } = require('../api/_lib/razorpay.js');
+const { verifyCheckoutSignature, verifyWebhookSignature } = require('../api/_lib/razorpay.js');
 test('accepts a valid Razorpay Checkout HMAC signature', () => {
   const secret='test_secret', orderId='order_test_123', paymentId='pay_test_123';
   const signature=crypto.createHmac('sha256',secret).update(orderId+'|'+paymentId).digest('hex');
@@ -28,4 +28,14 @@ test('customer page is wired to Razorpay Checkout server endpoints', () => {
 test('driver cannot accept a payment-required booking until paid', () => {
   const rules=fs.readFileSync(path.join(__dirname,'..','firestore.rules'),'utf8');
   assert.match(rules,/paymentRequired.*paymentStatus/);
+});
+
+test('verifies Razorpay webhook HMAC against the exact raw request body', () => {
+  const secret = 'webhook_test_secret';
+  const rawBody = Buffer.from('{"event":"payment.captured","payload":{}}');
+  const signature = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  assert.equal(verifyWebhookSignature(rawBody, signature, secret), true);
+  assert.equal(verifyWebhookSignature(Buffer.from(rawBody.toString() + ' '), signature, secret), false);
+  assert.equal(verifyWebhookSignature(rawBody, 'invalid', secret), false);
+  assert.equal(verifyWebhookSignature(rawBody, signature, ''), false);
 });
