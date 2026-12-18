@@ -6,6 +6,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { applicationDefault, initializeApp } from "firebase-admin/app";
 import { FieldPath, getFirestore } from "firebase-admin/firestore";
@@ -20,6 +22,13 @@ function encode(value) {
     return { __type: "firestore-timestamp", value: value.toDate().toISOString() };
   }
   if (value instanceof Date) return { __type: "date", value: value.toISOString() };
+  if (value && typeof value.latitude === "number" && typeof value.longitude === "number") {
+    return { __type: "firestore-geopoint", latitude: value.latitude, longitude: value.longitude };
+  }
+  if (value && typeof value.path === "string" && value.firestore) {
+    return { __type: "firestore-document-reference", path: value.path };
+  }
+  if (value instanceof Uint8Array) return { __type: "firestore-bytes", base64: Buffer.from(value).toString("base64") };
   if (Array.isArray(value)) return value.map(encode);
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, encode(v)]));
@@ -32,12 +41,13 @@ export async function exportFirestore({ db, outDir, collections = COLLECTIONS, p
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) throw new Error("pageSize must be 1..500");
   const allowed = new Set(COLLECTIONS);
   for (const name of collections) if (!allowed.has(name)) throw new Error(`Collection not allowlisted: ${name}`);
+  if (fs.existsSync(outDir) && fs.readdirSync(outDir).length) throw new Error("Export directory must be empty; choose a new GOVEHICLE_EXPORT_DIR to avoid overwriting existing files.");
   fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
-  if (fs.existsSync(path.join(outDir, "manifest.json"))) throw new Error("Export manifest already exists; choose a new GOVEHICLE_EXPORT_DIR to avoid overwriting a prior snapshot.");
+  fs.chmodSync(outDir, 0o700);
   const summary = { format: "govehicle-firestore-ndjson-v1", exportedAt: new Date().toISOString(), readOnly: true, collections: {} };
   for (const name of collections) {
     const file = path.join(outDir, `${name}.ndjson`);
-    const fd = fs.openSync(file, "w", 0o600);
+    const fd = fs.openSync(file, "wx", 0o600);
     let last = null;
     let count = 0;
     try {
@@ -59,7 +69,7 @@ export async function exportFirestore({ db, outDir, collections = COLLECTIONS, p
     }
     summary.collections[name] = { count, file: path.basename(file) };
   }
-  fs.writeFileSync(path.join(outDir, "manifest.json"), JSON.stringify(summary, null, 2), { mode: 0o600 });
+  fs.writeFileSync(path.join(outDir, "manifest.json"), JSON.stringify(summary, null, 2), { mode: 0o600, flag: "wx" });
   return summary;
 }
 
@@ -69,7 +79,11 @@ async function main() {
   }
   const projectId = process.env.FIREBASE_PROJECT_ID;
   if (!projectId) throw new Error("Set FIREBASE_PROJECT_ID to the GoVehicle Firebase project ID.");
-  const outDir = path.resolve(process.env.GOVEHICLE_EXPORT_DIR || "private-firestore-export");
+  const outDir = path.resolve(process.env.GOVEHICLE_EXPORT_DIR || path.join(os.tmpdir(), `govehicle-firestore-export-${randomUUID()}`));
+  const repoRoot = path.resolve(process.cwd()) + path.sep;
+  if (outDir === path.resolve(process.cwd()) || outDir.startsWith(repoRoot)) {
+    throw new Error("Refusing to write personal data inside the repository. Set GOVEHICLE_EXPORT_DIR to a private folder outside the project.");
+  }
   const app = initializeApp({ credential: applicationDefault(), projectId });
   try {
     const summary = await exportFirestore({ db: getFirestore(app), outDir });
