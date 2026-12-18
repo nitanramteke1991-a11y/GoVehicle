@@ -5,15 +5,15 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   async function prepareWorkerCheckout({ api, booking, routeInfo }) {
-    if (!api || typeof api.createBooking !== "function" ||
-        typeof api.verifyBookingRoute !== "function" ||
-        typeof api.createPaymentOrder !== "function") {
-      throw new Error("Worker checkout API उपलब्ध नाही.");
-    }
     if (!booking || typeof booking !== "object" ||
         !routeInfo || !routeInfo.pickupCoords || !routeInfo.dropCoords ||
         !Number.isFinite(Number(routeInfo.distanceKm)) || Number(routeInfo.distanceKm) <= 0) {
       throw new Error("बुकिंगपूर्वी Pickup, Destination आणि नकाशावरील मार्ग तपासा.");
+    }
+    if (!api || typeof api.createBooking !== "function" ||
+        typeof api.verifyBookingRoute !== "function" ||
+        typeof api.createPaymentOrder !== "function") {
+      throw new Error("Worker checkout API उपलब्ध नाही.");
     }
     if (booking.tripPlan === "multi_city") {
       throw new Error("Multi-city पेमेंट पुढील टप्प्यात सुरू होईल. सध्या One Way किंवा Round Trip निवडा.");
