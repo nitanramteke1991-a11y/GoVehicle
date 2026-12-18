@@ -4,6 +4,8 @@ export const PORTAL_API_CONTRACTS = Object.freeze([
   { method: 'PATCH', path: '/api/profile', roles: ['customer', 'driver'], purpose: 'Update own allowed profile fields.' },
   { method: 'POST', path: '/api/driver/application', roles: ['customer', 'driver'], purpose: 'Submit or update driver verification application.' },
   { method: 'GET', path: '/api/driver/application', roles: ['driver'], purpose: 'Read own driver application status.' },
+  { method: 'GET', path: '/api/admin/driver-applications', roles: ['admin'], purpose: 'List driver applications for review.' },
+  { method: 'POST', path: '/api/admin/driver-applications/:applicationId/review', roles: ['admin'], purpose: 'Approve or reject a pending driver application and update profile state atomically.' },
   { method: 'PATCH', path: '/api/driver/availability', roles: ['driver'], purpose: 'Set online/offline after approval.' },
   { method: 'POST', path: '/api/driver/location', roles: ['driver'], purpose: 'Publish GPS only for an assigned started trip.' },
 
