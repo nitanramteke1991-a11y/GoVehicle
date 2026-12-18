@@ -104,6 +104,151 @@ export function createRepository(binding) {
       }));
     },
 
+
+    async getLatestDriverApplication(uid) {
+      const row = await db.prepare(
+        'SELECT application_id, owner_uid, status, application_json, created_at, reviewed_by, reviewed_at, rejection_reason FROM driver_applications WHERE owner_uid = ?1 ORDER BY created_at DESC LIMIT 1'
+      ).bind(uid).first();
+      return row ? { id: row.application_id, ownerUid: row.owner_uid, status: row.status,
+        ...parseJson(row.application_json, {}), createdAt: row.created_at,
+        reviewedBy: row.reviewed_by, reviewedAt: row.reviewed_at, rejectionReason: row.rejection_reason } : null;
+    },
+
+    async createDriverApplication({ applicationId, ownerUid, application, now }) {
+      const pending = await db.prepare(
+        "SELECT application_id FROM driver_applications WHERE owner_uid = ?1 AND status = 'pending' LIMIT 1"
+      ).bind(ownerUid).first();
+      if (pending) throw Object.assign(new Error('तुमचा Driver अर्ज आधीच प्रलंबित आहे.'), { status: 409 });
+      await db.prepare(
+        "INSERT INTO driver_applications (application_id, owner_uid, status, application_json, created_at) VALUES (?1, ?2, 'pending', ?3, ?4)"
+      ).bind(applicationId, ownerUid, JSON.stringify(application), now).run();
+      return this.getLatestDriverApplication(ownerUid);
+    },
+
+    async listDriverApplications(status = 'pending', limit = 100) {
+      const result = await db.prepare(
+        'SELECT application_id, owner_uid, status, application_json, created_at, reviewed_by, reviewed_at, rejection_reason FROM driver_applications WHERE (?1 IS NULL OR status = ?1) ORDER BY created_at DESC LIMIT ?2'
+      ).bind(status, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({
+        id: row.application_id, ownerUid: row.owner_uid, status: row.status,
+        ...parseJson(row.application_json, {}), createdAt: row.created_at,
+        reviewedBy: row.reviewed_by, reviewedAt: row.reviewed_at, rejectionReason: row.rejection_reason
+      }));
+    },
+
+    async reviewDriverApplication({ applicationId, reviewerUid, decision, reason = '', now }) {
+      if (!['approved', 'rejected'].includes(decision)) throw Object.assign(new Error('अर्जाचा निर्णय योग्य नाही.'), { status: 400 });
+      if (typeof db.batch !== 'function') throw new TypeError('D1 batch transactions are required.');
+      const review = db.prepare(
+        `UPDATE driver_applications SET status = ?1, reviewed_by = ?2, reviewed_at = ?3, rejection_reason = ?4
+         WHERE application_id = ?5 AND status = 'pending'
+           AND EXISTS (SELECT 1 FROM users WHERE uid = driver_applications.owner_uid)`
+      ).bind(decision, reviewerUid, now, reason, applicationId);
+      const promote = db.prepare(
+        `UPDATE users SET role = 'driver', driver_approved = 1, is_online = 0,
+           profile_json = json_set(profile_json, '$.role', 'driver', '$.driverApproved', true, '$.isOnline', false, '$.updatedAt', ?1),
+           updated_at = ?1
+         WHERE uid = (SELECT owner_uid FROM driver_applications WHERE application_id = ?2 AND status = 'approved' AND reviewed_by = ?3 AND reviewed_at = ?1)
+           AND ?4 = 'approved'`
+      ).bind(now, applicationId, reviewerUid, decision);
+      const results = await db.batch([review, promote]);
+      const changed = results?.[0]?.meta?.changes || 0;
+      if (changed !== 1) throw Object.assign(new Error('अर्ज सापडला नाही किंवा आधीच तपासला आहे.'), { status: 409 });
+      return { reviewed: true, approved: decision === 'approved', profilePromoted: decision === 'approved' };
+    },
+
+    async setDriverAvailability(uid, isOnline, now) {
+      const result = await db.prepare(
+        `UPDATE users SET is_online = ?1,
+          profile_json = json_set(profile_json, '$.isOnline', ?1, '$.updatedAt', ?2),
+          updated_at = ?2
+         WHERE uid = ?3 AND role = 'driver' AND driver_approved = 1`
+      ).bind(isOnline ? 1 : 0, now, uid).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('मंजूर Driver खाते आवश्यक आहे.'), { status: 403 });
+      return { isOnline };
+    },
+
+    async listAvailableBookings(uid, limit = 100) {
+      const result = await db.prepare(
+        `SELECT id, status, payment_status, booking_json, created_at, updated_at
+         FROM bookings WHERE status = 'pending' AND owner_uid IS NULL AND payment_status = 'paid'
+         AND json_extract(booking_json, '$.serviceType') = 'ride'
+         AND EXISTS (SELECT 1 FROM users WHERE uid = ?1 AND role = 'driver' AND driver_approved = 1 AND is_online = 1)
+         ORDER BY created_at ASC LIMIT ?2`
+      ).bind(uid, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({ id: row.id, status: row.status, paymentStatus: row.payment_status,
+        createdAt: row.created_at, updatedAt: row.updated_at, ...parseJson(row.booking_json, {}) }));
+    },
+
+    async listAssignedBookings(uid, limit = 100) {
+      const result = await db.prepare(
+        "SELECT id, status, payment_status, booking_json, created_at, updated_at FROM bookings WHERE owner_uid = ?1 ORDER BY created_at DESC LIMIT ?2"
+      ).bind(uid, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({ id: row.id, status: row.status, paymentStatus: row.payment_status,
+        createdAt: row.created_at, updatedAt: row.updated_at, ...parseJson(row.booking_json, {}) }));
+    },
+
+    async acceptBooking({ bookingId, driverUid, driverEmail, now }) {
+      const result = await db.prepare(
+        `UPDATE bookings SET owner_uid = ?1, status = 'accepted',
+          booking_json = json_set(booking_json, '$.status', 'accepted', '$.assignedDriverId', ?1, '$.driverEmail', ?2, '$.acceptedAt', ?3),
+          updated_at = ?3
+         WHERE id = ?4 AND status = 'pending' AND owner_uid IS NULL AND payment_status = 'paid'
+           AND json_extract(booking_json, '$.serviceType') = 'ride'
+           AND EXISTS (SELECT 1 FROM users WHERE uid = ?1 AND role = 'driver' AND driver_approved = 1 AND is_online = 1)`
+      ).bind(driverUid, driverEmail, now, bookingId).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('हे बुकिंग उपलब्ध नाही किंवा आधीच स्वीकारले आहे.'), { status: 409 });
+      return this.getBooking(bookingId);
+    },
+
+    async updateAssignedBooking({ bookingId, driverUid, action, now }) {
+      const transitions = {
+        'start-request': {
+          sql: `UPDATE bookings SET booking_json = json_set(booking_json,
+            '$.startRequestId', ?1, '$.startRequestAt', ?2, '$.startRequestBy', ?3,
+            '$.customerStartDecision', 'pending', '$.customerStartRespondedAt', NULL), updated_at = ?2
+            WHERE id = ?4 AND owner_uid = ?3 AND status = 'accepted'
+              AND (json_extract(booking_json, '$.startRequestId') IS NULL OR json_extract(booking_json, '$.customerStartDecision') = 'declined')`,
+          values: id => [id, now, driverUid, bookingId]
+        },
+        start: {
+          sql: `UPDATE bookings SET status = 'started',
+            booking_json = json_set(booking_json, '$.status', 'started', '$.startedAt', ?1), updated_at = ?1
+            WHERE id = ?2 AND owner_uid = ?3 AND status = 'accepted'
+              AND json_extract(booking_json, '$.customerStartDecision') = 'confirmed'
+              AND json_extract(booking_json, '$.startRequestBy') = ?3`,
+          values: () => [now, bookingId, driverUid]
+        },
+        complete: {
+          sql: `UPDATE bookings SET status = 'completed',
+            booking_json = json_set(booking_json, '$.status', 'completed'), updated_at = ?1
+            WHERE id = ?2 AND owner_uid = ?3 AND status = 'started'
+              AND json_extract(booking_json, '$.serviceType') = 'ride'`,
+          values: () => [now, bookingId, driverUid]
+        }
+      };
+      const transition = transitions[action];
+      if (!transition) throw new TypeError('Unsupported booking transition.');
+      const params = transition.values(crypto.randomUUID().replaceAll('-', '').slice(0, 32));
+      const result = await db.prepare(transition.sql).bind(...params).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('या टप्प्यासाठी बुकिंगची स्थिती योग्य नाही.'), { status: 409 });
+      return this.getBooking(bookingId);
+    },
+
+    async decideStartRequest({ bookingId, customerUid, requestId, decision, now }) {
+      if (!['confirmed', 'declined'].includes(decision)) throw Object.assign(new Error('निर्णय योग्य नाही.'), { status: 400 });
+      const result = await db.prepare(
+        `UPDATE bookings SET booking_json = json_set(booking_json,
+          '$.customerStartDecision', ?1, '$.customerStartRespondedAt', ?2), updated_at = ?2
+         WHERE id = ?3 AND customer_uid = ?4 AND status = 'accepted'
+           AND json_extract(booking_json, '$.startRequestId') = ?5
+           AND json_extract(booking_json, '$.customerStartDecision') = 'pending'
+           AND json_extract(booking_json, '$.startRequestBy') = owner_uid`
+      ).bind(decision, now, bookingId, customerUid, requestId).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('Start request उपलब्ध नाही किंवा आधीच उत्तर दिले आहे.'), { status: 409 });
+      return this.getBooking(bookingId);
+    },
+
     async saveBookingPaymentOrder({ bookingId, customerUid, orderId, amountPaise, currency = 'INR', farePaise, commissionPaise, ownerPayablePaise, now = new Date().toISOString() }) {
       if (![amountPaise, farePaise, commissionPaise, ownerPayablePaise].every(Number.isSafeInteger) ||
           amountPaise < 1 || farePaise < 1 || commissionPaise < 0 || ownerPayablePaise < 0 ||
