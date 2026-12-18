@@ -93,22 +93,31 @@
     return output;
   }
 
+  function translateText(value, language) {
+    const source = String(value == null ? '' : value);
+    const match = source.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    if (!match) return source;
+    return match[1] + translateExact(match[2], language) + match[3];
+  }
+
   function translateTextNode(node, language) {
     if (!node || node.nodeType !== 3 || !node.parentElement) return;
     if (node.parentElement.closest('script,style,textarea,noscript')) return;
     const current = node.nodeValue || '';
     const prior = translatedNodes.get(node);
     const source = prior && prior.last === current ? prior.source : current;
-    const match = source.match(/^(\\s*)([\\s\\S]*?)(\\s*)$/);
+    const match = source.match(/^(\s*)([\s\S]*?)(\s*)$/);
     if (!match) return;
-    const translated = match[1] + translateExact(match[2], language) + match[3];
+    const translated = translateText(source, language);
     translatedNodes.set(node, { source, last: translated });
     if (translated !== current) node.nodeValue = translated;
   }
 
   function translateAttributes(node, language) {
     if (!node || node.nodeType !== 1) return;
-    ['placeholder', 'title', 'aria-label'].forEach(name => {
+    const names = ['placeholder', 'title', 'aria-label', 'alt'];
+    if (['button', 'submit', 'reset'].includes(String(node.type || '').toLowerCase())) names.push('value');
+    names.forEach(name => {
       if (!node.hasAttribute(name)) return;
       let state = translatedAttributes.get(node);
       if (!state) { state = {}; translatedAttributes.set(node, state); }
@@ -145,7 +154,7 @@
     });
     domObserver.observe(doc.documentElement, {
       subtree: true, childList: true, characterData: true, attributes: true,
-      attributeFilter: ['placeholder', 'title', 'aria-label']
+      attributeFilter: ['placeholder', 'title', 'aria-label', 'alt', 'value']
     });
   }
 
@@ -209,7 +218,7 @@
 
   function translateUiText(value, language) { return translateExact(String(value == null ? '' : value), language); }
 
-  const api = { detectLanguage, getPreferredLanguage, setPreferredLanguage, translate, translateUiText, getLanguageOptions, applyLanguage, init };
+  const api = { detectLanguage, getPreferredLanguage, setPreferredLanguage, translate, translateText, translateUiText, getLanguageOptions, applyLanguage, init };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.GoVehicleLanguage = api;
   if (root.document) {
