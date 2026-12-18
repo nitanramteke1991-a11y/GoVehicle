@@ -238,6 +238,24 @@ service cloud.firestore {
           "deliveryStatus", "deliveryMarkedAt", "deliveryMarkedBy",
           "deliveryConfirmedAt", "deliveryConfirmedBy"
         ])
+        // Customers cannot create payment-complete or payment-disabled bookings.
+        // New service-model bookings must begin with payment required and unpaid.
+        && (!request.resource.data.keys().hasAny(["serviceType"])
+            || (request.resource.data.keys().hasAll(["paymentRequired", "paymentStatus"])
+                && request.resource.data.paymentRequired == true
+                && request.resource.data.paymentStatus == "unpaid"))
+        // Legacy records may omit both fields; if either is supplied, both must be the safe initial values.
+        && (!request.resource.data.keys().hasAny(["paymentRequired", "paymentStatus"])
+            || (request.resource.data.keys().hasAll(["paymentRequired", "paymentStatus"])
+                && request.resource.data.paymentRequired == true
+                && request.resource.data.paymentStatus == "unpaid"))
+        // Payment provider/order/settlement fields are server-owned only.
+        && !request.resource.data.keys().hasAny([
+          "paymentProvider", "razorpayOrderId", "razorpayPaymentId",
+          "paymentAmountPaise", "paymentCurrency", "paymentQuote",
+          "commissionPercent", "commissionAmount", "ownerPayableAmount",
+          "paidAt", "paymentUpdatedAt", "razorpaySignatureVerified"
+        ])
         // New booking documents must provide the complete model; legacy clients remain compatible.
         && (!request.resource.data.keys().hasAny(["serviceType"])
             || (request.resource.data.keys().hasAll(["serviceType", "tripType", "bookingMode", "scheduleAt", "tripPlan", "returnAt", "stops", "goodsDetails"])
