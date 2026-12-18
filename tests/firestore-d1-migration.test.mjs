@@ -53,7 +53,7 @@ test("dry-run excludes every duplicate document ID from candidate rows", () => {
             { collection: name, id: "same-user", path: "users/same-user", data: { email: "b@example.test" } }
           ]
         : [];
-      fs.writeFileSync(path.join(dir, name + ".ndjson"), records.map(x => JSON.stringify(x)).join("\\n") + (records.length ? "\\n" : ""));
+      fs.writeFileSync(path.join(dir, name + ".ndjson"), records.map(x => JSON.stringify(x)).join("\n") + (records.length ? "\n" : ""));
       manifest.collections[name] = { count: records.length };
     }
     fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));
