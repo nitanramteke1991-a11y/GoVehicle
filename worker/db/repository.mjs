@@ -52,6 +52,17 @@ export function createRepository(binding) {
           createdAt: record.created_at,
           updatedAt: record.updated_at
         },
+        payment: {
+          provider: record.payment_provider || null,
+          orderId: record.razorpay_order_id || null,
+          paymentId: record.razorpay_payment_id || null,
+          amountPaise: Number.isSafeInteger(record.payment_amount_paise) ? record.payment_amount_paise : null,
+          currency: record.payment_currency || 'INR',
+          commissionPaise: Number.isSafeInteger(record.commission_paise) ? record.commission_paise : null,
+          ownerPayablePaise: Number.isSafeInteger(record.owner_payable_paise) ? record.owner_payable_paise : null,
+          paidAt: record.paid_at || null,
+          routeDistanceVerified: record.route_distance_verified === 1
+        },
         customer: profileSummary(customerProfile),
         driver: profileSummary(driverProfile),
         driverApplication
