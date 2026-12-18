@@ -164,6 +164,20 @@ export function createRepository(binding) {
       return { reviewed: true, approved: decision === 'approved', profilePromoted: decision === 'approved' };
     },
 
+
+    async listDrivers(limit = 100) {
+      const result = await db.prepare(
+        "SELECT uid, email, role, driver_approved, is_online, profile_json, created_at, updated_at FROM users WHERE role = 'driver' ORDER BY updated_at DESC LIMIT ?1"
+      ).bind(Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({
+        ...parseJson(row.profile_json, {}),
+        uid: row.uid, email: row.email, role: row.role,
+        driverApproved: row.driver_approved === 1,
+        isOnline: row.is_online === 1,
+        createdAt: row.created_at, updatedAt: row.updated_at
+      }));
+    },
+
     async setDriverAvailability(uid, isOnline, now) {
       const result = await db.prepare(
         `UPDATE users SET is_online = ?1,
