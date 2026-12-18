@@ -143,3 +143,15 @@ test('customer booking history is queried using the verified UID', async () => {
   assert.match(db.calls.find(x => x.kind === 'all').sql, /WHERE customer_uid = \?1/);
   assert.equal(db.calls.find(x => x.kind === 'all').values[0], claims.sub);
 });
+
+test('does not accept goods bookings before D1 verifies the approved vehicle owner', async () => {
+  const db = memoryD1();
+  await call(db, '/api/profile');
+  await assert.rejects(call(db, '/api/bookings', 'POST', {
+    serviceType: 'goods', tripType: 'local', bookingMode: 'now', tripPlan: 'one_way',
+    pickup: 'A', drop: 'B', vehicle: 'Pickup', date: '2026-12-18', time: '10:00',
+    distanceKm: 5, pickupCoords: { lat: 19, lon: 79 }, dropCoords: { lat: 20, lon: 80 },
+    goodsDetails: { category: ' सामान', weight: '100', loadingHelp: false, unloadingHelp: false },
+    goodsVehicleId: 'client-picked-vehicle', goodsVehicleOwnerUid: 'forged-owner'
+  }), { status: 409 });
+});
