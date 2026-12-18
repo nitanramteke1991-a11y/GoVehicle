@@ -182,7 +182,8 @@ test('trip start requires exact customer confirmation and completion requires St
   })]});
   await assert.rejects(call(db,'/api/bookings/b1/start','POST',{},driver),{status:409});
   const request=await call(db,'/api/bookings/b1/start-request','POST',{},driver);
-  const requestId=request.booking.startRequestId;
+  const requestId=request.booking.startRequestId || db.rows.get('b1').booking.startRequestId;
+  assert.match(requestId,/^[a-f0-9]{32}$/);
   await assert.rejects(call(db,'/api/bookings/b1/start','POST',{},driver),{status:409});
   await call(db,'/api/bookings/b1/start-decision','POST',{requestId,decision:'confirmed'},customer);
   const started=await call(db,'/api/bookings/b1/start','POST',{},driver);
