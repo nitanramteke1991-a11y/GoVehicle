@@ -1,8 +1,9 @@
-export async function handleRequest(request, env = {}) {
-  return new Response(JSON.stringify({ error: "Not implemented" }), {
-    status: 501,
-    headers: { "content-type": "application/json" }
-  });
-}
+import { handleRequest } from './http.js';
 
-export default { fetch: handleRequest };
+export default {
+  fetch(request, env, ctx) {
+    return handleRequest(request, env, ctx);
+  }
+};
+
+export { handleRequest };
