@@ -223,4 +223,3 @@ test('Admin reports reject invalid, reversed, or incomplete date ranges', async 
     await assert.rejects(call(db, path, 'GET', null, { ...claims, admin: true }), { status: 400 });
   }
 });
-
