@@ -316,7 +316,22 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
   }catch(e){put("fareSettingsStatus","दर Save झाले नाहीत: "+e.message);}
  }
  if(has("saveFareSettings"))byId("saveFareSettings").onclick=saveFareSettings;
- let adminDetailsMap=null;
+ let adminDetailsMap=null,workerAdminAdapters=null;
+ function getWorkerAdminAdapter(){
+  const config=window.GV_WORKER_API_CONFIG||{};
+  if(config.enabled!==true)return null;
+  if(!window.GoVehicleWorkerApi||!window.GoVehiclePortalAdapters)throw new Error("Worker API adapter scripts उपलब्ध नाहीत.");
+  if(!workerAdminAdapters){
+   const client=window.GoVehicleWorkerApi.createClient({auth,config});
+   workerAdminAdapters=window.GoVehiclePortalAdapters.createPortalAdapters(client);
+  }
+  if(!workerAdminAdapters.isEnabled())throw new Error("Worker API URL योग्यरीत्या कॉन्फिगर केलेला नाही.");
+  return workerAdminAdapters.admin;
+ }
+ function renderAdminBookingCards(bookings){
+  if(!has("allBookings"))return;
+  byId("allBookings").innerHTML=bookings.length?bookings.map(x=>'<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+esc(x.customerEmail||x.customerUid||"ग्राहक")+' · '+esc(x.vehicle)+' · '+esc(x.date||"")+' '+esc(x.time||"")+' · '+esc(fmt(x.createdAt))+'</p><span class="tag">'+esc(x.status)+'</span><div class="toolbar" style="margin-top:10px"><button class="btn secondary" type="button" data-booking-details="'+esc(x.id)+'">View Details</button></div></div>').join(""):"बुकिंग नाही.";
+ }
  async function openAdminBookingDetails(bookingId){
   if(!adminMode||!db||!bookingId)return;
   const panel=byId("adminBookingDetails"),content=byId("adminBookingDetailsContent");
@@ -324,25 +339,37 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
   panel.classList.remove("hidden");content.textContent="बुकिंग तपशील लोड होत आहेत…";
   if(adminDetailsMap){adminDetailsMap.remove();adminDetailsMap=null;}
   try{
-   const bookingSnap=await db.collection("bookings").doc(bookingId).get();
-   if(!bookingSnap.exists)throw new Error("बुकिंग सापडली नाही.");
-   const booking=bookingSnap.data();
-   const [customerSnap,driverSnap,driverAppsSnap]=await Promise.all([
-    booking.customerId?db.collection("users").doc(booking.customerId).get():Promise.resolve(null),
-    booking.assignedDriverId?db.collection("users").doc(booking.assignedDriverId).get():Promise.resolve(null),
-    booking.assignedDriverId?db.collection("driverApplications").where("ownerUid","==",booking.assignedDriverId).get():Promise.resolve(null)
-   ]);
-   const customerData=customerSnap&&customerSnap.exists?customerSnap.data():{};
-   const driverData=driverSnap&&driverSnap.exists?driverSnap.data():{};
-   const driverApplication=driverAppsSnap&&driverAppsSnap.docs.length?driverAppsSnap.docs.map(d=>d.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0]:{};
-   const customerProfile={...customerData,name:customerData.name||booking.customerName||"",phone:customerData.phone||booking.customerPhone||"",email:customerData.email||booking.customerEmail||""};
-   const driverProfile={...driverApplication,...driverData,name:driverData.name||driverApplication.name||"",phone:driverData.phone||driverApplication.phone||"",email:driverData.email||driverApplication.applicantEmail||booking.driverEmail||""};
-   booking.createdAtLabel=fmt(booking.createdAt);
-   booking.driverLocationUpdatedAtLabel=fmt(booking.driverLocationUpdatedAt);
-   booking.startRequestAtLabel=fmt(booking.startRequestAt);
-   booking.customerStartRespondedAtLabel=fmt(booking.customerStartRespondedAt);
-   booking.startedAtLabel=fmt(booking.startedAt);
-   const model=window.GoVehicleAdminBookingDetails.buildDetailsModel({bookingId,booking,customerProfile,driverProfile});
+   const workerAdmin=getWorkerAdminAdapter();
+   let model;
+   if(workerAdmin){
+    const detail=await workerAdmin.getBookingDetails(bookingId);
+    const input=window.GoVehicleAdminBookingDetails.buildWorkerDetailsInput(detail);
+    input.booking.createdAtLabel=fmt(input.booking.createdAt);
+    input.booking.startRequestAtLabel=fmt(input.booking.startRequestAt);
+    input.booking.customerStartRespondedAtLabel=fmt(input.booking.customerStartRespondedAt);
+    input.booking.startedAtLabel=fmt(input.booking.startedAt);
+    model=window.GoVehicleAdminBookingDetails.buildDetailsModel(input);
+   }else{
+    const bookingSnap=await db.collection("bookings").doc(bookingId).get();
+    if(!bookingSnap.exists)throw new Error("बुकिंग सापडली नाही.");
+    const booking=bookingSnap.data();
+    const [customerSnap,driverSnap,driverAppsSnap]=await Promise.all([
+     booking.customerId?db.collection("users").doc(booking.customerId).get():Promise.resolve(null),
+     booking.assignedDriverId?db.collection("users").doc(booking.assignedDriverId).get():Promise.resolve(null),
+     booking.assignedDriverId?db.collection("driverApplications").where("ownerUid","==",booking.assignedDriverId).get():Promise.resolve(null)
+    ]);
+    const customerData=customerSnap&&customerSnap.exists?customerSnap.data():{};
+    const driverData=driverSnap&&driverSnap.exists?driverSnap.data():{};
+    const driverApplication=driverAppsSnap&&driverAppsSnap.docs.length?driverAppsSnap.docs.map(d=>d.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0]:{};
+    const customerProfile={...customerData,name:customerData.name||booking.customerName||"",phone:customerData.phone||booking.customerPhone||"",email:customerData.email||booking.customerEmail||""};
+    const driverProfile={...driverApplication,...driverData,name:driverData.name||driverApplication.name||"",phone:driverData.phone||driverApplication.phone||"",email:driverData.email||driverApplication.applicantEmail||booking.driverEmail||""};
+    booking.createdAtLabel=fmt(booking.createdAt);
+    booking.driverLocationUpdatedAtLabel=fmt(booking.driverLocationUpdatedAt);
+    booking.startRequestAtLabel=fmt(booking.startRequestAt);
+    booking.customerStartRespondedAtLabel=fmt(booking.customerStartRespondedAt);
+    booking.startedAtLabel=fmt(booking.startedAt);
+    model=window.GoVehicleAdminBookingDetails.buildDetailsModel({bookingId,booking,customerProfile,driverProfile});
+   }
    content.innerHTML=window.GoVehicleAdminBookingDetails.renderDetailsMarkup(model);
    if(model.gps&&window.L&&byId("adminBookingGpsMap")){
     adminDetailsMap=L.map("adminBookingGpsMap").setView([model.gps.lat,model.gps.lng],15);
@@ -355,7 +382,7 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
  }
  if(has("closeAdminBookingDetails"))byId("closeAdminBookingDetails").onclick=()=>{if(adminDetailsMap){adminDetailsMap.remove();adminDetailsMap=null;}byId("adminBookingDetails").classList.add("hidden");};
  if(has("allBookings"))byId("allBookings").addEventListener("click",e=>{const button=e.target.closest("[data-booking-details]");if(button)openAdminBookingDetails(button.dataset.bookingDetails);});
- async function loadAdmin(){if(!adminMode)return;try{const [bs,ds,as]=await Promise.all([db.collection("bookings").get(),db.collection("users").where("role","==","driver").get(),db.collection("driverApplications").get()]);await loadFareSettings();const docs=bs.docs,approved=ds.docs.filter(d=>d.data().driverApproved===true);put("totalBookings",docs.length);put("pendingBookings",docs.filter(d=>d.data().status==="pending").length);put("activeTrips",docs.filter(d=>d.data().status==="started"||d.data().status==="accepted").length);put("totalDrivers",approved.length);put("reportCompleted",docs.filter(d=>d.data().status==="completed").length);put("reportAccepted",docs.filter(d=>d.data().status==="accepted").length);put("reportCancelled",docs.filter(d=>d.data().status==="cancelled").length);put("reportOnline",approved.filter(d=>d.data().isOnline===true).length);const insights=window.GoVehicleSmartRecommendations?window.GoVehicleSmartRecommendations.buildAdminAnalytics(docs.map(d=>d.data()),approved.map(d=>d.data())):null;const insightBox=byId("adminSmartInsights");if(insightBox&&insights){const routes=insights.topRoutes.length?insights.topRoutes.map(x=>'<div class="item"><strong>'+esc(x.route)+'</strong><p>'+esc(x.count)+' '+esc(languageText("bookingCount"))+'</p></div>').join("") :languageText("noRouteData");const vehicles=Object.entries(insights.vehicleCounts).map(([name,count])=>esc(name)+": "+esc(count)).join(" · ")||languageText("noInfo");const services=Object.entries(insights.serviceCounts).map(([name,count])=>esc(name)+": "+esc(count)).join(" · ")||languageText("noInfo");insightBox.innerHTML='<div class="stat-grid"><div class="stat"><strong>'+esc(insights.onlineDrivers)+'</strong><span>'+esc(languageText("onlineDrivers"))+'</span></div><div class="stat"><strong>₹'+esc(insights.estimatedBookingValue.toLocaleString("en-IN"))+'</strong><span>'+esc(languageText("estimatedValue"))+' · '+esc(languageText("notActualRevenue"))+'</span></div></div><h3 style="margin-top:14px">'+esc(languageText("popularRoutes"))+'</h3>'+routes+'<p><strong>'+esc(languageText("vehicleTypes"))+'</strong>: '+vehicles+'</p><p><strong>'+esc(languageText("serviceTypes"))+'</strong>: '+services+'</p>';}byId("allBookings").innerHTML=docs.length?docs.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+(x.bookingPurpose==="return_ride"?"↩️ परतीचा प्रवास · ":"")+esc(x.customerEmail||"ग्राहक")+' · '+esc(x.vehicle)+' · '+esc(x.date||"")+' '+esc(x.time||"")+' · '+esc(fmt(x.createdAt))+'</p><span class="tag">'+esc(x.status)+'</span><div class="toolbar" style="margin-top:10px"><button class="btn secondary" type="button" data-booking-details="'+esc(d.id)+'">View Details</button></div></div>'}).join(""):"बुकिंग नाही.";byId("allDrivers").innerHTML=approved.length?approved.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.name||x.email)+'</h3><p>'+esc(x.registration||"वाहन तपशील बाकी")+' · '+esc(x.vehicleType||"")+' · '+(x.isOnline?"Online":"Offline")+'</p></div>'}).join(""):"मंजूर वाहनमालक नाहीत.";const pendingApps=as.docs.filter(d=>d.data().status==="pending");byId("driverApplications").innerHTML=pendingApps.length?pendingApps.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.name)+' · '+esc(x.applicantEmail)+'</h3><p>'+esc(x.phone)+' · '+esc(x.registration)+' · '+esc(x.vehicleType)+' · '+esc(x.capacity)+'</p><p>अर्ज: '+esc(fmt(x.createdAt))+'</p><div class="toolbar"><button class="btn" data-review="'+d.id+'" data-decision="approved">Approve</button><button class="btn secondary" data-review="'+d.id+'" data-decision="rejected">Reject</button></div></div>'}).join(""):"नवीन प्रलंबित अर्ज नाही.";document.querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>reviewDriverApplication(b.dataset.review,b.dataset.decision));}catch(e){status("authStatus","Admin डेटा मिळाला नाही: "+e.message);}}
+ async function loadAdmin(){if(!adminMode)return;try{const [bs,ds,as]=await Promise.all([db.collection("bookings").get(),db.collection("users").where("role","==","driver").get(),db.collection("driverApplications").get()]);await loadFareSettings();const docs=bs.docs,approved=ds.docs.filter(d=>d.data().driverApproved===true);put("totalBookings",docs.length);put("pendingBookings",docs.filter(d=>d.data().status==="pending").length);put("activeTrips",docs.filter(d=>d.data().status==="started"||d.data().status==="accepted").length);put("totalDrivers",approved.length);put("reportCompleted",docs.filter(d=>d.data().status==="completed").length);put("reportAccepted",docs.filter(d=>d.data().status==="accepted").length);put("reportCancelled",docs.filter(d=>d.data().status==="cancelled").length);put("reportOnline",approved.filter(d=>d.data().isOnline===true).length);const insights=window.GoVehicleSmartRecommendations?window.GoVehicleSmartRecommendations.buildAdminAnalytics(docs.map(d=>d.data()),approved.map(d=>d.data())):null;const insightBox=byId("adminSmartInsights");if(insightBox&&insights){const routes=insights.topRoutes.length?insights.topRoutes.map(x=>'<div class="item"><strong>'+esc(x.route)+'</strong><p>'+esc(x.count)+' '+esc(languageText("bookingCount"))+'</p></div>').join("") :languageText("noRouteData");const vehicles=Object.entries(insights.vehicleCounts).map(([name,count])=>esc(name)+": "+esc(count)).join(" · ")||languageText("noInfo");const services=Object.entries(insights.serviceCounts).map(([name,count])=>esc(name)+": "+esc(count)).join(" · ")||languageText("noInfo");insightBox.innerHTML='<div class="stat-grid"><div class="stat"><strong>'+esc(insights.onlineDrivers)+'</strong><span>'+esc(languageText("onlineDrivers"))+'</span></div><div class="stat"><strong>₹'+esc(insights.estimatedBookingValue.toLocaleString("en-IN"))+'</strong><span>'+esc(languageText("estimatedValue"))+' · '+esc(languageText("notActualRevenue"))+'</span></div></div><h3 style="margin-top:14px">'+esc(languageText("popularRoutes"))+'</h3>'+routes+'<p><strong>'+esc(languageText("vehicleTypes"))+'</strong>: '+vehicles+'</p><p><strong>'+esc(languageText("serviceTypes"))+'</strong>: '+services+'</p>';}renderAdminBookingCards(docs.map(d=>({...d.data(),id:d.id})));const workerAdmin=getWorkerAdminAdapter();if(workerAdmin){try{const workerBookings=await workerAdmin.getBookings();renderAdminBookingCards(workerBookings);}catch(workerError){byId("allBookings").textContent="Worker API मधून बुकिंग यादी मिळाली नाही: "+workerError.message;}}byId("allDrivers").innerHTML=approved.length?approved.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.name||x.email)+'</h3><p>'+esc(x.registration||"वाहन तपशील बाकी")+' · '+esc(x.vehicleType||"")+' · '+(x.isOnline?"Online":"Offline")+'</p></div>'}).join(""):"मंजूर वाहनमालक नाहीत.";const pendingApps=as.docs.filter(d=>d.data().status==="pending");byId("driverApplications").innerHTML=pendingApps.length?pendingApps.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.name)+' · '+esc(x.applicantEmail)+'</h3><p>'+esc(x.phone)+' · '+esc(x.registration)+' · '+esc(x.vehicleType)+' · '+esc(x.capacity)+'</p><p>अर्ज: '+esc(fmt(x.createdAt))+'</p><div class="toolbar"><button class="btn" data-review="'+d.id+'" data-decision="approved">Approve</button><button class="btn secondary" data-review="'+d.id+'" data-decision="rejected">Reject</button></div></div>'}).join(""):"नवीन प्रलंबित अर्ज नाही.";document.querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>reviewDriverApplication(b.dataset.review,b.dataset.decision));}catch(e){status("authStatus","Admin डेटा मिळाला नाही: "+e.message);}}
  if(has("refreshAdmin"))byId("refreshAdmin").onclick=loadAdmin;
  if(!ready){["authStatus","vehicleStatus"].forEach(id=>{if(has(id))status(id,"Firebase कॉन्फिगरेशन जोडणे बाकी. Setup guide पहा.");});}
 })();
