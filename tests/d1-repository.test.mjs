@@ -64,3 +64,29 @@ test('records webhook event once and reports duplicate delivery', async () => {
   assert.equal(await first.recordWebhookEvent(event), true);
   assert.equal(await duplicate.recordWebhookEvent(event), false);
 });
+
+test('settles a captured payment with a D1 batch guarded by exact order, amount and currency', async () => {
+  const db = fakeD1({ eventChanges: 1, bookingChanges: 1 });
+  const repo = createRepository(db);
+  const result = await repo.settleCapturedPaymentWithWebhook({
+    eventDigest: 'digest-1', eventId: 'evt-1', eventType: 'payment.captured',
+    paymentId: 'pay-1', orderId: 'order-1', amountPaise: 12500, currency: 'INR'
+  });
+  assert.deepEqual(result, { eventRecorded: true, bookingSettled: true });
+  const [insert, update] = db.calls[0].batch;
+  assert.match(insert.sql, /payment_amount_paise = \?7/);
+  assert.match(insert.sql, /payment_currency = \?8/);
+  assert.match(update.sql, /payment_amount_paise = \?4/);
+  assert.match(update.sql, /payment_currency = \?5/);
+  assert.match(update.sql, /payment_status = 'created'/);
+});
+
+test('does not settle when the webhook event cannot be inserted for a matching amount', async () => {
+  const db = fakeD1({ eventChanges: 0, bookingChanges: 0 });
+  const repo = createRepository(db);
+  const result = await repo.settleCapturedPaymentWithWebhook({
+    eventDigest: 'digest-2', eventId: 'evt-2', eventType: 'payment.captured',
+    paymentId: 'pay-2', orderId: 'order-2', amountPaise: 99999, currency: 'INR'
+  });
+  assert.deepEqual(result, { eventRecorded: false, bookingSettled: false });
+});
