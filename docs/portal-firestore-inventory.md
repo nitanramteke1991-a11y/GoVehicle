@@ -87,6 +87,7 @@ Implemented authenticated routes:
 - `POST /api/driver/application`: submit an owner-linked application from a Customer profile (or unapproved legacy Driver profile). The applicant cannot set approval, role, or online state. Only one pending application is allowed; rejected applicants may submit a fresh application.
 - `GET /api/driver/application`: read own latest application and approval state.
 - `GET /api/admin/driver-applications?status=pending|approved|rejected|all`: Admin custom-claim-only review queue.
+- `GET /api/admin/drivers`: Admin-only directory of approved/legacy Driver-role profiles with approval and Online/Offline status.
 - `POST /api/admin/driver-applications/:applicationId/review`: Admin-only approval/rejection. D1 batch updates the pending application and, only on approval, promotes the existing user profile to approved Driver and forces Offline. Stale review attempts are rejected.
 - `PATCH /api/driver/availability`: approved Driver only; explicitly set Online/Offline.
 - `GET /api/bookings/available`: approved Online Driver only; returns paid, pending, unassigned passenger ride bookings (Goods remains excluded).
