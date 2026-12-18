@@ -185,7 +185,7 @@ Run: `npm test` and `npm run test:portal-contract`. The inventory/role-matrix te
 
 - [ ] **Step 3: Implement API coverage and migration scripts**
 
-Implement only the routes required by the inventory. Use explicit customer/driver/admin authorization and server-side role checks. Create a dry-run export/import flow that preserves document IDs, Firebase UIDs, timestamps, fare settings, and payment references; report counts and per-record failures. Import must be repeatable without duplicating rows. Do not delete Firestore records. Update each portal to use Worker APIs for migrated records while continuing Firebase Authentication for sign-in. Keep any Firestore collection not yet migrated on its existing path and document it as such.
+Initial slice implemented on the branch: profile GET/PATCH, fare-settings GET/admin PUT, customer booking POST/history GET, admin booking list GET, D1 user profile and booking persistence, and tests. New bookings are unpaid and route-distance-unverified; Razorpay order creation is blocked until a trusted server-side route provider verifies distance. Goods bookings are blocked until D1 can verify the approved goods vehicle and owner. Continue with driver applications/approval, booking state transitions, goods fleet, GPS, share/return rides and SOS APIs; then wire each portal, and create dry-run export/import and reconciliation. Keep Firestore collections not yet migrated on their existing paths. Do not delete Firestore records.
 
 - [ ] **Step 4: Verify portal and migration behavior**
 
@@ -213,8 +213,8 @@ Commit portal API integration, migration scripts, contract tests, and setup docu
 
 ## Verified implementation status — 2026-12-18
 
-- Latest PR head `07bf527f501855bbd6d422b6c94662efe20bc568`: GitHub Actions passed the GoVehicle test suite, Customer booking tests, and Firestore rules emulator tests. The latest runs were `50251288460`, `50251288484`, and `50251288426`, each completed with conclusion `success`.
-- Worker HTTP scaffold, Firebase token verifier, D1 schema/repository, and Razorpay Test Mode service are present on this branch. The payment implementation has mocked test coverage; no live Razorpay credentials or D1 binding are configured.
-- Portal Firestore call-site inventory and target API contract matrix are now documented and included in the Node test suite.
-- Not yet done: portal API handlers other than the payment paths, portal Firestore-to-API rewiring, Firestore export/import scripts, D1 local migration rehearsal, Wrangler dry-run, Cloudflare account setup, or deployment.
+- Latest branch head when this status was recorded: `6e49558b4bdda94d8d2010fbeb2378e0f1e0cc28`. The source-code test suite passed on immediately preceding code commit `28d7653d7dd5a36e20395aa4737c092a089eaf6a`: Customer booking workflow completed successfully with 174 tests passed and 0 failed. Three workflows for the docs-only follow-up commit were still running when checked; do not treat them as complete until their conclusions are recorded.
+- Worker HTTP scaffold, Firebase token verifier, D1 schema/repository, Razorpay Test Mode service, and initial profile/fare/customer-booking APIs are present on this branch. Portal tests cover profile ownership, field allowlists, admin-only fare changes, customer-scoped booking history, forged ownership rejection, and goods/route verification gates.
+- D1 migration `0003_portal_profiles_and_route_gate.sql` adds profiles and a route verification flag. New bookings remain unpaid and cannot create a Razorpay order until a trusted server route provider verifies the distance. Goods booking creation remains disabled until the D1 approved-vehicle/owner lookup exists.
+- Not yet done: portal Firestore-to-API rewiring, driver application/approval APIs, driver assignment and trip-state APIs, goods fleet/delivery, trusted route-distance verification, GPS, share/return rides, SOS, Firestore export/import scripts, D1 local migration rehearsal, Wrangler dry-run, Cloudflare account setup, or deployment.
 - The PR remains draft and unmerged. The `main` ref remains at `41602132109bab37f71bf8914d970f9321f04f6f`. No production deployment or Firestore data change occurred.
