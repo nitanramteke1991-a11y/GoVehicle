@@ -243,7 +243,7 @@ Implemented on the same draft branch:
 - Driver GPS update is allowed only for their own assigned Started Ride/Goods trip. Customer location read is scoped to their own Started booking. The database stores only the latest point per booking.
 - Goods delivery arrival is a Driver action; receipt confirmation and completion are customer-only.
 
-Important limitations remain: GPS backend APIs do not themselves create Android background tracking, map rendering, polling/realtime updates or location history. Vehicle document/photo verification is not included. New bookings remain route-unverified and unpaid; Razorpay order creation and paid-only Driver feed remain blocked until a trusted server-side route-distance provider is implemented. No D1 database, secrets, deployment, portal rewiring, Firestore import or data deletion has occurred.
+Important limitations remain: GPS backend APIs do not themselves create Android background tracking, map rendering, polling/realtime updates or location history. Vehicle document/photo verification is not included. New bookings remain route-unverified and unpaid until the customer calls the new server-side route-verification endpoint and a trusted routing provider is configured. Razorpay order creation and the paid-only Driver feed remain blocked until that verification succeeds. No D1 database, secrets, deployment, portal rewiring, Firestore import or data deletion has occurred.
 
 
 ## Admin fare settings and reports integration
@@ -256,3 +256,13 @@ Implemented on the separate draft branch:
 - Added API, repository, route-method, authorization and adapter tests.
 
 Not yet verified on a real D1 database. Date filters, CSV export, route analytics and actual owner payouts are outside this step. Worker config remains disabled and no live deployment or merge was performed.
+
+
+## Server-side route verification increment
+
+- Added `POST /api/bookings/:bookingId/verify-route`, authenticated by Firebase and scoped to the booking owner. It reads coordinates from D1, not from the request body.
+- Added an OSRM-compatible HTTPS routing adapter with input/response validation, a 10-second timeout, maximum route distance, and a 5 km road-snap tolerance. The verified route distance replaces the client estimate in D1; provider and verification metadata are recorded.
+- D1 route verification is only persisted for a pending booking whose payment status is unpaid or failed. Razorpay's existing `route_distance_verified = 1` guard remains the final payment gate.
+- `ROUTING_BASE_URL` is deliberately not set to the public OSRM demo. That demo's published policy is limited to reasonable non-commercial use, no more than one request per second, and no uptime guarantee. A self-hosted OSRM service or commercially permitted provider must be configured before route verification can succeed.
+- Multi-city verification is blocked until intermediate stop coordinates are included. Round-trip pricing uses the verified one-way route and the existing round-trip multiplier.
+- Customer portal UI wiring, real Cloudflare D1 migration/runtime verification, provider provisioning, Worker deployment and production cutover remain outstanding. `worker-api-config.js` stays disabled.
