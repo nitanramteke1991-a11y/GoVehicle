@@ -73,7 +73,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [] } = {}) {
           b.owner_uid=v[0];b.status='accepted';b.booking={...b.booking,status:'accepted',assignedDriverId:v[0],driverEmail:v[1],acceptedAt:v[2]};
           return result(1);
         }
-        if(sql.includes("SET booking_json = json_set") && sql.includes("$.startRequestId")) {
+        if(sql.includes("SET booking_json = json_set") && sql.includes("'$.startRequestId', ?1")) {
           const b=rows.get(v[3]);
           if(!b||b.owner_uid!==v[2]||b.status!=='accepted'||(b.booking.startRequestId&&b.booking.customerStartDecision!=='declined'))return result(0);
           b.booking={...b.booking,startRequestId:v[0],startRequestAt:v[1],startRequestBy:v[2],customerStartDecision:'pending',customerStartRespondedAt:null};return result(1);
