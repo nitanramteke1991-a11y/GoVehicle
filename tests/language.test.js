@@ -129,3 +129,97 @@ test('loads translation data before the language runtime in every portal', () =>
     assert.ok(html.indexOf('ui-translations.js') < html.indexOf('language.js'));
   }
 });
+
+
+test('translates dynamically inserted Customer, Driver and Admin UI nodes and attributes', () => {
+  const previousObserver = global.MutationObserver;
+  let observerCallback;
+  global.MutationObserver = class {
+    constructor(callback) { observerCallback = callback; }
+    observe() {}
+    disconnect() {}
+  };
+
+  class FakeText {
+    constructor(ownerDocument, value) {
+      this.nodeType = 3;
+      this.ownerDocument = ownerDocument;
+      this.nodeValue = value;
+      this.parentElement = null;
+    }
+  }
+  class FakeElement {
+    constructor(ownerDocument, text = '') {
+      this.nodeType = 1;
+      this.ownerDocument = ownerDocument;
+      this.parentElement = null;
+      this.childNodes = [];
+      this.attributes = new Map();
+      if (text) this.appendChild(new FakeText(ownerDocument, text));
+    }
+    appendChild(node) {
+      node.parentElement = this;
+      this.childNodes.push(node);
+      return node;
+    }
+    querySelector() { return null; }
+    querySelectorAll() {
+      const found = [];
+      const visit = node => (node.childNodes || []).forEach(child => {
+        if (child.nodeType === 1) { found.push(child); visit(child); }
+      });
+      visit(this);
+      return found;
+    }
+    hasAttribute(name) { return this.attributes.has(name); }
+    getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
+    setAttribute(name, value) { this.attributes.set(name, String(value)); }
+    closest() { return null; }
+  }
+  class FakeDocument {
+    constructor() {
+      this.nodeType = 9;
+      this.documentElement = new FakeElement(this);
+      this.documentElement.lang = 'mr';
+      this.body = this.documentElement;
+    }
+    querySelectorAll() { return this.documentElement.querySelectorAll(); }
+    querySelector() { return null; }
+    createTreeWalker(root) {
+      const nodes = [];
+      const visit = node => {
+        if (node.nodeType === 3) nodes.push(node);
+        else (node.childNodes || []).forEach(visit);
+      };
+      visit(root.nodeType === 9 ? root.documentElement : root);
+      let index = 0;
+      return { nextNode: () => nodes[index++] || null };
+    }
+  }
+
+  try {
+    const doc = new FakeDocument();
+    language.applyLanguage('en', doc);
+    const customerCard = new FakeElement(doc, 'क्षमता: 500 kg');
+    customerCard.setAttribute('aria-label', 'ग्राहकाने डिलिव्हरीची पुष्टी केली.');
+    const driverStatus = new FakeElement(doc, 'ग्राहकाने डिलिव्हरीची पुष्टी केली.');
+    const adminRow = new FakeElement(doc, 'मालक: Nitin');
+    doc.documentElement.appendChild(customerCard);
+    doc.documentElement.appendChild(driverStatus);
+    doc.documentElement.appendChild(adminRow);
+    observerCallback([{ type: 'childList', addedNodes: [customerCard, driverStatus, adminRow] }]);
+
+    assert.equal(customerCard.childNodes[0].nodeValue, 'Capacity: 500 kg');
+    assert.equal(customerCard.getAttribute('aria-label'), 'The customer confirmed delivery.');
+    assert.equal(driverStatus.childNodes[0].nodeValue, 'The customer confirmed delivery.');
+    assert.equal(adminRow.childNodes[0].nodeValue, 'Owner: Nitin');
+
+    language.applyLanguage('hi', doc);
+    assert.equal(customerCard.childNodes[0].nodeValue, 'क्षमता: 500 kg');
+    assert.equal(customerCard.getAttribute('aria-label'), 'ग्राहक ने डिलीवरी की पुष्टि की।');
+    assert.equal(adminRow.childNodes[0].nodeValue, 'मालिक: Nitin');
+  } finally {
+    if (previousObserver === undefined) delete global.MutationObserver;
+    else global.MutationObserver = previousObserver;
+  }
+});
