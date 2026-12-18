@@ -612,7 +612,7 @@ test('goods vehicle visibility is limited to owner, Admin, or approved online fl
 test('goods vehicle owner cannot change capacity or approval state; Admin can review pending record', async () => {
   const owner = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
   const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
-  await assertSucceeds(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { availability: 'offline' }));
+  await assertSucceeds(updateDoc(doc(owner, 'goodsVehicles', 'approved-online'), { availability: 'offline' }));
   await assertFails(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { capacityKg: 5000 }));
   await assertFails(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { approvalStatus: 'approved' }));
   await assertFails(updateDoc(doc(admin, 'goodsVehicles', 'review-vehicle'), { capacityKg: 5000 }));
