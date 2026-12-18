@@ -14,7 +14,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 | Portal capability | Worker API | Readiness |
 |---|---|---|
 | Customer profile | GET/PATCH `/api/profile` | API exists; UI still reads/writes Firestore |
-| Customer bookings | POST `/api/bookings`, GET `/api/bookings/mine` | API exists; payload mapping and UI conversion still needed |
+| Customer bookings | POST `/api/bookings`, GET `/api/bookings/mine`, POST `/api/bookings/:id/verify-route` | Booking route verification API exists; customer UI still needs to call it before payment |
 | Admin bookings | GET `/api/admin/bookings`, GET `/api/admin/bookings/:bookingId` | List and permission-checked detail API plus role-scoped adapter exist; UI still uses Firestore |
 | Driver application | GET/POST `/api/driver/application` | API exists; UI still uses Firestore |
 | Admin driver review | GET/POST `/api/admin/driver-applications...` | API exists; UI still uses Firestore |
@@ -47,7 +47,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 
 ### Gate 1 — complete and test backend contracts
 - Run all six ordered migration files against SQLite in CI; this validates the schema and production report SQL but does not replace an actual Cloudflare D1 deployment test.
-- Add trusted server-side route distance verification before payment.
+- Add trusted server-side route distance verification before payment. The Worker now supports an authenticated OSRM verification endpoint; it requires an operator-configured HTTPS `ROUTING_BASE_URL` and fails closed when absent.
 - Validate all SQL against actual SQLite/D1, not only hand-written test doubles.
 - Add API tests for duplicate requests, state transitions, stale GPS, and ownership boundaries.
 
@@ -104,3 +104,13 @@ Remaining before any cutover:
 - Added a booking-created-at index migration (`0006_booking_created_at_index.sql`) for date-filtered report queries.
 - Actual owner payout integration is not implemented.
 - Worker config remains disabled; no Cloudflare Worker or D1 database has been created or deployed. Date filters and CSV controls remain disabled in the current Firestore fallback UI until Worker mode is explicitly configured.
+
+
+### Server-side route verification progress (2026-12-18)
+- Added authenticated `POST /api/bookings/:bookingId/verify-route`. It reads pickup/drop coordinates from the customer-owned D1 booking, never from the verification request body.
+- Added an OSRM route adapter that validates HTTPS provider configuration, coordinates, response shape, road distance/duration, and road-snapping displacement. It times out after 10 seconds and fails closed on provider errors.
+- The server replaces the client-supplied estimated distance with the provider's road distance and records provider, verification time and duration in the booking. D1 sets `route_distance_verified = 1` only while the booking is pending and unpaid/failed.
+- Razorpay order creation already requires `route_distance_verified = 1`; therefore a client cannot pay using only a browser-estimated distance.
+- Multi-city route verification is intentionally blocked until intermediate stop coordinates are collected and included in the routing request. Round trips use the verified one-way route distance and the configured round-trip fare multiplier.
+- **Important provider constraint:** the public `router.project-osrm.org` demo is not selected as a production provider. Its published policy limits usage to reasonable non-commercial use and at most one request per second, with no uptime guarantee. GoVehicle must configure a self-hosted OSRM endpoint or another provider whose commercial terms fit the service. Until `ROUTING_BASE_URL` is configured, route verification returns 503 and payments remain blocked.
+- The customer UI has not yet been wired to call this endpoint. No routing provider URL, credentials, Worker deployment, D1 resource, or production setting has been configured.
