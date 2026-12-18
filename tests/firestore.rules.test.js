@@ -655,3 +655,52 @@ test('only the approved goods vehicle owner can read and accept its pending good
     driverEmail: 'online@example.com', acceptedAt: serverTimestamp(),
   }));
 });
+
+
+test('only the assigned goods driver may mark delivery awaiting customer confirmation', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'bookings', 'goods-delivery-driver'), goodsBookingRecord({
+      status: 'started', assignedDriverId: 'driver-online', deliveryStatus: 'not_started',
+    }));
+  });
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const other = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  const update = {
+    deliveryStatus: 'awaiting_customer_confirmation',
+    deliveryMarkedBy: 'driver-online',
+    deliveryMarkedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(updateDoc(doc(driver, 'bookings', 'goods-delivery-driver'), update));
+  await assertFails(updateDoc(doc(other, 'bookings', 'goods-delivery-driver'), update));
+});
+
+test('goods driver cannot directly complete a delivery without customer confirmation', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'bookings', 'goods-driver-cannot-complete'), goodsBookingRecord({
+      status: 'started', assignedDriverId: 'driver-online',
+    }));
+  });
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertFails(updateDoc(doc(driver, 'bookings', 'goods-driver-cannot-complete'), {
+    status: 'completed', updatedAt: serverTimestamp(),
+  }));
+});
+
+test('only the booking customer may confirm a goods delivery and complete the booking', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'bookings', 'goods-customer-confirm'), goodsBookingRecord({
+      status: 'started', assignedDriverId: 'driver-online',
+      deliveryStatus: 'awaiting_customer_confirmation',
+      deliveryMarkedBy: 'driver-online', deliveryMarkedAt: Timestamp.now(),
+    }));
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const other = env.authenticatedContext('customer-2', { email: 'other@example.com' }).firestore();
+  const update = {
+    deliveryStatus: 'confirmed', deliveryConfirmedBy: 'customer-1',
+    deliveryConfirmedAt: serverTimestamp(), status: 'completed', updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(updateDoc(doc(customer, 'bookings', 'goods-customer-confirm'), update));
+  await assertFails(updateDoc(doc(other, 'bookings', 'goods-customer-confirm'), update));
+});
