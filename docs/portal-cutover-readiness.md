@@ -1,0 +1,89 @@
+# GoVehicle Portal Cutover Readiness
+
+Status: planning and contract-alignment only. The three GitHub Pages portals remain on Firestore. Do not enable Worker API mode until the Worker is deployed, D1 migrations are verified, and the cutover gates below pass.
+
+## Current portal entry points
+
+- `customer.html` loads `app.js`, booking models, Firestore, goods fleet/delivery, share rides, SOS, and tracking modules.
+- `driver.html` loads the same shared `app.js` plus driver application, goods fleet, delivery, share ride, and SOS modules.
+- `admin.html` loads the shared `app.js` plus fare pricing, booking detail, driver application, goods fleet, delivery, and reports modules.
+- `worker-api-config.js` deliberately keeps `enabled: false` and an empty base URL. This is a safety gate, not an accidental missing setting.
+
+## API coverage already present on the migration branch
+
+| Portal capability | Worker API | Readiness |
+|---|---|---|
+| Customer profile | GET/PATCH `/api/profile` | API exists; UI still reads/writes Firestore |
+| Customer bookings | POST `/api/bookings`, GET `/api/bookings/mine` | API exists; payload mapping and UI conversion still needed |
+| Admin bookings | GET `/api/admin/bookings` | API exists; detail endpoint is not implemented |
+| Driver application | GET/POST `/api/driver/application` | API exists; UI still uses Firestore |
+| Admin driver review | GET/POST `/api/admin/driver-applications...` | API exists; UI still uses Firestore |
+| Driver availability | PATCH `/api/driver/availability` | API exists; UI still uses Firestore |
+| Driver booking feed/accept/trip state | GET/POST/PATCH booking routes | API exists; UI still uses Firestore |
+| Goods fleet and delivery | goods vehicle and delivery routes | API exists; UI still uses Firestore |
+| Latest GPS point | POST driver location / GET customer location | API exists; browser UI still expects Firestore snapshots |
+| Fare settings | GET/PUT fare settings | API exists; UI still uses Firestore |
+| Share/return rides, SOS | No implemented Worker routes | Firestore remains the active implementation |
+| Razorpay | Worker Test Mode routes | New Worker bookings cannot yet be paid until trusted server-side route verification exists |
+
+## Contract mismatches to resolve before enabling cutover
+
+1. The existing customer form/model uses `goodsDetails.weight` plus a unit; Worker booking validation expects `goodsDetails.weightKg`. The UI must normalize kg/tonne to kilograms before POST.
+2. Existing UI booking models use Firestore Timestamp/Date objects and legacy fields such as `customerId`, `assignedDriverId`, `service`, and `driverLocation`. Worker responses use ISO timestamps and canonical `customerUid`, `ownerUid`, `serviceType`, and a separate location endpoint. A deliberate view-model mapper is required.
+3. The current customer booking handler creates a Firestore document before attempting Razorpay. A Worker cutover must create the booking through `POST /api/bookings` first and use the returned Worker booking ID for payment. It must never create one booking in each database.
+4. The existing customer UI calculates a route and fare in the browser. That quote is display-only. Worker payment is intentionally blocked until route distance is independently verified server-side. Do not show “payment successful” or allow Driver acceptance before captured-payment confirmation.
+5. Driver feed and booking acceptance return only paid bookings. This is correct for the payment workflow, but means new Worker bookings are not dispatchable yet while trusted route verification is absent.
+6. Existing browser live tracking relies on Firestore `onSnapshot` and a `driverLocation` field. Worker tracking is a latest-point API and needs bounded polling, stale-location messaging, and explicit stop conditions.
+7. Admin booking detail UI fetches one booking plus customer/driver/application documents. Only the list endpoint currently exists; a permission-checked detail endpoint or a carefully bounded list-based view is needed.
+8. Share Ride, return-ride, SOS, emergency contacts, and related reports still depend on Firestore. They must remain on the existing backend until equivalent Worker APIs and tests exist.
+
+## Safe cutover sequence
+
+### Gate 0 — keep current production unchanged
+- Keep `worker-api-config.js` disabled.
+- Keep PR #34 draft and unmerged.
+- Do not create remote D1, add secrets, deploy Worker, or change DNS without explicit approval.
+- Do not delete or mutate Firestore records.
+
+### Gate 1 — complete and test backend contracts
+- Run all D1 migrations against a local D1-compatible SQLite/Wrangler environment.
+- Add a permission-checked admin booking detail endpoint.
+- Add trusted server-side route distance verification before payment.
+- Validate all SQL against actual SQLite/D1, not only hand-written test doubles.
+- Add API tests for duplicate requests, state transitions, stale GPS, and ownership boundaries.
+
+### Gate 2 — frontend API adapter
+- Add a single API/view-model adapter for ISO timestamps, booking identifiers, goods weight normalization, status mapping, and error handling.
+- Add opt-in integration tests for Customer, Driver, and Admin views.
+- Preserve Firestore fallback while Worker API config is disabled.
+- Never silently dual-write to Firestore and D1.
+
+### Gate 3 — portal-by-portal staging
+1. Customer profile and fare-settings read.
+2. Customer booking create/list using Worker only in explicit test mode.
+3. Driver application, approval, online/offline, and driver list.
+4. Driver booking feed, accept, start request/decision, start, completion.
+5. Goods vehicle registration/review, delivery confirmation, and GPS polling.
+6. Admin reports and booking details.
+7. Share Ride, return ride, SOS, and other Firestore-only capabilities only after their Worker APIs exist.
+
+### Gate 4 — data migration and release
+- Export Firestore data read-only.
+- Dry-run, repeatable D1 import, and reconcile per-collection/document counts.
+- Test rollback and stale-write behavior.
+- Obtain separate approval before any live switch, merge, or production deployment.
+
+## Release acceptance checklist
+
+- [ ] All migrations execute on a real local D1-compatible engine.
+- [ ] Backend tests and all existing Firestore rules tests pass.
+- [ ] No user can read or mutate another user's profile, booking, trip, GPS, or goods vehicle.
+- [ ] Admin access comes only from verified Firebase custom claim `admin: true`.
+- [ ] Customer booking is created exactly once and uses the Worker booking ID.
+- [ ] Payment is Test Mode only and blocked until server-verified route distance.
+- [ ] Driver can only accept a paid booking and only complete an allowed state transition.
+- [ ] Customer confirms goods receipt before completion.
+- [ ] GPS sharing is active-trip-only, permission-aware, rate-limited, and stops on completion/logout.
+- [ ] Existing Firestore data remains intact and import reconciliation is documented.
+- [ ] The three portals are tested separately on Android mobile browsers.
+- [ ] Explicit approval is recorded before merge or production deployment.
