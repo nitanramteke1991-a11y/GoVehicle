@@ -112,3 +112,21 @@ test('driver review and booking transition routes expose exact methods', async (
   assert.equal(complete.status, 405);
   assert.equal(complete.headers.get('allow'), 'PATCH');
 });
+
+test('goods fleet, GPS and delivery routes expose only intended methods', async () => {
+  const cases = [
+    ['/api/goods-vehicles/available', 'POST', 'GET'],
+    ['/api/driver/goods-vehicles', 'PATCH', 'GET, POST'],
+    ['/api/driver/goods-vehicles/v-123', 'POST', 'PATCH'],
+    ['/api/admin/goods-vehicles/v-123/review', 'GET', 'POST'],
+    ['/api/driver/location', 'GET', 'POST'],
+    ['/api/bookings/b-123/location', 'POST', 'GET'],
+    ['/api/bookings/b-123/delivery/arrived', 'GET', 'POST'],
+    ['/api/bookings/b-123/delivery/confirm', 'GET', 'POST']
+  ];
+  for (const [path, method, allow] of cases) {
+    const response = await call(path, { method });
+    assert.equal(response.status, 405, path);
+    assert.equal(response.headers.get('allow'), allow, path);
+  }
+});
