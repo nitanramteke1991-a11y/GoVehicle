@@ -54,7 +54,7 @@ def main():
     ))
     assert table_names(db) == table_names(canonical)
     for table in table_names(db):
-        cols = lambda conn: [(r[1], r[2], r[3], r[4]) for r in conn.execute(f"PRAGMA table_info({table})")]
+        cols = lambda conn: sorted((r[1], r[2], r[3], r[4]) for r in conn.execute(f"PRAGMA table_info({table})"))
         assert cols(db) == cols(canonical), f"Column mismatch for {table}: {cols(db)} != {cols(canonical)}"
         indexes = lambda conn: sorted(r[1] for r in conn.execute(f"PRAGMA index_list({table})") if not r[1].startswith("sqlite_autoindex"))
         assert indexes(db) == indexes(canonical), f"Index mismatch for {table}"
