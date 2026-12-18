@@ -43,7 +43,7 @@ service cloud.firestore {
 
     // SOS reports are created by the signed-in account and are visible only to Admin.
     match /sosAlerts/{alertId} {
-      allow create: if signedIn()
+      allow create: if isDriver()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.status == "open"
         && request.resource.data.createdAt is timestamp
@@ -121,6 +121,7 @@ service cloud.firestore {
             && request.resource.data.reviewedAt is timestamp)
         || (signedIn()
             && resource.data.ownerUid == request.auth.uid
+            && resource.data.approvalStatus == "approved"
             && request.resource.data.ownerUid == resource.data.ownerUid
             && request.resource.data.approvalStatus == resource.data.approvalStatus
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["availability", "updatedAt"])
