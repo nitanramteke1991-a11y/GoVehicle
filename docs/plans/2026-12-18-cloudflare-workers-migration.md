@@ -62,7 +62,7 @@ Use Fetch APIs only; do not import `node:http`, `node:fs`, `node:path`, `Buffer`
 
 - [ ] **Step 4: Verify the focused pass**
 
-Run: `npx vitest run tests/worker-http.test.js` (or the selected Worker test runner configured in this task).
+Run: `node --test tests/worker-http.test.js`.
 Expected: every route, method, body-size, JSON, CORS, and cache-control assertion passes.
 
 - [ ] **Step 5: Run affected integration checks**
