@@ -113,3 +113,23 @@ test('Worker API fetches the Admin reports summary', async () => {
   assert.equal(captured.url, 'https://govehicle-api.example.workers.dev/api/admin/reports');
   assert.equal(captured.init.method, 'GET');
 });
+
+test('Worker API reads and saves Admin fare settings through the intended endpoints', async () => {
+  const calls = [];
+  const client = createClient({
+    auth: { currentUser: { getIdToken: async () => 'firebase-id-token' } },
+    config: { enabled: true, baseUrl: 'https://govehicle-api.example.workers.dev' },
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return { ok: true, status: 200, json: async () => ({ settings: { currency: 'INR', version: 4 } }) };
+    }
+  });
+  const read = await client.getFareSettings();
+  const saved = await client.saveFareSettings({ currency: 'INR', rates: {}, multipliers: {}, fees: {} });
+  assert.equal(read.settings.currency, 'INR');
+  assert.equal(saved.settings.version, 4);
+  assert.equal(calls[0].url, 'https://govehicle-api.example.workers.dev/api/fare-settings');
+  assert.equal(calls[0].init.method, 'GET');
+  assert.equal(calls[1].url, 'https://govehicle-api.example.workers.dev/api/admin/fare-settings');
+  assert.equal(calls[1].init.method, 'PUT');
+});
