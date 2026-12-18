@@ -137,7 +137,7 @@ export function createRepository(binding) {
       }));
     },
 
-    async getAdminReports() {
+    async getAdminReports(range = null) {
       const row = await db.prepare(
         `SELECT
           COUNT(*) AS totalBookings,
@@ -154,8 +154,9 @@ export function createRepository(binding) {
           COALESCE(SUM(CASE WHEN json_extract(booking_json, '$.serviceType') = 'goods' THEN COALESCE(CAST(json_extract(booking_json, '$.goodsDetails.weightKg') AS REAL), 0) ELSE 0 END), 0) AS goodsWeightKg,
           (SELECT COUNT(*) FROM users WHERE role = 'driver' AND driver_approved = 1) AS approvedDrivers,
           (SELECT COUNT(*) FROM users WHERE role = 'driver' AND driver_approved = 1 AND is_online = 1) AS onlineDrivers
-         FROM bookings`
-      ).first();
+         FROM bookings
+         WHERE (?1 IS NULL OR (created_at >= ?1 AND created_at < ?2))`
+      ).bind(range?.startAt || null, range?.endBefore || null).first();
       const keys = [
         'totalBookings', 'pendingBookings', 'acceptedBookings', 'startedBookings',
         'completedBookings', 'cancelledBookings', 'paidAmountPaise', 'commissionPaise',
