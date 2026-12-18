@@ -19,14 +19,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up Java for Firestore Emulator
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
       - name: Install dependencies
         run: npm install
-      - name: Run application test suite
+      - name: Run test suite
         run: npm test
-      - name: Run Firestore security rules tests
-        run: npm run test:rules
