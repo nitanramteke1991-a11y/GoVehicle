@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS goods_vehicles (
   vehicle_type TEXT NOT NULL CHECK (vehicle_type IN ('Pickup', 'Mini Truck', 'Truck')),
   capacity_kg REAL NOT NULL CHECK (capacity_kg > 0 AND capacity_kg <= 100000),
   status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+  availability TEXT NOT NULL DEFAULT 'offline' CHECK (availability IN ('online', 'offline')),
   vehicle_json TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -97,6 +98,8 @@ CREATE INDEX IF NOT EXISTS idx_goods_vehicles_owner_status
   ON goods_vehicles(owner_uid, status, updated_at);
 CREATE INDEX IF NOT EXISTS idx_goods_vehicles_status_capacity
   ON goods_vehicles(status, capacity_kg, vehicle_type);
+CREATE INDEX IF NOT EXISTS idx_goods_vehicles_status_availability
+  ON goods_vehicles(status, availability, capacity_kg);
 
 CREATE TABLE IF NOT EXISTS booking_locations (
   booking_id TEXT PRIMARY KEY,
