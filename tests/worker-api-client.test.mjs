@@ -133,3 +133,17 @@ test('Worker API reads and saves Admin fare settings through the intended endpoi
   assert.equal(calls[1].url, 'https://govehicle-api.example.workers.dev/api/admin/fare-settings');
   assert.equal(calls[1].init.method, 'PUT');
 });
+
+test('Worker API encodes date range query parameters for Admin reports', async () => {
+  let capturedUrl = '';
+  const client = createClient({
+    auth: { currentUser: { getIdToken: async () => 'firebase-id-token' } },
+    config: { enabled: true, baseUrl: 'https://govehicle-api.example.workers.dev' },
+    fetchImpl: async url => {
+      capturedUrl = url;
+      return { ok: true, status: 200, json: async () => ({ summary: { totalBookings: 3 } }) };
+    }
+  });
+  await client.getAdminReports({ from: '2026-12-01', to: '2026-12-18' });
+  assert.equal(capturedUrl, 'https://govehicle-api.example.workers.dev/api/admin/reports?from=2026-12-01&to=2026-12-18');
+});
