@@ -52,6 +52,22 @@ export function createRepository(binding) {
     },
 
 
+
+    async markCapturedPayment({ bookingId, customerUid, orderId, paymentId, amountPaise, now = new Date().toISOString() }) {
+      if (![bookingId, customerUid, orderId, paymentId].every(value => typeof value === 'string' && value.length) ||
+          !Number.isSafeInteger(amountPaise) || amountPaise < 1) {
+        throw new TypeError('Valid captured payment details are required.');
+      }
+      const result = await db.prepare(
+        `UPDATE bookings SET payment_status = 'paid', razorpay_payment_id = ?1,
+          paid_at = ?2, updated_at = ?2
+         WHERE id = ?3 AND customer_uid = ?4 AND razorpay_order_id = ?5
+           AND payment_amount_paise = ?6 AND payment_currency = 'INR'
+           AND status = 'pending' AND payment_status = 'created'`
+      ).bind(paymentId, now, bookingId, customerUid, orderId, amountPaise).run();
+      return Boolean(result.meta && result.meta.changes === 1);
+    },
+
     async settleCapturedPaymentWithWebhook({ eventDigest, eventId, eventType, paymentId, orderId, amountPaise, currency = 'INR', now = new Date().toISOString() }) {
       if (![eventDigest, eventId, eventType, paymentId, orderId].every(value => typeof value === 'string' && value.length) ||
           !Number.isSafeInteger(amountPaise) || amountPaise < 1) {
