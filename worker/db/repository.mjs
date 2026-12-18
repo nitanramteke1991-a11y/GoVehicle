@@ -272,7 +272,7 @@ export function createRepository(binding) {
 
     async getRideOffer(offerId) {
       const row = await db.prepare("SELECT offer_id, driver_uid, status, offer_json, departure_at FROM ride_offers WHERE offer_id = ?1").bind(offerId).first();
-      return row ? { id: row.offer_id, driverUid: row.driver_uid, status: row.status, ...parseJson(row.offer_json, {}), departureAt: row.departure_at } : null;
+      return row ? { ...parseJson(row.offer_json, {}), id: row.offer_id, driverUid: row.driver_uid, status: row.status, departureAt: row.departure_at } : null;
     },
 
     async createRideOffer({ offerId, driverUid, offer, now }) {
@@ -283,7 +283,7 @@ export function createRepository(binding) {
 
     async listRideOffers(limit = 100) {
       const result = await db.prepare("SELECT offer_id, driver_uid, status, offer_json, departure_at FROM ride_offers WHERE status = 'open' ORDER BY departure_at ASC LIMIT ?1").bind(Math.max(1, Math.min(100, limit))).all();
-      return (result.results || []).map(row => ({ id: row.offer_id, driverUid: row.driver_uid, status: row.status, ...parseJson(row.offer_json, {}), departureAt: row.departure_at }));
+      return (result.results || []).map(row => ({ ...parseJson(row.offer_json, {}), id: row.offer_id, driverUid: row.driver_uid, status: row.status, departureAt: row.departure_at }));
     },
 
     async listDriverRideOffers(driverUid, limit = 100) {
@@ -320,7 +320,7 @@ export function createRepository(binding) {
         db.prepare("SELECT seat_booking_id, offer_id, customer_uid, driver_uid, status, booking_json, created_at FROM seat_bookings ORDER BY created_at DESC LIMIT ?1").bind(limit).all()
       ]);
       return {
-        offers: (offers.results || []).map(row => ({ id: row.offer_id, driverUid: row.driver_uid, status: row.status, ...parseJson(row.offer_json, {}), departureAt: row.departure_at })),
+        offers: (offers.results || []).map(row => ({ ...parseJson(row.offer_json, {}), id: row.offer_id, driverUid: row.driver_uid, status: row.status, departureAt: row.departure_at })),
         bookings: (bookings.results || []).map(row => ({ id: row.seat_booking_id, offerId: row.offer_id, customerUid: row.customer_uid, driverUid: row.driver_uid, status: row.status, ...parseJson(row.booking_json, {}), createdAt: row.created_at }))
       };
     },
