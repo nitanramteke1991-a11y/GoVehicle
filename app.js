@@ -400,6 +400,7 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
   if(!adminMode)return;
   try{
    const workerAdmin=getWorkerAdminAdapter();
+   ["reportPeriod","reportDate","reportFrom","reportTo","refreshAdminReports","downloadAdminReportCsv"].forEach(id=>{if(has(id))byId(id).disabled=!workerAdmin;});
    if(workerAdmin){
     await loadFareSettings();
     const reportRange=getSelectedReportRange();
