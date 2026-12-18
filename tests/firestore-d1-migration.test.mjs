@@ -34,7 +34,7 @@ test("dry-run detects manifest count mismatch and malformed JSON", () => {
     const manifest = { format: "govehicle-firestore-ndjson-v1", readOnly: true, collections: {} };
     for (const name of COLLECTIONS) {
       fs.writeFileSync(path.join(dir, name + ".ndjson"), name === "users" ? "{broken\n" : "");
-      manifest.collections[name] = { count: 0 };
+      manifest.collections[name] = { count: name === "users" ? 1 : 0 };
     }
     fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));
     const report = inspectExport(dir);
