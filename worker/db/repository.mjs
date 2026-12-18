@@ -119,9 +119,16 @@ export function createRepository(binding) {
         "SELECT application_id FROM driver_applications WHERE owner_uid = ?1 AND status = 'pending' LIMIT 1"
       ).bind(ownerUid).first();
       if (pending) throw Object.assign(new Error('तुमचा Driver अर्ज आधीच प्रलंबित आहे.'), { status: 409 });
-      await db.prepare(
-        "INSERT INTO driver_applications (application_id, owner_uid, status, application_json, created_at) VALUES (?1, ?2, 'pending', ?3, ?4)"
-      ).bind(applicationId, ownerUid, JSON.stringify(application), now).run();
+      try {
+        await db.prepare(
+          "INSERT INTO driver_applications (application_id, owner_uid, status, application_json, created_at) VALUES (?1, ?2, 'pending', ?3, ?4)"
+        ).bind(applicationId, ownerUid, JSON.stringify(application), now).run();
+      } catch (error) {
+        if (/unique constraint|constraint failed/i.test(String(error?.message || error))) {
+          throw Object.assign(new Error('तुमचा Driver अर्ज आधीच प्रलंबित आहे.'), { status: 409 });
+        }
+        throw error;
+      }
       return this.getLatestDriverApplication(ownerUid);
     },
 
