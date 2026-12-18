@@ -100,7 +100,9 @@ def main():
 
     db.execute(
         "INSERT INTO ride_offers (offer_id,driver_uid,status,offer_json,departure_at,created_at,updated_at) "
-        "VALUES ('offer-1','driver-1','open','{\\"availableSeats\\":2}','2027-01-01T04:30:00.000Z','2026-12-01','2026-12-01')"
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("offer-1", "driver-1", "open", json.dumps({"availableSeats": 2}),
+         "2027-01-01T04:30:00.000Z", "2026-12-01", "2026-12-01"),
     )
     db.execute(
         "INSERT INTO seat_bookings (seat_booking_id,offer_id,customer_uid,driver_uid,status,booking_json,created_at,updated_at) "
