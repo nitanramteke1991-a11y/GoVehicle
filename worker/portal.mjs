@@ -398,6 +398,11 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { bookings };
   }
 
+  if (url.pathname === '/api/admin/reports' && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    return { summary: await repo.getAdminReports(), generatedAt: now.toISOString(), scope: 'all_time' };
+  }
+
   if (url.pathname === '/api/admin/bookings' && method === 'GET') {
     if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
     return { bookings: await repo.listAdminBookings(100) };
