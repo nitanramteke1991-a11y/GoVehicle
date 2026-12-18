@@ -314,3 +314,10 @@ Not yet verified on a real D1 database. Date filters, CSV export, route analytic
 - Latest verified code commit `73c4a99e56c607b3051ec6cdccf70eb14bbe64cc`: 251/251 JavaScript tests passed; all nine ordered D1 migrations passed SQLite smoke tests; Customer booking workflow, portal syntax checks, Firestore rules emulator tests and diff checks passed.
 - Existing Firestore customer profiles have not been imported into D1. Before enabling Worker mode for existing users, perform a read-only export, repeatable dry-run import, and count reconciliation; otherwise customers may need to re-enter their name/phone in D1. No automatic Firestore-to-D1 copy or dual-write exists.
 - Worker API remains disabled; no Cloudflare resource, deployment, paid service, routing provider, Razorpay secret, live payment, DNS change, Firestore mutation/deletion, or production cutover has occurred.
+
+
+## Firestore migration preflight progress — 2026-12-18
+- Added a read-only Firestore export utility with an explicit `--confirm-read-only` gate, fixed collection allowlist, paginated NDJSON snapshots and a count manifest.
+- Added a validation-only D1 migration preflight with no D1 connection or write path, plus synthetic fixture tests.
+- Added operator documentation for least-privilege credentials, private local export handling, count/ID validation and the remaining mapping review.
+- This is not yet a true row-by-row D1 import dry run. Exact D1 row mapping is intentionally deferred until redacted real-world source shapes can be reviewed. No Firestore export was executed and no D1/Cloudflare resources were contacted.
