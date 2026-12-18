@@ -62,7 +62,7 @@ async function createOrder({ bookingId, booking, db }) {
     error.status = 400;
     throw error;
   }
-  const commissionPercent = Number(process.env.GOVehicle_COMMISSION_PERCENT || 10);
+  const commissionPercent = Number(process.env.GOVEHICLE_COMMISSION_PERCENT || 10);
   if (!Number.isFinite(commissionPercent) || commissionPercent < 0 || commissionPercent > 30) {
     throw new Error('GOVEHICLE_COMMISSION_PERCENT must be between 0 and 30.');
   }
@@ -90,6 +90,15 @@ async function createOrder({ bookingId, booking, db }) {
   };
 }
 
+async function fetchCapturedPayment(paymentId, expectedOrderId, expectedAmount) {
+  const { keyId, keySecret } = getRazorpayCredentials();
+  const response = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), { headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') } });
+  const payment = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error('Razorpay payment status could not be confirmed.'), { status: 502 });
+  if (payment.order_id !== expectedOrderId || payment.amount !== expectedAmount || payment.currency !== 'INR') throw Object.assign(new Error('Payment details do not match the booking.'), { status: 400 });
+  if (payment.status !== 'captured') throw Object.assign(new Error('Payment is not captured yet. Please wait for confirmation.'), { status: 409 });
+  return payment;
+}
 function verifyCheckoutSignature(orderId, paymentId, signature, secret) {
   if (![orderId, paymentId, signature, secret].every(value => typeof value === 'string' && value.length)) return false;
   const expected = crypto.createHmac('sha256', secret).update(orderId + '|' + paymentId).digest();
@@ -98,4 +107,4 @@ function verifyCheckoutSignature(orderId, paymentId, signature, secret) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, verifyCheckoutSignature };
+module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, verifyCheckoutSignature };
