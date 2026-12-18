@@ -15,7 +15,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 |---|---|---|
 | Customer profile | GET/PATCH `/api/profile` | API exists; UI still reads/writes Firestore |
 | Customer bookings | POST `/api/bookings`, GET `/api/bookings/mine` | API exists; payload mapping and UI conversion still needed |
-| Admin bookings | GET `/api/admin/bookings` | API exists; detail endpoint is not implemented |
+| Admin bookings | GET `/api/admin/bookings`, GET `/api/admin/bookings/:bookingId` | List and permission-checked detail API plus role-scoped adapter exist; UI still uses Firestore |
 | Driver application | GET/POST `/api/driver/application` | API exists; UI still uses Firestore |
 | Admin driver review | GET/POST `/api/admin/driver-applications...` | API exists; UI still uses Firestore |
 | Driver availability | PATCH `/api/driver/availability` | API exists; UI still uses Firestore |
@@ -34,7 +34,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 4. The existing customer UI calculates a route and fare in the browser. That quote is display-only. Worker payment is intentionally blocked until route distance is independently verified server-side. Do not show “payment successful” or allow Driver acceptance before captured-payment confirmation.
 5. Driver feed and booking acceptance return only paid bookings. This is correct for the payment workflow, but means new Worker bookings are not dispatchable yet while trusted route verification is absent.
 6. Existing browser live tracking relies on Firestore `onSnapshot` and a `driverLocation` field. Worker tracking is a latest-point API and needs bounded polling, stale-location messaging, and explicit stop conditions.
-7. Admin booking detail UI fetches one booking plus customer/driver/application documents. Only the list endpoint currently exists; a permission-checked detail endpoint or a carefully bounded list-based view is needed.
+7. Admin booking detail UI fetches one booking plus customer/driver/application documents. The Worker now exposes a permission-checked detail endpoint with customer/driver summaries and payment metadata; the Admin UI still needs to consume the adapter instead of Firestore.
 8. Share Ride, return-ride, SOS, emergency contacts, and related reports still depend on Firestore. They must remain on the existing backend until equivalent Worker APIs and tests exist.
 
 ## Safe cutover sequence
@@ -47,7 +47,6 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 
 ### Gate 1 — complete and test backend contracts
 - Run all D1 migrations against a local D1-compatible SQLite/Wrangler environment.
-- Add a permission-checked admin booking detail endpoint.
 - Add trusted server-side route distance verification before payment.
 - Validate all SQL against actual SQLite/D1, not only hand-written test doubles.
 - Add API tests for duplicate requests, state transitions, stale GPS, and ownership boundaries.
@@ -64,7 +63,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 3. Driver application, approval, online/offline, and driver list.
 4. Driver booking feed, accept, start request/decision, start, completion.
 5. Goods vehicle registration/review, delivery confirmation, and GPS polling.
-6. Admin reports and booking details.
+6. Admin reports and booking details through the new detail endpoint.
 7. Share Ride, return ride, SOS, and other Firestore-only capabilities only after their Worker APIs exist.
 
 ### Gate 4 — data migration and release
