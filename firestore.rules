@@ -317,7 +317,7 @@ service cloud.firestore {
       // Admin may review booking data but cannot bypass customer approval to start a trip.
       // Keep each role gate outside its action alternatives so the driver
       // profile lookup is evaluated once rather than once per driver action.
-      allow update: if (isAdmin()
+      allow update: if resource != null && ((isAdmin()
         && !(request.resource.data.status == "started" && resource.data.status != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
