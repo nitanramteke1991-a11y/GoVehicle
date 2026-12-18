@@ -286,10 +286,11 @@ test('goods booking uses an approved online vehicle owner and enforces cargo cap
 
 test('Goods booking can only be accepted by the approved owner of its selected fleet vehicle',async()=>{
   const vehicle={id:'gv-1',ownerUid:driver.sub,registration:'MH34AB1234',vehicleType:'Pickup',capacityKg:900,status:'approved',details:{}};
-  const db=dbFixture({profiles:[profile(driver.sub,'driver',true,true)],goodsVehicles:[vehicle],bookings:[booking({
+  const other={sub:'driver-2',email:'other@example.test'};
+  const db=dbFixture({profiles:[profile(driver.sub,'driver',true,true),profile(other.sub,'driver',true,true)],goodsVehicles:[vehicle],bookings:[booking({
     payment_status:'paid',booking:{serviceType:'goods',goodsVehicleId:'gv-1',goodsVehicleOwnerUid:driver.sub,status:'pending'}
   })]});
-  await assert.rejects(call(db,'/api/bookings/b1/accept','POST',{},customer),{status:409});
+  await assert.rejects(call(db,'/api/bookings/b1/accept','POST',{},other),{status:409});
   const accepted=await call(db,'/api/bookings/b1/accept','POST',{},driver);
   assert.equal(accepted.booking.status,'accepted');
   assert.equal(db.rows.get('b1').owner_uid,driver.sub);
