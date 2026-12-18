@@ -95,3 +95,14 @@ test('does not settle when the webhook event cannot be inserted for a matching a
   });
   assert.deepEqual(result, { eventRecorded: false, bookingSettled: false });
 });
+
+test('Checkout capture update accepts a retry only for the same already-paid payment', async () => {
+  const db = fakeD1({ changes: 1 });
+  const repo = createRepository(db);
+  const result = await repo.markCapturedPayment({
+    bookingId: 'b1', customerUid: 'u1', orderId: 'order_1',
+    paymentId: 'pay_1', amountPaise: 23000
+  });
+  assert.equal(result, true);
+  assert.match(db.calls[0].sql, /payment_status = 'paid' AND razorpay_payment_id = \?1/);
+});
