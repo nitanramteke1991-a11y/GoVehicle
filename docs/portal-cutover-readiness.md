@@ -97,7 +97,7 @@ Status: staged integration on the migration branch. The three GitHub Pages porta
 - Firestore fallback intentionally displays dashes for paid/commission/owner-payable totals rather than presenting unverified figures.
 
 Remaining before any cutover:
-- All six migration files now pass an automated SQLite smoke test in GitHub Actions: schema/table/index parity, the route-distance boolean constraint, the production Admin report SQL, IST date boundaries, and the unique pending-driver-application index. Actual Cloudflare D1 migration application remains pending because no remote D1 database/account binding has been provisioned.
+- The prior six-migration baseline passed an automated SQLite smoke test. The current branch adds migrations 0007-0009 for goods availability, SOS and Share Ride; the expanded nine-migration SQLite smoke test is awaiting the latest CI result. Actual Cloudflare D1 migration application remains pending because no remote D1 database/account binding has been provisioned.
 - Server-side route verification API is implemented, but new bookings remain route-unverified until `ROUTING_BASE_URL` is configured and the customer UI calls the endpoint. Razorpay order creation remains blocked until then.
 - Admin reports now support all-time, daily, monthly, yearly and custom IST date ranges through the Worker API. Booking/status/Goods/payment aggregates are filtered by booking creation time; current approved/online Driver counts remain current snapshots.
 - Admin can export the selected aggregate summary as UTF-8 BOM CSV compatible with spreadsheet applications. This is a summary export, not a row-level booking ledger.
