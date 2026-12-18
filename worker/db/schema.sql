@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   updated_at TEXT NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_bookings_created_at ON bookings(created_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_customer_status
   ON bookings(customer_uid, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_owner_status
