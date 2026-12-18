@@ -60,7 +60,7 @@ function validateRideOffer(input, profile, now) {
   if (!Number.isFinite(farePerSeat) || farePerSeat < 1 || farePerSeat > 100000) fail(400, 'प्रति सीट भाडे योग्य भरा.');
   const date = cleanString(input.date, 10, 'प्रवास तारीख', true);
   const time = cleanString(input.time, 5, 'प्रवास वेळ', true);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) fail(400, 'प्रवासाची तारीख व वेळ योग्य भरा.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) fail(400, 'प्रवासाची तारीख व वेळ योग्य भरा.');
   const departure = new Date(date + 'T' + time + ':00+05:30');
   if (!Number.isFinite(departure.getTime()) || departure.getTime() <= now.getTime()) fail(400, 'प्रवासाची वेळ भविष्यात असावी.');
   if (!profile.name || !profile.registration || !profile.vehicleType) fail(400, 'Driver चे मंजूर वाहन तपशील अपूर्ण आहेत.');
@@ -234,7 +234,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { offers };
   }
 
-  const seatBookingMatch = url.pathname.match(/^\\/api\\/ride-offers\\/([A-Za-z0-9_-]{1,128})\\/seat-bookings$/);
+  const seatBookingMatch = url.pathname.match(/^\/api\/ride-offers\/([A-Za-z0-9_-]{1,128})\/seat-bookings$/);
   if (seatBookingMatch && method === 'POST') {
     const profile = await repo.getUserProfile(uid);
     if (!profile) fail(404, 'वापरकर्ता प्रोफाइल उपलब्ध नाही.');
@@ -268,7 +268,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { bookings: await repo.listSeatBookings({ field: 'driver', uid, limit: 100 }) };
   }
 
-  const acceptSeatMatch = url.pathname.match(/^\\/api\\/driver\\/seat-bookings\\/([A-Za-z0-9_-]{1,128})\\/accept$/);
+  const acceptSeatMatch = url.pathname.match(/^\/api\/driver\/seat-bookings\/([A-Za-z0-9_-]{1,128})\/accept$/);
   if (acceptSeatMatch && method === 'POST') {
     const profile = await requireProfileRole(repo, uid, ['driver']);
     if (profile.driverApproved !== true) fail(403, 'मंजूर Driver खाते आवश्यक आहे.');
