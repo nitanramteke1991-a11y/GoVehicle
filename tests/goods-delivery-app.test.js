@@ -67,6 +67,7 @@ const booking = {
 test('Worker customer goods delivery list and confirmation use D1 APIs without Firestore', async()=>{
   const app=bootPortal('customerGoodsDeliveries',[booking]);
   await app.ready();
+  assert.ok(app.calls.some(x=>x.path==='/api/bookings/mine'), JSON.stringify(app.calls));
   assert.match(app.elements.get('customerGoodsDeliveries').innerHTML,/Gondpipari/);
   await app.click('confirm');
   assert.ok(app.calls.some(x=>x.path==='/api/bookings/mine'));
@@ -76,6 +77,7 @@ test('Worker customer goods delivery list and confirmation use D1 APIs without F
 test('Worker driver goods delivery list and arrival action use D1 APIs without Firestore', async()=>{
   const app=bootPortal('driverGoodsDeliveries',[booking]);
   await app.ready();
+  assert.ok(app.calls.some(x=>x.path==='/api/bookings/assigned'), JSON.stringify(app.calls));
   assert.match(app.elements.get('driverGoodsDeliveries').innerHTML,/Chandrapur/);
   await app.click('delivered');
   assert.ok(app.calls.some(x=>x.path==='/api/bookings/assigned'));
@@ -85,7 +87,7 @@ test('Worker driver goods delivery list and arrival action use D1 APIs without F
 test('Worker Admin goods report reads Admin-scoped bookings API without Firestore', async()=>{
   const app=bootPortal('adminGoodsReport',[booking]);
   await app.ready();
-  assert.equal(app.elements.get('adminGoodsTotal').textContent,'1');
+  assert.equal(app.elements.get('adminGoodsTotal').textContent,1);
   assert.equal(app.elements.get('adminGoodsPending').textContent,'1');
   assert.ok(app.calls.some(x=>x.path==='/api/admin/bookings'));
 });
