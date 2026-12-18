@@ -1,6 +1,6 @@
 # GoVehicle Portal Cutover Readiness
 
-Status: staged integration on the migration branch. The three GitHub Pages portals remain on Firestore by default. Customer Worker checkout code is wired but inactive because `worker-api-config.js` remains disabled. Do not enable Worker API mode until the Worker is deployed, D1 migrations are verified, a permitted routing provider is configured, and the cutover gates below pass.
+Status: staged integration on the migration branch. The three GitHub Pages portals remain on Firestore by default. Customer Worker profile, fare read, booking and checkout code is wired but inactive because `worker-api-config.js` remains disabled. Do not enable Worker API mode until the Worker is deployed, D1 migrations are verified, a permitted routing provider is configured, and the cutover gates below pass.
 
 ## Current portal entry points
 
@@ -13,7 +13,7 @@ Status: staged integration on the migration branch. The three GitHub Pages porta
 
 | Portal capability | Worker API | Readiness |
 |---|---|---|
-| Customer profile | GET/PATCH `/api/profile` | Customer checkout initializes the Worker profile and syncs name/phone when Worker mode is enabled; default remains Firestore |
+| Customer profile | GET/PATCH `/api/profile` | Worker-mode Customer login reads the D1 profile, and profile save patches name/phone through Worker API; checkout uses that D1 profile without a Firestore user read. Firestore remains the disabled-mode fallback. |
 | Customer bookings | POST `/api/bookings`, GET `/api/bookings/mine`, POST `/api/bookings/:id/verify-route` | Customer checkout creates and lists D1 bookings in Worker mode; route verification is called before order creation |
 | Admin bookings | GET `/api/admin/bookings`, GET `/api/admin/bookings/:bookingId` | Worker-mode Admin dashboard list and detail are wired; Firestore remains the disabled-mode fallback |
 | Driver application | GET/POST `/api/driver/application` | Worker-mode Driver application form/status are wired; Firestore remains the disabled-mode fallback |
@@ -22,7 +22,7 @@ Status: staged integration on the migration branch. The three GitHub Pages porta
 | Driver booking feed/accept/trip state | GET/POST/PATCH booking routes | Worker-mode feed, accept, customer-approved start, completion and GPS write are wired; Firestore remains the disabled-mode fallback |
 | Goods fleet and delivery | goods vehicle and delivery routes | Worker-mode Customer vehicle lookup, Driver fleet/availability, Admin review, Driver delivery-arrival, Customer receipt confirmation and Admin goods report are wired; Firestore remains the disabled-mode fallback |
 | Latest GPS point | POST driver location / GET customer location | API exists; browser UI still expects Firestore snapshots |
-| Fare settings | GET/PUT fare settings | API exists; UI still uses Firestore |
+| Fare settings | GET/PUT fare settings | Customer fare estimate reads `GET /api/fare-settings` in Worker mode; Admin reads/saves through Worker API. Firestore remains the disabled-mode fallback. |
 | Share Ride and SOS | Share Ride and SOS routes | Worker-mode Share Ride offers/seat requests and SOS contact/alert workflows are wired; return-ride features remain on the existing Firestore path; Firestore remains the disabled-mode fallback |
 | Razorpay | Worker Test Mode routes | Customer checkout now calls Worker create-order and verify-payment only after successful route verification; it fails closed while Worker API is disabled or the routing provider is unavailable |
 
@@ -47,7 +47,7 @@ Status: staged integration on the migration branch. The three GitHub Pages porta
 
 ### Gate 1 — complete and test backend contracts
 - All nine ordered migration files pass the SQLite smoke test in CI; this validates schema and report SQL but does not replace an actual Cloudflare D1 deployment test.
-- Implemented authenticated server-side route verification before payment. It requires an operator-configured HTTPS `ROUTING_BASE_URL` and fails closed when absent; the customer UI still needs to call the endpoint.
+- Implemented authenticated server-side route verification before payment. Customer checkout calls it before order creation. It requires an operator-configured HTTPS `ROUTING_BASE_URL` and fails closed when absent.
 - Validate all SQL against actual SQLite/D1, not only hand-written test doubles.
 - Add API tests for duplicate requests, state transitions, stale GPS, and ownership boundaries.
 
@@ -58,7 +58,7 @@ Status: staged integration on the migration branch. The three GitHub Pages porta
 - Never silently dual-write to Firestore and D1.
 
 ### Gate 3 — portal-by-portal staging
-1. Customer profile and fare-settings read.
+1. [x] Customer profile and fare-settings read are wired and covered by CI; actual D1 staging remains pending.
 2. Customer booking create/list using Worker only in explicit test mode.
 3. Driver application, approval, online/offline, and driver list.
 4. Driver booking feed, accept, start request/decision, start, completion.
@@ -75,7 +75,7 @@ Status: staged integration on the migration branch. The three GitHub Pages porta
 ## Release acceptance checklist
 
 - [x] All nine migrations execute in the automated SQLite smoke test and match the canonical schema; [ ] actual Cloudflare D1 apply/verification remains pending.
-- [x] Backend tests (247/247) and all existing Firestore rules tests pass in CI.
+- [x] Backend tests (251/251), all nine D1 SQLite migration smoke checks, Customer booking workflow, portal syntax checks and Firestore rules tests pass in CI.
 - [ ] No user can read or mutate another user's profile, booking, trip, GPS, or goods vehicle.
 - [ ] Admin access comes only from verified Firebase custom claim `admin: true`.
 - [ ] Customer booking is created exactly once and uses the Worker booking ID.
@@ -118,11 +118,11 @@ Remaining before any cutover:
 
 ### Customer checkout integration (2026-12-18)
 - Added `worker-checkout.js` orchestration and Worker API client methods for `verifyBookingRoute`, `createPaymentOrder`, and `verifyPayment`.
-- Customer form now has an opt-in Worker path: initialize/read D1 profile, synchronize allowed name/phone fields, create one D1 booking, verify its route using the stored coordinates, create a Test Mode Razorpay order, open Checkout, and verify the captured payment through the Worker.
+- Customer form now has an opt-in Worker path: read the D1 profile, use its name/phone (Google display name only as a blank-name fallback), create one D1 booking, verify its route using the stored coordinates, create a Test Mode Razorpay order, open Checkout, and verify the captured payment through the Worker.
 - Worker mode also reads Customer bookings from D1 and uses the D1 approved/online goods vehicle list for goods selection. No Firestore/D1 dual-write is performed in this path.
 - If Worker mode is disabled, the customer booking/checkout button fails closed with an explanatory message; it does not fall back to the legacy Firestore payment endpoint. `worker-api-config.js` remains `enabled: false`.
 - Multi-city checkout is blocked because the route verifier currently supports pickup-to-destination only; One Way and Round Trip are supported (Round Trip fare multiplier is calculated server-side).
-- Automated tests cover API call paths, strict create → verify route → create order ordering, missing/invalid route verification blocking payment, Customer script ordering, and disabled-by-default configuration. The latest verified branch CI run passed 247 tests.
+- Automated tests cover API call paths, strict create → verify route → create order ordering, missing/invalid route verification blocking payment, Customer script ordering, Customer Worker profile/fare routing, and disabled-by-default configuration. The latest verified branch CI run passed 251/251 tests.
 - Real D1/Worker deployment, routing provider configuration, and live app testing remain outstanding.
 
 
@@ -132,5 +132,15 @@ Remaining before any cutover:
 - Driver/Admin goods fleet forms and review use Worker APIs when enabled; Firestore fallback remains.
 - SOS create reads the user's saved Emergency Contact from their own profile and stores optional validated GPS coordinates. Admin-only list/status endpoints and explicit refresh are implemented. Browser notifications are detected on refresh; there is no automatic SMS/WhatsApp or emergency-service call.
 - Share Ride offers are server-validated and restricted to approved Online Drivers. Customer search filters future open offers and forward route segments. Seat reservation uses a D1 batch to decrement seats and create a pending request; Driver acceptance is UID-scoped. No Share Ride seat payment, cancellation/refund or payout is implemented.
-- The nine-migration SQLite smoke test checks schema parity plus goods/SOS/Share Ride tables and now passes. Worker-mode Goods delivery UI coverage also passes in the latest 247-test run.
+- The nine-migration SQLite smoke test checks schema parity plus goods/SOS/Share Ride tables and passes. Worker-mode Goods delivery UI coverage and Customer profile/fare routing tests also pass in the latest 251-test run.
 - No Cloudflare Worker or D1 resource has been provisioned or deployed; worker-api-config.js remains disabled. No paid services, live payments, DNS changes, Firestore data deletion or merge.
+
+
+### Customer profile and fare-settings Worker wiring (2026-12-18)
+- In Worker mode, Customer login now reads the authenticated user's profile through `GET /api/profile`, validates the profile role, and populates name/phone without reading the Firestore user document.
+- Customer profile save now uses `PATCH /api/profile`; Worker-side field allowlisting and 10-digit phone validation remain authoritative.
+- Customer route/fare estimate now reads `GET /api/fare-settings` in Worker mode. It does not fall back to Firestore or sample defaults if D1 fare settings are missing; it reports the API error instead. The browser fare remains a display estimate; server-side verified route and fare remain authoritative for payment.
+- Worker checkout now uses the D1 profile's name/phone and no longer reads Firestore for Customer profile sync. Firestore profile and fare reads remain only in the explicitly disabled-mode legacy fallback.
+- Added four focused source-routing tests. Latest verified branch CI passes 251/251 tests; all nine SQLite migrations, Customer booking workflow, portal syntax checks, and Firestore rules emulator tests also pass.
+- **Data migration caveat:** existing Firestore user profiles have not been imported into D1. Before enabling Worker mode for existing customers, export/dry-run/import and reconcile profile records, or customers may need to re-enter their name/phone in the D1 profile. No automatic Firestore-to-D1 profile copy or dual-write is performed.
+- Worker API remains disabled; no Cloudflare resources or live app changes have been made.
