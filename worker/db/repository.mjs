@@ -60,7 +60,7 @@ export function createRepository(binding) {
       }
       const result = await db.prepare(
         `UPDATE bookings SET payment_status = 'paid', razorpay_payment_id = ?1,
-          paid_at = ?2, updated_at = ?2
+          paid_at = COALESCE(paid_at, ?2), updated_at = ?2
          WHERE id = ?3 AND customer_uid = ?4 AND razorpay_order_id = ?5
            AND payment_amount_paise = ?6 AND payment_currency = 'INR'
            AND status = 'pending'
@@ -94,7 +94,7 @@ export function createRepository(binding) {
           paid_at = COALESCE(paid_at, ?2), updated_at = ?2
          WHERE razorpay_order_id = ?3 AND payment_amount_paise = ?4
            AND payment_currency = ?5 AND status = 'pending'
-           AND payment_status = 'created'
+           AND (payment_status = 'created' OR (payment_status = 'paid' AND razorpay_payment_id = ?1))
            AND EXISTS (
              SELECT 1 FROM razorpay_webhook_events
              WHERE event_digest = ?6 AND event_id = ?7
