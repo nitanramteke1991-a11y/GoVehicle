@@ -144,3 +144,12 @@ Remaining before any cutover:
 - Added four focused source-routing tests. Latest verified branch CI passes 251/251 tests; all nine SQLite migrations, Customer booking workflow, portal syntax checks, and Firestore rules emulator tests also pass.
 - **Data migration caveat:** existing Firestore user profiles have not been imported into D1. Before enabling Worker mode for existing customers, export/dry-run/import and reconcile profile records, or customers may need to re-enter their name/phone in the D1 profile. No automatic Firestore-to-D1 profile copy or dual-write is performed.
 - Worker API remains disabled; no Cloudflare resources or live app changes have been made.
+
+
+### Firestore export and D1 migration preflight (2026-12-18)
+- Added `scripts/export-firestore-for-d1.mjs`: explicit read-only confirmation flag, fixed eight-collection allowlist, paginated document-ID export, private local NDJSON files and manifest, and protection against overwriting an existing snapshot.
+- Added `scripts/dry-run-import-d1.mjs`: validation-only preflight. It has no D1 connection or write path; it checks the export manifest, expected files, JSON lines, document IDs, duplicates, minimum field groups and per-collection counts.
+- Added synthetic fixture tests and included them in `npm test`.
+- Added operator instructions in `docs/firestore-d1-migration-rehearsal.md`, including least-privilege read access, local-only handling of personal data, and the commands to run.
+- **Important boundary:** this is Phase 1 source-data preflight, not a row-by-row D1 insert preview. The actual per-collection field mapping and a deterministic D1 row preview must be completed after reviewing redacted source shapes from a local export. No real Firestore export has been run, no user data has been accessed, and no D1 database has been contacted or written.
+- Firestore remains unchanged; Worker config remains disabled; no Cloudflare resource/deployment, merge, live payment, DNS change, or production cutover has occurred.
