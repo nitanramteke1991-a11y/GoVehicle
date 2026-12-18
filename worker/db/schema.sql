@@ -57,6 +57,8 @@ CREATE INDEX IF NOT EXISTS idx_driver_applications_status_created
   ON driver_applications(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_driver_applications_owner_created
   ON driver_applications(owner_uid, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_driver_applications_one_pending_owner
+  ON driver_applications(owner_uid) WHERE status = 'pending';
 
 CREATE TABLE IF NOT EXISTS fare_settings (
   setting_id TEXT PRIMARY KEY,
