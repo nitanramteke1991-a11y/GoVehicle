@@ -6,8 +6,13 @@ function fakeD1(rows = {}) {
   const calls = [];
   return {
     calls,
+    async batch(statements) {
+      calls.push({ batch: statements.map(statement => ({ sql: statement.sql, values: statement.values })) });
+      return [{ meta: { changes: rows.eventChanges ?? 1 } }, { meta: { changes: rows.bookingChanges ?? 1 } }];
+    },
     prepare(sql) {
       return {
+        sql,
         values: [],
         bind(...values) { this.values = values; return this; },
         async first() { calls.push({ sql, values: this.values }); return rows.first || null; },
