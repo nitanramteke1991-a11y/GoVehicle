@@ -91,7 +91,7 @@ service cloud.firestore {
     }
 
     match /goodsVehicles/{vehicleId} {
-      allow create: if signedIn()
+      allow create: if isDriver()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.approvalStatus == "pending"
         && request.resource.data.vehicleType in ["Pickup", "Mini Truck", "Truck"]
