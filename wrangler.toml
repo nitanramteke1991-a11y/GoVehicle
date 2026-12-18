@@ -1,5 +1,5 @@
 name = "govehicle-api"
-main = "worker/index.js"
+main = "worker/index.mjs"
 compatibility_date = "2026-12-18"
 workers_dev = true
 preview_urls = false
