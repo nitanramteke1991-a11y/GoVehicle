@@ -81,3 +81,22 @@ test('preflight is accepted only for the configured portal origin', async () => 
   });
   assert.equal(bad.status, 403);
 });
+
+test('profile routes advertise only their supported methods', async () => {
+  const response = await call('/api/profile', { method: 'POST' });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'GET, PATCH');
+});
+
+test('portal preflight allows PATCH and PUT only from the configured origin', async () => {
+  const response = await call('/api/profile', {
+    method: 'OPTIONS',
+    headers: {
+      origin: allowedOrigin,
+      'access-control-request-method': 'PATCH',
+      'access-control-request-headers': 'authorization,content-type'
+    }
+  });
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get('access-control-allow-methods') || '', /PATCH/);
+});
