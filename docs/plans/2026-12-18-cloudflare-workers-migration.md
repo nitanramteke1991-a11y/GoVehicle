@@ -321,3 +321,10 @@ Not yet verified on a real D1 database. Date filters, CSV export, route analytic
 - Added a validation-only D1 migration preflight with no D1 connection or write path, plus synthetic fixture tests.
 - Added operator documentation for least-privilege credentials, private local export handling, count/ID validation and the remaining mapping review.
 - This is not yet a true row-by-row D1 import dry run. Exact D1 row mapping is intentionally deferred until redacted real-world source shapes can be reviewed. No Firestore export was executed and no D1/Cloudflare resources were contacted.
+
+
+## Firestore preflight hardening (2026-12-18)
+- Hardened the existing read-only exporter: it refuses repository-local output and non-empty export directories, uses unique temporary output by default, applies owner-only directory/file permissions, and encodes Firestore Timestamp, GeoPoint, DocumentReference and byte values explicitly.
+- Hardened the existing validation-only dry run: duplicate IDs are all excluded from candidate rows; minimum checks now include ride departure and SOS role, plus supported user roles and goods-vehicle status/capacity.
+- Added a synthetic duplicate-ID regression test. The full GitHub Actions run for this change is queued/pending; do not treat it as passing until the run completes.
+- No actual Firestore export has been run: this environment does not hold the user's Google Application Default Credentials, and private customer data must remain on the user's trusted machine. No D1 binding or Cloudflare resource was contacted.
