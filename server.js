@@ -6,9 +6,10 @@ const path = require('node:path');
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 1024 * 1024;
-const PAYMENT_HANDLERS = {
+const API_HANDLERS = {
   '/api/payments/create-order': require('./api/payments/create-order.js'),
-  '/api/payments/verify-payment': require('./api/payments/verify-payment.js')
+  '/api/payments/verify-payment': require('./api/payments/verify-payment.js'),
+  '/api/webhooks/razorpay': require('./api/webhooks/razorpay.js')
 };
 const STATIC_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -32,7 +33,7 @@ function responseAdapter(res) {
   };
 }
 
-async function readJsonBody(req) {
+async function readRawBody(req) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -44,9 +45,14 @@ async function readJsonBody(req) {
     }
     chunks.push(chunk);
   }
-  if (!size) return {};
+  return Buffer.concat(chunks);
+}
+
+async function readJsonBody(req) {
+  const rawBody = await readRawBody(req);
+  if (!rawBody.length) return {};
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(rawBody.toString('utf8'));
   } catch (_) {
     const error = new Error('Request body must contain valid JSON.');
     error.status = 400;
@@ -77,7 +83,7 @@ async function handleRequest(req, res) {
     return;
   }
 
-  const handler = PAYMENT_HANDLERS[url.pathname.replace(/\/$/, '')];
+  const handler = API_HANDLERS[url.pathname.replace(/\/$/, '')];
   if (url.pathname.startsWith('/api/')) {
     if (!handler) {
       res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -96,7 +102,14 @@ async function handleRequest(req, res) {
         res.end(JSON.stringify({ error: 'Content-Type must be application/json.' }));
         return;
       }
-      req.body = await readJsonBody(req);
+      req.rawBody = await readRawBody(req);
+      try {
+        req.body = req.rawBody.length ? JSON.parse(req.rawBody.toString('utf8')) : {};
+      } catch (_) {
+        const error = new Error('Request body must contain valid JSON.');
+        error.status = 400;
+        throw error;
+      }
       await handler(req, responseAdapter(res));
     } catch (error) {
       if (!res.headersSent) {
@@ -155,4 +168,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, readJsonBody, resolveStaticFile };
+module.exports = { createServer, readJsonBody, readRawBody, resolveStaticFile };
