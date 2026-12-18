@@ -69,7 +69,6 @@ function validateBooking(input, profile, claims, now) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) fail(400, 'तारीख किंवा वेळ योग्य नाही.');
   let scheduleAt = null;
   if (bookingMode === 'scheduled') {
-    if (!/^\\d{2}:[0-5]\\d$/.test(time) || Number(time.slice(0, 2)) > 23) fail(400, 'वेळ योग्य नाही.');
     const scheduled = new Date(date + 'T' + time + ':00+05:30');
     if (!Number.isFinite(scheduled.getTime()) || scheduled.getTime() <= now.getTime()) fail(400, 'Scheduled बुकिंगची वेळ भविष्यात असावी.');
     scheduleAt = scheduled.toISOString();
