@@ -99,5 +99,8 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 Remaining before any cutover:
 - Apply and validate migrations against a real D1 database; the aggregate SQL has not yet been exercised against an actual D1 instance.
 - Add server-side route distance verification; new bookings remain route-unverified and Razorpay order creation remains blocked.
-- Admin route-level analytics, date-range filtering, CSV export and actual owner payout integration are not implemented.
-- Worker config remains disabled; no Cloudflare Worker or D1 database has been created or deployed.
+- Admin reports now support all-time, daily, monthly, yearly and custom IST date ranges through the Worker API. Booking/status/Goods/payment aggregates are filtered by booking creation time; current approved/online Driver counts remain current snapshots.
+- Admin can export the selected aggregate summary as UTF-8 BOM CSV compatible with spreadsheet applications. This is a summary export, not a row-level booking ledger.
+- Added a booking-created-at index migration (`0006_booking_created_at_index.sql`) for date-filtered report queries.
+- Actual owner payout integration is not implemented.
+- Worker config remains disabled; no Cloudflare Worker or D1 database has been created or deployed. Date filters and CSV controls remain disabled in the current Firestore fallback UI until Worker mode is explicitly configured.
