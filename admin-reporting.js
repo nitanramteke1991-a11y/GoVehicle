@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
   function validDate(value) {
-    if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const date = new Date(value + "T00:00:00.000Z");
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
   }
@@ -49,7 +49,7 @@
       ["मंजूर वाहनमालक", n("approvedDrivers")],
       ["सध्या Online वाहनमालक", n("onlineDrivers")]
     ];
-    return "\\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+    return "\uFEFF" + rows.map(row => row.map(csvCell).join(",")).join("\r\n");
   }
   const api = Object.freeze({ getReportRange, buildReportCsv });
   root.GoVehicleAdminReporting = api;
