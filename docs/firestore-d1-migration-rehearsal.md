@@ -34,7 +34,7 @@ GOVEHICLE_EXPORT_DIR="$HOME/govehicle-export-20261218-01" \
 node scripts/export-firestore-for-d1.mjs --confirm-read-only
 ```
 
-The script pages through the allowlisted collections (up to 400 documents per request), orders by document ID, and writes one NDJSON file per collection plus `manifest.json`. Files are created with owner-only permissions where supported. The script has no Firestore write calls. It refuses to overwrite an existing manifest; choose a new output directory for another snapshot.
+The script pages through the allowlisted collections (up to 400 documents per request), orders by document ID, and writes one NDJSON file per collection plus `manifest.json`. Files are created with owner-only permissions where supported. The script has no Firestore write calls. It refuses to write inside the Git repository, refuses to reuse a non-empty output directory, and creates owner-only files/directory permissions where supported. It serializes Firestore Timestamp, GeoPoint, DocumentReference and byte values explicitly. Choose a new private output directory for every snapshot.
 
 The export includes profile/contact and booking data. Treat the entire folder as confidential personal data: do not email it, upload it to GitHub, or share it in chat. Store it encrypted and delete local copies only according to the operator's retention policy.
 
@@ -48,8 +48,9 @@ node scripts/dry-run-import-d1.mjs --dry-run
 The preflight checks:
 - all eight expected collection files exist;
 - each NDJSON line parses and identifies the expected collection/document ID;
-- duplicate document IDs are flagged;
-- minimum field groups for the current D1 target tables are present;
+- every occurrence of a duplicate document ID is excluded from candidate rows and flagged;
+- minimum field groups for the current D1 target tables are present, including ride departure and SOS role fields;
+- supported user roles, goods-vehicle status and capacity are checked;
 - actual document counts match the export manifest.
 
 It writes `d1-dry-run-report.json` in the same private folder. Exit code 0 means no preflight issues were detected; exit code 2 means the report contains issues. This is a **source-data integrity/count preflight**, not proof that every document can be inserted into D1.
