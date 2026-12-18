@@ -151,3 +151,20 @@ test('admin booking detail loads the booking and returns a limited customer prof
   assert.deepEqual(calls[0].values, ['b-detail']);
   assert.deepEqual(calls[1].values, ['customer-1']);
 });
+
+test('admin reports aggregate all booking states and captured payment totals in D1', async () => {
+  const db = fakeD1({ first: {
+    totalBookings: 12, pendingBookings: 2, acceptedBookings: 1, startedBookings: 1,
+    completedBookings: 6, cancelledBookings: 2, paidAmountPaise: 125000,
+    commissionPaise: 12500, ownerPayablePaise: 112500, goodsBookings: 3,
+    goodsCompleted: 2, goodsWeightKg: 750, approvedDrivers: 4, onlineDrivers: 2
+  }});
+  const repo = createRepository(db);
+  const report = await repo.getAdminReports();
+  assert.equal(report.paidAmountPaise, 125000);
+  assert.equal(report.commissionPaise, 12500);
+  assert.equal(report.ownerPayablePaise, 112500);
+  assert.equal(report.goodsWeightKg, 750);
+  assert.match(db.calls[0].sql, /payment_status = 'paid'/);
+  assert.match(db.calls[0].sql, /json_extract/);
+});
