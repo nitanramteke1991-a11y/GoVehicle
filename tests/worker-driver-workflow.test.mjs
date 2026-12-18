@@ -120,7 +120,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [], goodsVehic
         if(sql.includes("UPDATE bookings SET owner_uid =")) {
           const b=rows.get(v[3]), p=users.get(v[0]);
           if(!b||!p||p.role!=='driver'||p.driverApproved!==true||p.isOnline!==true||
-             b.status!=='pending'||b.owner_uid!=null||b.payment_status!=='paid'||b.booking.serviceType!=='ride') return result(0);
+             b.status!=='pending'||b.owner_uid!=null||b.payment_status!=='paid'||!(b.booking.serviceType==='ride'||(b.booking.serviceType==='goods'&&vehicles.get(b.booking.goodsVehicleId)?.ownerUid===v[0]&&vehicles.get(b.booking.goodsVehicleId)?.status==='approved'))) return result(0);
           b.owner_uid=v[0];b.status='accepted';b.booking={...b.booking,status:'accepted',assignedDriverId:v[0],driverEmail:v[1],acceptedAt:v[2]};
           return result(1);
         }
