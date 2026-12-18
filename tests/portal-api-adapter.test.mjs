@@ -41,3 +41,14 @@ test('admin portal exposes booking detail with normalized booking fields',async(
  assert.equal(detail.booking.createdAt,new Date(1000000).toISOString());
  assert.equal(detail.customer.uid,'u1');
 });
+
+test('admin portal exposes driver application review without exposing it to other roles',async()=>{
+ const calls=[];
+ const client=new Proxy({isEnabled:()=>true,reviewDriverApplication:async(id,body)=>{calls.push([id,body]);return {reviewed:true};}},{});
+ const portals=api.createPortalAdapters(client);
+ const result=await portals.admin.reviewDriverApplication('app-9',{decision:'rejected',reason:'KYC mismatch'});
+ assert.equal(result.reviewed,true);
+ assert.deepEqual(calls,[['app-9',{decision:'rejected',reason:'KYC mismatch'}]]);
+ assert.equal(portals.customer.reviewDriverApplication,undefined);
+ assert.equal(portals.driver.reviewDriverApplication,undefined);
+});
