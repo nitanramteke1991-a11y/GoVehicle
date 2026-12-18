@@ -130,3 +130,11 @@ test('goods fleet, GPS and delivery routes expose only intended methods', async 
     assert.equal(response.headers.get('allow'), allow, path);
   }
 });
+
+
+test('admin booking detail route advertises GET only', async () => {
+  const response = await call('/api/admin/bookings/booking-123', { method: 'POST',
+    headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'GET');
+});
