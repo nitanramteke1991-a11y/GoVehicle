@@ -100,3 +100,15 @@ test('portal preflight allows PATCH and PUT only from the configured origin', as
   assert.equal(response.status, 204);
   assert.match(response.headers.get('access-control-allow-methods') || '', /PATCH/);
 });
+
+test('driver review and booking transition routes expose exact methods', async () => {
+  const review = await call('/api/admin/driver-applications/app-123/review', { method: 'GET' });
+  assert.equal(review.status, 405);
+  assert.equal(review.headers.get('allow'), 'POST');
+  const accept = await call('/api/bookings/booking-123/accept', { method: 'PATCH' });
+  assert.equal(accept.status, 405);
+  assert.equal(accept.headers.get('allow'), 'POST');
+  const complete = await call('/api/bookings/booking-123/status', { method: 'POST' });
+  assert.equal(complete.status, 405);
+  assert.equal(complete.headers.get('allow'), 'PATCH');
+});
