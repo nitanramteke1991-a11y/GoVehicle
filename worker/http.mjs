@@ -15,12 +15,12 @@ const PORTAL_METHODS = new Map([
 function resolvePortalMethods(pathname) {
   const fixed = PORTAL_METHODS.get(pathname);
   if (fixed) return fixed;
-  if (/^\\/api\\/admin\\/driver-applications\\/[A-Za-z0-9_-]{1,128}\\/review$/.test(pathname)) return new Set(['POST']);
-  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/accept$/.test(pathname)) return new Set(['POST']);
-  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/start-request$/.test(pathname)) return new Set(['POST']);
-  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/start-decision$/.test(pathname)) return new Set(['POST']);
-  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/start$/.test(pathname)) return new Set(['POST']);
-  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/status$/.test(pathname)) return new Set(['PATCH']);
+  if (new RegExp('^/api/admin/driver-applications/[A-Za-z0-9_-]{1,128}/review$').test(pathname)) return new Set(['POST']);
+  if (new RegExp('^/api/bookings/[A-Za-z0-9_-]{1,128}/accept$').test(pathname)) return new Set(['POST']);
+  if (new RegExp('^/api/bookings/[A-Za-z0-9_-]{1,128}/start-request$').test(pathname)) return new Set(['POST']);
+  if (new RegExp('^/api/bookings/[A-Za-z0-9_-]{1,128}/start-decision$').test(pathname)) return new Set(['POST']);
+  if (new RegExp('^/api/bookings/[A-Za-z0-9_-]{1,128}/start$').test(pathname)) return new Set(['POST']);
+  if (new RegExp('^/api/bookings/[A-Za-z0-9_-]{1,128}/status$').test(pathname)) return new Set(['PATCH']);
   return null;
 }
 const PAYMENT_ROUTES = new Set([
