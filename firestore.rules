@@ -254,7 +254,7 @@ service cloud.firestore {
           "paymentProvider", "razorpayOrderId", "razorpayPaymentId",
           "paymentAmountPaise", "paymentCurrency", "paymentQuote",
           "commissionPercent", "commissionAmount", "ownerPayableAmount",
-          "paidAt", "paymentUpdatedAt", "razorpaySignatureVerified"
+          "paidAt", "paymentUpdatedAt", "razorpaySignatureVerified", "razorpayWebhookVerified"
         ])
         // New booking documents must provide the complete model; legacy clients remain compatible.
         && (!request.resource.data.keys().hasAny(["serviceType"])
