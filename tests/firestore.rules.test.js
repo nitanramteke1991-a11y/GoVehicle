@@ -645,24 +645,28 @@ test('goods vehicle owner cannot change capacity or approval state; Admin can re
 
 test('goods booking requires a selected approved online vehicle with sufficient capacity', async () => {
   const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
-  await assertSucceeds(setDoc(doc(customer, 'bookings', 'goods-exact-fit'), goodsBookingRecord()));
+  // New service bookings must carry the secure initial payment state so this
+  // test isolates the goods-vehicle eligibility checks.
+  const unpaidPayment = { paymentRequired: true, paymentStatus: 'unpaid' };
+  await assertSucceeds(setDoc(doc(customer, 'bookings', 'goods-exact-fit'), goodsBookingRecord(unpaidPayment)));
   await assertFails(setDoc(doc(customer, 'bookings', 'goods-no-vehicle'), goodsBookingRecord({
-    goodsVehicleId: null,
+    ...unpaidPayment, goodsVehicleId: null,
   })));
   await assertFails(setDoc(doc(customer, 'bookings', 'goods-forged-owner'), goodsBookingRecord({
-    goodsVehicleOwnerUid: 'attacker',
+    ...unpaidPayment, goodsVehicleOwnerUid: 'attacker',
   })));
   await assertFails(setDoc(doc(customer, 'bookings', 'goods-over-capacity'), goodsBookingRecord({
+    ...unpaidPayment,
     goodsDetails: { category: 'सामान', weight: '1001', weightKg: 1001, loadingHelp: false, unloadingHelp: false },
   })));
   await assertFails(setDoc(doc(customer, 'bookings', 'goods-small'), goodsBookingRecord({
-    goodsVehicleId: 'small-vehicle',
+    ...unpaidPayment, goodsVehicleId: 'small-vehicle',
   })));
   await assertFails(setDoc(doc(customer, 'bookings', 'goods-offline'), goodsBookingRecord({
-    goodsVehicleId: 'offline-vehicle',
+    ...unpaidPayment, goodsVehicleId: 'offline-vehicle',
   })));
   await assertFails(setDoc(doc(customer, 'bookings', 'goods-pending'), goodsBookingRecord({
-    goodsVehicleId: 'pending-vehicle',
+    ...unpaidPayment, goodsVehicleId: 'pending-vehicle',
   })));
 });
 
