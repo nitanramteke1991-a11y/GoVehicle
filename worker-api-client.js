@@ -38,7 +38,7 @@
       createBooking: body => request("/api/bookings", { method: "POST", body }),
       getMyBookings: () => request("/api/bookings/mine"),
       getAdminBookings: () => request("/api/admin/bookings"),
-       getAdminReports: () => request("/api/admin/reports"),
+       getAdminReports: range => { const query = range && range.from && range.to ? "?from=" + encodeURIComponent(range.from) + "&to=" + encodeURIComponent(range.to) : ""; return request("/api/admin/reports" + query); },
       getAdminBookingDetails: id => request("/api/admin/bookings/" + encodeURIComponent(id)),
       getDriverApplication: () => request("/api/driver/application"),
       applyAsDriver: body => request("/api/driver/application", { method: "POST", body }),
