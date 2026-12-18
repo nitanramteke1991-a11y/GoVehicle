@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handlePortalRequest } from '../worker/portal.mjs';
-import { createDefaultFareSettings } from '../fare-pricing.js';
+import farePricing from '../fare-pricing.js';
+const { createDefaultFareSettings } = farePricing;
 
 function memoryD1() {
   const users = new Map(), bookings = new Map(), fares = new Map(), calls = [];
