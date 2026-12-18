@@ -196,6 +196,9 @@ test('translates dynamically inserted Customer, Driver and Admin UI nodes and at
     customerCard.setAttribute('aria-label', 'ग्राहकाने डिलिव्हरीची पुष्टी केली.');
     const driverStatus = new FakeElement(doc, 'ग्राहकाने डिलिव्हरीची पुष्टी केली.');
     const adminRow = new FakeElement(doc, 'मालक: Nitin');
+    doc.documentElement.appendChild(customerCard);
+    doc.documentElement.appendChild(driverStatus);
+    doc.documentElement.appendChild(adminRow);
     observerCallback([{ type: 'childList', addedNodes: [customerCard, driverStatus, adminRow] }]);
 
     assert.equal(customerCard.childNodes[0].nodeValue, 'Capacity: 500 kg');
