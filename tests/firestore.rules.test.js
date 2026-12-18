@@ -589,8 +589,12 @@ test('goods vehicle owner can create a pending vehicle; another account cannot i
     approvalStatus: 'pending',
   })));
   const other = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const unapproved = env.authenticatedContext('unapproved-driver', { email: 'new-driver@example.com' }).firestore();
   await assertFails(setDoc(doc(other, 'goodsVehicles', 'forged-vehicle'), goodsVehicleRecord({
     ownerUid: 'driver-online', approvalStatus: 'pending',
+  })));
+  await assertFails(setDoc(doc(unapproved, 'goodsVehicles', 'unapproved-owner'), goodsVehicleRecord({
+    ownerUid: 'unapproved-driver', approvalStatus: 'pending',
   })));
   await assertFails(setDoc(doc(owner, 'goodsVehicles', 'self-approved'), goodsVehicleRecord()));
 });
