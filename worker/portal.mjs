@@ -177,7 +177,7 @@ function validateBooking(input, profile, claims, now, goodsVehicle = null) {
   };
 }
 
-export async function handlePortalRequest({ request, url, env, claims, db, body, now = new Date() }) {
+export async function handlePortalRequest({ request, url, env, claims, db, body, now = new Date(), routeFetcher = fetch }) {
   const repo = createRepository(db);
   const uid = claims.sub;
   const method = request.method;
@@ -421,7 +421,8 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     const route = await verifyOsrmRoute({
       pickupCoords: existing.booking.pickupCoords,
       dropCoords: existing.booking.dropCoords,
-      baseUrl: env.ROUTING_BASE_URL
+      baseUrl: env.ROUTING_BASE_URL,
+      fetcher: routeFetcher
     });
     const booking = await repo.saveVerifiedBookingRoute({
       bookingId, customerUid: uid, distanceKm: route.distanceKm,
