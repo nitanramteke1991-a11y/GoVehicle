@@ -277,3 +277,16 @@ Not yet verified on a real D1 database. Date filters, CSV export, route analytic
 - Multi-city checkout remains blocked until intermediate route coordinates are implemented. One-way and round-trip flows are supported.
 - Tests cover create → verify route → create order sequencing, failure to create an order when route verification fails, API endpoint paths, and disabled-by-default behavior.
 - Actual Cloudflare D1/Worker deployment and a permitted routing provider remain unconfigured; no live payment or production cutover is enabled.
+
+
+## Goods availability, SOS and Share Ride integration increment
+
+- Goods fleet D1 now has an explicit availability state, defaulting to offline. Only the signed-in owner of their own approved vehicle can change it, and the server requires the Driver profile to be approved and Online. Customer goods-vehicle search now returns only approved vehicles whose owner is an approved Online Driver and whose vehicle is also Online.
+- Driver goods fleet and Admin review UI now call the Worker API when Worker mode is enabled. Existing Firestore behavior remains the fallback while Worker mode is disabled.
+- SOS now has D1-backed create, Admin list and Admin status endpoints. Emergency Contact name and phone are read from the authenticated user's own D1 profile; profile updates validate both fields server-side. GPS coordinates are optional best-effort data and validated before storage. Admin can refresh the alert queue, mark In Progress/Resolved, and receive browser notifications for new alerts detected during refresh. There is no automatic SMS/WhatsApp or 112 call.
+- Share Ride now has D1 offer and seat-booking tables and Worker routes. Offers are created only by approved Online Drivers, with driver identity and vehicle data derived from the authenticated D1 profile. Offer route, departure, seat count and per-seat fare are validated server-side.
+- Customer search is limited to future open offers with enough seats and a forward route segment. Seat reservations decrement available seats and create the pending seat-booking record in one D1 batch transaction; the Driver can accept only seat requests assigned to their UID. Customer history and Admin overview are exposed through role-scoped endpoints.
+- Share Ride seat bookings remain pending/accepted requests only. They are not connected to Razorpay payments, cancellation/refund or payouts. Worker-mode views are fetched on page load/refresh rather than a full realtime subscription.
+- Added migrations 0007_goods_vehicle_availability.sql, 0008_sos_alerts.sql, and 0009_share_ride.sql; updated canonical schema and SQLite smoke checks to cover nine migrations and the new tables.
+- New automated tests cover goods ownership/approval, SOS contact/admin restrictions, Share Ride Driver gates, seat-acceptance ownership and Admin access. The first CI pass surfaced two incorrect test binding assertions, now corrected; the current branch CI run is pending. No claim of passing verification until the latest workflows complete.
+- Worker config remains disabled. No D1 resource, Worker deployment, paid resource, live Razorpay, DNS change, Firestore migration/deletion, or production cutover has occurred.
