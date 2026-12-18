@@ -1,4 +1,12 @@
 const MAX_BODY_BYTES = 1024 * 1024;
+const PORTAL_METHODS = new Map([
+  ['/api/profile', new Set(['GET', 'PATCH'])],
+  ['/api/fare-settings', new Set(['GET'])],
+  ['/api/admin/fare-settings', new Set(['PUT'])],
+  ['/api/bookings', new Set(['POST'])],
+  ['/api/bookings/mine', new Set(['GET'])],
+  ['/api/admin/bookings', new Set(['GET'])]
+]);
 const PAYMENT_ROUTES = new Set([
   '/api/payments/create-order',
   '/api/payments/verify-payment',
@@ -6,6 +14,7 @@ const PAYMENT_ROUTES = new Set([
 ]);
 import { authenticateFirebaseRequest } from './auth/firebase-token.mjs';
 import { createRazorpayOrder, verifyRazorpayCheckout, processRazorpayWebhook } from './payments/razorpay.mjs';
+import { handlePortalRequest } from './portal.mjs';
 
 const DEFAULT_ALLOWED_ORIGIN = 'https://nitanramteke1991-a11y.github.io';
 
@@ -26,7 +35,7 @@ function withCors(response, origin, allowedOrigin) {
   if (origin && origin === allowedOrigin) {
     headers.set('access-control-allow-origin', allowedOrigin);
     headers.set('access-control-allow-headers', 'Authorization, Content-Type, X-Razorpay-Signature, X-Razorpay-Event-Id');
-    headers.set('access-control-allow-methods', 'GET, POST, OPTIONS');
+    headers.set('access-control-allow-methods', 'GET, POST, PATCH, PUT, OPTIONS');
     headers.set('access-control-max-age', '600');
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -59,8 +68,8 @@ export async function handleRequest(request, env = {}) {
       return json({ error: 'Origin not allowed' }, 403);
     }
     const requestedMethod = request.headers.get('access-control-request-method');
-    if (requestedMethod && !['GET', 'POST'].includes(requestedMethod.toUpperCase())) {
-      return withCors(json({ error: 'Method not allowed' }, 405, { allow: 'GET, POST' }), origin, allowedOrigin);
+    if (requestedMethod && !['GET', 'POST', 'PATCH', 'PUT'].includes(requestedMethod.toUpperCase())) {
+      return withCors(json({ error: 'Method not allowed' }, 405, { allow: 'GET, POST, PATCH, PUT' }), origin, allowedOrigin);
     }
     return withCors(new Response(null, {
       status: 204,
@@ -81,21 +90,33 @@ export async function handleRequest(request, env = {}) {
     return withCors(response, origin, allowedOrigin);
   }
 
-  if (!PAYMENT_ROUTES.has(url.pathname)) {
+  const isPaymentRoute = PAYMENT_ROUTES.has(url.pathname);
+  const portalMethods = PORTAL_METHODS.get(url.pathname);
+  if (!isPaymentRoute && !portalMethods) {
     response = json({ error: 'Not found' }, 404);
     return withCors(response, origin, allowedOrigin);
   }
 
-  if (request.method !== 'POST') {
-    response = json({ error: 'Method not allowed' }, 405, { allow: 'POST' });
+  const allowedMethods = isPaymentRoute ? new Set(['POST']) : portalMethods;
+  if (!allowedMethods.has(request.method)) {
+    response = json({ error: 'Method not allowed' }, 405, { allow: [...allowedMethods].join(', ') });
     return withCors(response, origin, allowedOrigin);
   }
 
-  const parsed = await readJsonBody(request);
-  if (parsed.response) return withCors(parsed.response, origin, allowedOrigin);
+  let parsed = { value: null, bytes: new Uint8Array() };
+  if (request.method !== 'GET') {
+    parsed = await readJsonBody(request);
+    if (parsed.response) return withCors(parsed.response, origin, allowedOrigin);
+  }
 
   try {
-    if (!env.DB) throw Object.assign(new Error('Payment database is not configured.'), { status: 503 });
+    if (!env.DB) throw Object.assign(new Error('Portal database is not configured.'), { status: 503 });
+    if (portalMethods) {
+      const claims = await authenticateFirebaseRequest(request, env);
+      const result = await handlePortalRequest({ request, url, env, claims, db: env.DB, body: parsed.value });
+      response = json(result, 200);
+      return withCors(response, origin, allowedOrigin);
+    }
     if (url.pathname === '/api/webhooks/razorpay') {
       const result = await processRazorpayWebhook({
         rawBody: parsed.bytes,
