@@ -6,12 +6,14 @@ const { createDefaultFareSettings } = farePricing;
 
 function memoryD1() {
   const users = new Map(), bookings = new Map(), fares = new Map(), calls = [];
+  const adminReport = { totalBookings: 12, pendingBookings: 2, acceptedBookings: 1, startedBookings: 1, completedBookings: 6, cancelledBookings: 2, paidAmountPaise: 125000, commissionPaise: 12500, ownerPayablePaise: 112500, goodsBookings: 3, goodsCompleted: 2, goodsWeightKg: 750, approvedDrivers: 4, onlineDrivers: 2 };
   return {
     users, bookings, fares, calls,
     prepare(sql) {
       const statement = { sql, values: [], bind(...values) { this.values = values; return this; } };
       statement.first = async () => {
         calls.push({ kind: 'first', sql, values: statement.values });
+        if (sql.includes('AS totalBookings')) return { ...adminReport };
         if (sql.includes('FROM users')) {
           const row = users.get(statement.values[0]);
           return row ? { profile_json: JSON.stringify(row) } : null;
@@ -185,4 +187,17 @@ test('admin booking detail returns booking and related profile summaries only to
 test('admin booking detail returns 404 for an unknown booking', async () => {
   const db = memoryD1();
   await assert.rejects(call(db, '/api/admin/bookings/missing-booking', 'GET', null, { ...claims, admin: true }), { status: 404 });
+});
+
+test('Admin reports require the verified admin claim and return all-time booking/payment aggregates', async () => {
+  const db = memoryD1();
+  await assert.rejects(call(db, '/api/admin/reports'), { status: 403 });
+  const result = await call(db, '/api/admin/reports', 'GET', null, { ...claims, admin: true });
+  assert.equal(result.summary.totalBookings, 12);
+  assert.equal(result.summary.completedBookings, 6);
+  assert.equal(result.summary.paidAmountPaise, 125000);
+  assert.equal(result.summary.commissionPaise, 12500);
+  assert.equal(result.summary.ownerPayablePaise, 112500);
+  assert.equal(result.summary.goodsWeightKg, 750);
+  assert.equal(result.summary.onlineDrivers, 2);
 });
