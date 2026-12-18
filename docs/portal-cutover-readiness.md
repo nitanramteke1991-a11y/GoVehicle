@@ -24,7 +24,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 | Latest GPS point | POST driver location / GET customer location | API exists; browser UI still expects Firestore snapshots |
 | Fare settings | GET/PUT fare settings | API exists; UI still uses Firestore |
 | Share/return rides, SOS | No implemented Worker routes | Firestore remains the active implementation |
-| Razorpay | Worker Test Mode routes | New Worker bookings cannot yet be paid until trusted server-side route verification exists |
+| Razorpay | Worker Test Mode routes | Route verification API exists; bookings remain unpaid until a permitted routing provider is configured and the customer UI calls it |
 
 ## Contract mismatches to resolve before enabling cutover
 
@@ -32,7 +32,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 2. Existing UI booking models use Firestore Timestamp/Date objects and legacy fields such as `customerId`, `assignedDriverId`, `service`, and `driverLocation`. Worker responses use ISO timestamps and canonical `customerUid`, `ownerUid`, `serviceType`, and a separate location endpoint. A deliberate view-model mapper is required.
 3. The current customer booking handler creates a Firestore document before attempting Razorpay. A Worker cutover must create the booking through `POST /api/bookings` first and use the returned Worker booking ID for payment. It must never create one booking in each database.
 4. The existing customer UI calculates a route and fare in the browser. That quote is display-only. Worker payment is intentionally blocked until route distance is independently verified server-side. Do not show “payment successful” or allow Driver acceptance before captured-payment confirmation.
-5. Driver feed and booking acceptance return only paid bookings. This is correct for the payment workflow, but means new Worker bookings are not dispatchable yet while trusted route verification is absent.
+5. Driver feed and booking acceptance return only paid bookings. This is correct for the payment workflow, but means new Worker bookings are not dispatchable until a routing provider is configured and the customer UI completes route verification.
 6. Existing browser live tracking relies on Firestore `onSnapshot` and a `driverLocation` field. Worker tracking is a latest-point API and needs bounded polling, stale-location messaging, and explicit stop conditions.
 7. Admin booking detail UI fetches one booking plus customer/driver/application documents. The Worker now exposes a permission-checked detail endpoint with customer/driver summaries and payment metadata; the Admin UI still needs to consume the adapter instead of Firestore.
 8. Share Ride, return-ride, SOS, emergency contacts, and related reports still depend on Firestore. They must remain on the existing backend until equivalent Worker APIs and tests exist.
@@ -47,7 +47,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 
 ### Gate 1 — complete and test backend contracts
 - Run all six ordered migration files against SQLite in CI; this validates the schema and production report SQL but does not replace an actual Cloudflare D1 deployment test.
-- Add trusted server-side route distance verification before payment. The Worker now supports an authenticated OSRM verification endpoint; it requires an operator-configured HTTPS `ROUTING_BASE_URL` and fails closed when absent.
+- Implemented authenticated server-side route verification before payment. It requires an operator-configured HTTPS `ROUTING_BASE_URL` and fails closed when absent; the customer UI still needs to call the endpoint.
 - Validate all SQL against actual SQLite/D1, not only hand-written test doubles.
 - Add API tests for duplicate requests, state transitions, stale GPS, and ownership boundaries.
 
@@ -98,7 +98,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 
 Remaining before any cutover:
 - All six migration files now pass an automated SQLite smoke test in GitHub Actions: schema/table/index parity, the route-distance boolean constraint, the production Admin report SQL, IST date boundaries, and the unique pending-driver-application index. Actual Cloudflare D1 migration application remains pending because no remote D1 database/account binding has been provisioned.
-- Add server-side route distance verification; new bookings remain route-unverified and Razorpay order creation remains blocked.
+- Server-side route verification API is implemented, but new bookings remain route-unverified until `ROUTING_BASE_URL` is configured and the customer UI calls the endpoint. Razorpay order creation remains blocked until then.
 - Admin reports now support all-time, daily, monthly, yearly and custom IST date ranges through the Worker API. Booking/status/Goods/payment aggregates are filtered by booking creation time; current approved/online Driver counts remain current snapshots.
 - Admin can export the selected aggregate summary as UTF-8 BOM CSV compatible with spreadsheet applications. This is a summary export, not a row-level booking ledger.
 - Added a booking-created-at index migration (`0006_booking_created_at_index.sql`) for date-filtered report queries.
