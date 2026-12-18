@@ -69,14 +69,21 @@ function validateBooking(input, profile, claims, now) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) fail(400, 'तारीख किंवा वेळ योग्य नाही.');
   let scheduleAt = null;
   if (bookingMode === 'scheduled') {
-    const scheduled = new Date(date + 'T' + time + ':00');
+    if (!/^\\d{2}:[0-5]\\d$/.test(time) || Number(time.slice(0, 2)) > 23) fail(400, 'वेळ योग्य नाही.');
+    const scheduled = new Date(date + 'T' + time + ':00+05:30');
     if (!Number.isFinite(scheduled.getTime()) || scheduled.getTime() <= now.getTime()) fail(400, 'Scheduled बुकिंगची वेळ भविष्यात असावी.');
     scheduleAt = scheduled.toISOString();
   }
   const stops = Array.isArray(input.stops) ? input.stops.slice(0, 10).map(x => cleanString(x, 300, 'मधले ठिकाण')).filter(Boolean) : [];
   if (tripPlan === 'multi_city' && stops.length === 0) fail(400, 'Multi-city साठी मधले ठिकाण आवश्यक आहे.');
   const returnAt = input.returnAt == null ? null : cleanString(input.returnAt, 40, 'परतीची तारीख');
-  if (tripPlan === 'round_trip' && tripType === 'outstation' && !returnAt) fail(400, 'Round Trip साठी परतीची तारीख आवश्यक आहे.');
+  if (tripPlan === 'round_trip' && tripType === 'outstation') {
+    if (!returnAt) fail(400, 'Round Trip साठी परतीची तारीख आवश्यक आहे.');
+    const parsedReturn = new Date(returnAt);
+    if (!Number.isFinite(parsedReturn.getTime()) || parsedReturn.getTime() <= (scheduleAt ? new Date(scheduleAt).getTime() : now.getTime())) {
+      fail(400, 'परतीची तारीख प्रवासाच्या तारखेनंतर असावी.');
+    }
+  }
   const goodsDetails = serviceType === 'goods' ? {
     category: cleanString(input.goodsDetails?.category, 100, 'मालाचा प्रकार', true),
     weight: cleanString(input.goodsDetails?.weight, 60, 'मालाचे वजन', true),
