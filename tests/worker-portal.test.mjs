@@ -236,7 +236,7 @@ test('goods vehicle availability is owner-scoped, approved-only, and validated',
   assert.ok(update, 'availability update must be persisted');
   assert.ok(update.sql.includes('owner_uid = ?4'));
   assert.match(update.sql, /status = 'approved'/);
-  assert.deepEqual(update.values, ['online', claims.sub, 'vehicle-1', now.toISOString()]);
+  assert.deepEqual(update.values, ['online', now.toISOString(), 'vehicle-1', claims.sub]);
 });
 
 test('goods vehicle availability requires an approved online Driver profile', async () => {
