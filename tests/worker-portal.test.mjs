@@ -120,10 +120,15 @@ test('creates pending unpaid customer booking and does not trust client ownershi
   assert.equal(stored.estimatedFare, 500000);
 });
 
-test('booking creation rejects non-customer role and missing map coordinates', async () => {
+test('approved Driver retains Customer booking access; booking still requires map coordinates', async () => {
   const db = memoryD1();
   db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'driver', driverApproved: true, isOnline: true });
-  await assert.rejects(call(db, '/api/bookings', 'POST', {}), { status: 403 });
+  const created = await call(db, '/api/bookings', 'POST', {
+    serviceType: 'ride', tripType: 'local', bookingMode: 'now', tripPlan: 'one_way',
+    pickup: 'A', drop: 'B', vehicle: 'Sedan', date: '2026-12-18', time: '10:00',
+    distanceKm: 5, pickupCoords: { lat: 19, lon: 79 }, dropCoords: { lat: 20, lon: 80 }
+  });
+  assert.equal(db.bookings.get(created.bookingId).customer_uid, claims.sub);
   db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer' });
   await assert.rejects(call(db, '/api/bookings', 'POST', {
     serviceType: 'ride', pickup: 'A', drop: 'B', vehicle: 'Sedan',
