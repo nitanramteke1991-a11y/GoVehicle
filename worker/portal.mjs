@@ -160,6 +160,12 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { application: created };
   }
 
+
+  if (url.pathname === '/api/admin/drivers' && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    return { drivers: await repo.listDrivers(100) };
+  }
+
   if (url.pathname === '/api/admin/driver-applications' && method === 'GET') {
     if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
     const status = url.searchParams.get('status') || 'pending';
