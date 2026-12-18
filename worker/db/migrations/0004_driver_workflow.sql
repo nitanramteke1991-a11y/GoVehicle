@@ -17,6 +17,3 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_driver_applications_one_pending_owner
 
 CREATE INDEX IF NOT EXISTS idx_bookings_driver_status
   ON bookings(owner_uid, status, created_at);
-
-CREATE INDEX IF NOT EXISTS idx_bookings_driver_status
-  ON bookings(owner_uid, status, created_at);
