@@ -1,6 +1,6 @@
 # Portal Firestore inventory and Worker API migration contract
 
-Status: source inventory completed. The migration branch contains the initial profile/fare/customer-booking API slice plus Driver application review, Driver availability, eligible booking feed/claim, and passenger trip lifecycle APIs. These are branch-only Worker handlers; they are not live and the browser portals are not yet switched to them.
+Status: source inventory completed. The migration branch contains profile/fare/customer-booking APIs, Driver application review, Driver availability and passenger trip lifecycle, plus Goods fleet registration/review, Goods booking owner matching, delivery receipt confirmation, and latest-location tracking APIs. These are branch-only Worker handlers; they are not live and the browser portals are not yet switched to them.
 
 ## Safety rules
 
@@ -74,7 +74,7 @@ The following handlers now exist in `worker/portal.mjs` and are wired through th
 
 D1 migration `0003_portal_profiles_and_route_gate.sql` adds user profiles and a server-verified route-distance flag. New booking requests may include route coordinates and a client estimate for display, but the Worker always stores `route_distance_verified = 0`; the client cannot set this flag. Razorpay order creation now rejects bookings until a trusted server-side route provider verifies distance. This prevents a modified browser from lowering the payable fare by changing the submitted distance.
 
-Goods bookings are deliberately rejected for now until the D1 goods-vehicle registry and approved owner matching are implemented. This prevents a client from assigning a forged `goodsVehicleOwnerUid`. Driver application review, driver availability, trip assignment/state transitions, goods fleet/delivery, GPS, share/return rides, SOS, portal rewiring, and Firestore import/export remain pending.
+Goods bookings now require a selected D1 goods vehicle that is Admin-approved and whose Driver owner is Admin-approved and Online. The Worker derives the goods vehicle owner and vehicle details from D1; client-supplied owner IDs are ignored. Goods vehicle registration/review, capacity matching, delivery arrival/receipt confirmation, and latest GPS location reads/writes are implemented on the migration branch. Share/return rides, SOS, browser portal rewiring, trusted route-distance verification, and Firestore import/export remain pending.
 
 These endpoints are implemented only on the draft migration branch. The existing GitHub Pages portals still use their current Firestore code and have not been switched to these APIs. No D1 database, secrets, or Cloudflare deployment has been created.
 
@@ -90,9 +90,9 @@ Implemented authenticated routes:
 - `GET /api/admin/drivers`: Admin-only directory of approved/legacy Driver-role profiles with approval and Online/Offline status.
 - `POST /api/admin/driver-applications/:applicationId/review`: Admin-only approval/rejection. D1 batch updates the pending application and, only on approval, promotes the existing user profile to approved Driver and forces Offline. Stale review attempts are rejected.
 - `PATCH /api/driver/availability`: approved Driver only; explicitly set Online/Offline.
-- `GET /api/bookings/available`: approved Online Driver only; returns paid, pending, unassigned passenger ride bookings (Goods remains excluded).
+- `GET /api/bookings/available`: approved Online Driver only; returns paid, pending, unassigned passenger rides and Goods bookings only when the selected approved Goods vehicle belongs to that Driver.
 - `GET /api/bookings/assigned`: approved Driver's own assigned bookings.
-- `POST /api/bookings/:bookingId/accept`: atomic claim of a paid pending ride by an approved Online Driver; only one driver can claim.
+- `POST /api/bookings/:bookingId/accept`: atomic claim of a paid pending ride or Goods booking by an approved Online Driver; Goods claims additionally require exact owner match to the approved fleet vehicle.
 - `POST /api/bookings/:bookingId/start-request`: assigned approved Driver creates a fresh customer-confirmable start request.
 - `POST /api/bookings/:bookingId/start-decision`: only the booking customer can confirm/decline the exact current request.
 - `POST /api/bookings/:bookingId/start`: assigned Driver may start only after the customer's confirmation.
@@ -102,5 +102,30 @@ Safety/coverage boundaries:
 - These handlers require Firebase ID token verification at the Worker edge and D1 profile/ownership checks.
 - Admin review uses only the verified Firebase custom claim `admin: true`; email matching is not used.
 - Booking claim excludes unpaid records and Goods records. Current booking creation leaves route distance unverified, so Razorpay order creation remains blocked until a trusted route provider is added. Therefore the new paid-only driver feed is intentionally not usable for newly created bookings until that route/payment gate is completed.
-- Goods fleet registration, vehicle review, Goods booking, delivery arrival/receipt confirmation, GPS updates, share/return rides, SOS, portal Firestore rewiring, and Firestore import/export are still pending.
+- Goods fleet registration, Admin vehicle review, Goods booking owner/capacity matching, delivery arrival/receipt confirmation, and GPS latest-location updates are implemented as branch-only APIs. Share/return rides, SOS, portal Firestore rewiring, trusted route verification, and Firestore import/export are still pending.
 - No D1 database has been created, no secrets configured, no Cloudflare Worker deployed, and no Firestore data modified.
+
+
+## Goods fleet, delivery and live tracking API slice (branch only)
+
+D1 migration `0005_goods_fleet_tracking.sql` adds:
+- `goods_vehicles`: owner UID, unique registration, approved vehicle type, capacity in kg, pending/approved/rejected status, vehicle details and Admin review metadata.
+- `booking_locations`: one latest GPS point per booking, with driver UID, latitude/longitude, optional accuracy and server update time. This deliberately stores the latest point rather than a long location history.
+
+Implemented authenticated routes:
+- `GET /api/goods-vehicles/available?vehicleType=Pickup&minCapacityKg=...`: customer-facing list of Admin-approved vehicles whose owners are approved Drivers and Online.
+- `GET /api/driver/goods-vehicles`, `POST /api/driver/goods-vehicles`: approved Driver lists/registers own goods vehicles; new registrations start Pending.
+- `PATCH /api/driver/goods-vehicles/:vehicleId`: owner may edit only own Pending or Rejected vehicle and resubmit for Admin review. Approved vehicle records cannot be silently changed.
+- `GET /api/admin/goods-vehicles?status=pending|approved|rejected|all` and `POST /api/admin/goods-vehicles/:vehicleId/review`: custom-claim-only Admin review.
+- `POST /api/bookings` now accepts Goods bookings only when the selected vehicle is approved, its owner is an approved Online Driver, and cargo weight does not exceed registered capacity. Owner UID, vehicle type, registration and capacity are derived from D1, not client-supplied fields.
+- Available booking feed and atomic accept support Goods only when the authenticated Driver owns the exact approved fleet vehicle referenced by the booking.
+- `POST /api/driver/location`: Driver can update a latest GPS point only for their own assigned Started Ride/Goods trip. Coordinates and optional accuracy are validated; client timestamps are ignored.
+- `GET /api/bookings/:bookingId/location`: only the booking customer can read the latest point while their trip is Started.
+- `POST /api/bookings/:bookingId/delivery/arrived`: assigned Driver marks a Started Goods trip as awaiting receipt.
+- `POST /api/bookings/:bookingId/delivery/confirm`: only the booking customer can confirm receipt and complete that Goods delivery.
+
+Important limits:
+- GPS is a latest-point tracker, not a background Android location service, map UI, breadcrumb history, geofence, or guaranteed real-time stream. The native Driver app still needs permission-aware background/foreground GPS integration and the browser portals need polling/refresh or a realtime channel.
+- Goods bookings remain unpaid and cannot receive a Razorpay order until a trusted server-side route-distance provider marks the route verified. Driver feeds/acceptance expose only Paid bookings, so these new bookings cannot yet be accepted end-to-end until route verification/payment is implemented.
+- Vehicle ownership documents/photo upload and document verification are not implemented; Admin review currently approves the submitted vehicle metadata only.
+- No D1 database, Worker secrets, Cloudflare deployment, portal cutover, or Firestore changes have been made.
