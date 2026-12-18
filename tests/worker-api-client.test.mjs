@@ -63,3 +63,20 @@ test('Worker API exposes admin driver review queue and customer trip-start decis
   assert.equal(calls[1].init.method, 'POST');
   assert.deepEqual(JSON.parse(calls[1].init.body), { requestId: 'request-456', decision: 'confirmed' });
 });
+
+
+test('Worker API fetches one admin booking detail using an encoded ID', async () => {
+  let captured;
+  const client = createClient({
+    auth: { currentUser: { getIdToken: async () => 'firebase-id-token' } },
+    config: { enabled: true, baseUrl: 'https://govehicle-api.example.workers.dev' },
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return { ok: true, status: 200, json: async () => ({ booking: { id: 'booking/123' } }) };
+    }
+  });
+  const result = await client.getAdminBookingDetails('booking/123');
+  assert.equal(result.booking.id, 'booking/123');
+  assert.equal(captured.url, 'https://govehicle-api.example.workers.dev/api/admin/bookings/booking%2F123');
+  assert.equal(captured.init.method, 'GET');
+});
