@@ -1,0 +1,11 @@
+name = "govehicle-api"
+main = "worker/index.js"
+compatibility_date = "2026-12-18"
+workers_dev = true
+preview_urls = false
+
+[vars]
+CORS_ORIGIN = "https://nitanramteke1991-a11y.github.io"
+
+# D1 binding is intentionally added only after the database is created in the
+# owner's Cloudflare account. No paid resources or production deployment here.
