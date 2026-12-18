@@ -121,6 +121,7 @@ test('goods fleet, GPS and delivery routes expose only intended methods', async 
     ['/api/admin/goods-vehicles/v-123/review', 'GET', 'POST'],
     ['/api/driver/location', 'GET', 'POST'],
     ['/api/bookings/b-123/location', 'POST', 'GET'],
+    ['/api/bookings/b-123/verify-route', 'GET', 'POST'],
     ['/api/bookings/b-123/delivery/arrived', 'GET', 'POST'],
     ['/api/bookings/b-123/delivery/confirm', 'GET', 'POST']
   ];
