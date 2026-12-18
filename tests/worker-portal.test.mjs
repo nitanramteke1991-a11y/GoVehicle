@@ -84,6 +84,9 @@ test('profile patch permits safe own fields but rejects identity and role change
   await assert.rejects(call(db, '/api/profile', 'PATCH', { role: 'admin' }), { status: 400 });
   await assert.rejects(call(db, '/api/profile', 'PATCH', { email: 'attacker@example.test' }), { status: 400 });
   await assert.rejects(call(db, '/api/profile', 'PATCH', { phone: '123' }), { status: 400 });
+  await assert.rejects(call(db, '/api/profile', 'PATCH', { emergencyContactName: 'Family', emergencyContactPhone: '123' }), { status: 400 });
+  const contact = await call(db, '/api/profile', 'PATCH', { emergencyContactName: 'Family', emergencyContactPhone: '9876543210' });
+  assert.equal(contact.profile.emergencyContactPhone, '9876543210');
 });
 
 test('fare settings are readable to signed-in callers but writable only by admin claim', async () => {
