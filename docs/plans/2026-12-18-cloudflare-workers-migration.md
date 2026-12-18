@@ -266,3 +266,14 @@ Not yet verified on a real D1 database. Date filters, CSV export, route analytic
 - `ROUTING_BASE_URL` is deliberately not set to the public OSRM demo. That demo's published policy is limited to reasonable non-commercial use, no more than one request per second, and no uptime guarantee. A self-hosted OSRM service or commercially permitted provider must be configured before route verification can succeed.
 - Multi-city verification is blocked until intermediate stop coordinates are included. Round-trip pricing uses the verified one-way route and the existing round-trip multiplier.
 - Customer portal UI wiring, real Cloudflare D1 migration/runtime verification, provider provisioning, Worker deployment and production cutover remain outstanding. `worker-api-config.js` stays disabled.
+
+
+## Customer checkout integration increment
+
+- Added a Customer Worker checkout path that creates exactly one D1 booking, calls authenticated route verification using the stored coordinates, and only then requests a Razorpay Test Mode order.
+- Checkout payment handler calls the Worker payment verification route, which validates the Razorpay signature and confirms the payment is captured before showing success.
+- Customer Worker mode reads D1 bookings and uses the D1 approved/online goods fleet list. Goods cargo weight is normalized to kg before submission.
+- Worker mode remains opt-in and disabled by default. When disabled, the Customer booking button fails closed rather than falling back to the legacy Firestore payment endpoint. No dual-write is used.
+- Multi-city checkout remains blocked until intermediate route coordinates are implemented. One-way and round-trip flows are supported.
+- Tests cover create → verify route → create order sequencing, failure to create an order when route verification fails, API endpoint paths, and disabled-by-default behavior.
+- Actual Cloudflare D1/Worker deployment and a permitted routing provider remain unconfigured; no live payment or production cutover is enabled.
