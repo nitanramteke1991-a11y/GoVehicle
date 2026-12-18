@@ -7,6 +7,7 @@ preview_urls = false
 [vars]
 CORS_ORIGIN = "https://nitanramteke1991-a11y.github.io"
 FIREBASE_PROJECT_ID = "govehicle-911c0"
+GOVEHICLE_COMMISSION_PERCENT = "10"
 
 # D1 binding is intentionally added only after the database is created in the
 # owner's Cloudflare account. No paid resources or production deployment here.
