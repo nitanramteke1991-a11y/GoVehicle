@@ -241,3 +241,35 @@ test('goods vehicle availability requires an approved online Driver profile', as
   db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer', driverApproved: false, isOnline: false });
   await assert.rejects(call(db, '/api/driver/goods-vehicles/vehicle-1/availability', 'PATCH', { availability: 'online' }), { status: 403 });
 });
+
+test('SOS creation uses the signed-in profile emergency contact and stores optional valid coordinates', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer', name: 'Customer', emergencyContactName: 'Family', emergencyContactPhone: '9876543210' });
+  const result = await call(db, '/api/sos', 'POST', { location: { lat: 19.7, lng: 79.7, accuracyMeters: 25 } });
+  assert.ok(result.alertId);
+  const insert = db.calls.find(entry => entry.kind === 'run' && entry.sql.includes('INSERT INTO sos_alerts'));
+  assert.ok(insert, 'SOS must be persisted in D1');
+  assert.equal(insert.values[1], claims.sub);
+  assert.equal(insert.values[4], 'Family');
+  assert.equal(insert.values[5], '9876543210');
+});
+
+test('SOS creation rejects missing emergency contact and invalid coordinates', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer' });
+  await assert.rejects(call(db, '/api/sos', 'POST', { location: null }), { status: 400 });
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer', emergencyContactName: 'Family', emergencyContactPhone: '9876543210' });
+  await assert.rejects(call(db, '/api/sos', 'POST', { location: { lat: 999, lng: 79 } }), { status: 400 });
+});
+
+test('SOS alert queue and status changes are restricted to verified Admin claims', async () => {
+  const db = memoryD1();
+  await assert.rejects(call(db, '/api/admin/sos-alerts'), { status: 403 });
+  await assert.rejects(call(db, '/api/admin/sos-alerts/sos-1/status', 'PATCH', { status: 'resolved' }), { status: 403 });
+  const result = await call(db, '/api/admin/sos-alerts', 'GET', null, { ...claims, admin: true });
+  assert.ok(Array.isArray(result.alerts));
+  await call(db, '/api/admin/sos-alerts/sos-1/status', 'PATCH', { status: 'acknowledged' }, { ...claims, admin: true });
+  const update = db.calls.find(entry => entry.kind === 'run' && entry.sql.includes('UPDATE sos_alerts'));
+  assert.ok(update);
+  assert.match(update.sql, /WHERE alert_id = \?3/);
+});
