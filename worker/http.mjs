@@ -5,8 +5,24 @@ const PORTAL_METHODS = new Map([
   ['/api/admin/fare-settings', new Set(['PUT'])],
   ['/api/bookings', new Set(['POST'])],
   ['/api/bookings/mine', new Set(['GET'])],
-  ['/api/admin/bookings', new Set(['GET'])]
+  ['/api/admin/bookings', new Set(['GET'])],
+  ['/api/driver/application', new Set(['GET', 'POST'])],
+  ['/api/admin/driver-applications', new Set(['GET'])],
+  ['/api/driver/availability', new Set(['PATCH'])],
+  ['/api/bookings/available', new Set(['GET'])],
+  ['/api/bookings/assigned', new Set(['GET'])]
 ]);
+function resolvePortalMethods(pathname) {
+  const fixed = PORTAL_METHODS.get(pathname);
+  if (fixed) return fixed;
+  if (/^\\/api\\/admin\\/driver-applications\\/[A-Za-z0-9_-]{1,128}\\/review$/.test(pathname)) return new Set(['POST']);
+  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/accept$/.test(pathname)) return new Set(['POST']);
+  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/start-request$/.test(pathname)) return new Set(['POST']);
+  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/start-decision$/.test(pathname)) return new Set(['POST']);
+  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/start$/.test(pathname)) return new Set(['POST']);
+  if (/^\\/api\\/bookings\\/[A-Za-z0-9_-]{1,128}\\/status$/.test(pathname)) return new Set(['PATCH']);
+  return null;
+}
 const PAYMENT_ROUTES = new Set([
   '/api/payments/create-order',
   '/api/payments/verify-payment',
@@ -91,7 +107,7 @@ export async function handleRequest(request, env = {}) {
   }
 
   const isPaymentRoute = PAYMENT_ROUTES.has(url.pathname);
-  const portalMethods = PORTAL_METHODS.get(url.pathname);
+  const portalMethods = resolvePortalMethods(url.pathname);
   if (!isPaymentRoute && !portalMethods) {
     response = json({ error: 'Not found' }, 404);
     return withCors(response, origin, allowedOrigin);
