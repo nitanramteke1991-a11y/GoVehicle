@@ -280,7 +280,10 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
   try{
    const workerAdmin=getWorkerAdminAdapter();
    let settings,exists=false;
-   if(workerAdmin){const result=await workerAdmin.getFareSettings();settings=result.settings;exists=!!settings;}
+   if(workerAdmin){
+    try{const result=await workerAdmin.getFareSettings();settings=result.settings;exists=!!settings;}
+    catch(error){if(error.status!==503)throw error;settings=window.GoVehicleFarePricing.createDefaultFareSettings();exists=false;}
+   }
    else{const ref=db.collection("fareSettings").doc("default"),snap=await ref.get();settings=snap.exists?snap.data():window.GoVehicleFarePricing.createDefaultFareSettings();exists=snap.exists;}
    const rows=[];
    Object.entries(settings.rates||{}).forEach(([service,vehicles])=>Object.entries(vehicles).forEach(([vehicle,rate])=>{
@@ -294,14 +297,15 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
   }catch(e){put("fareSettingsStatus","भाडे दर लोड झाले नाहीत: "+e.message);}
  }
  async function saveFareSettings(){
-  if(!adminMode||!db)return;
+  if(!adminMode)return;
   try{
+   const workerAdmin=getWorkerAdminAdapter();
+   if(!workerAdmin&&!db)return;
    const current=window.GV_CURRENT_FARE_SETTINGS||window.GoVehicleFarePricing.createDefaultFareSettings(),settings=JSON.parse(JSON.stringify(current));
    document.querySelectorAll("[data-fare-service]").forEach(input=>{const value=Number(input.value),service=input.dataset.fareService,vehicle=input.dataset.fareVehicle,field=input.dataset.fareField;if(!Number.isFinite(value)||value<0)throw new Error("सर्व दर शून्य किंवा त्यापेक्षा जास्त असावेत.");settings.rates[service][vehicle][field]=value;});
    settings.multipliers={outstation:Number(val("fareOutstationMultiplier")),roundTrip:Number(val("fareRoundTripMultiplier"))};
    settings.fees={scheduled:Number(val("fareScheduledFee")),loading:Number(val("fareLoadingFee")),unloading:Number(val("fareUnloadingFee"))};
    if(Object.values(settings.multipliers).some(v=>!Number.isFinite(v)||v<1||v>10)||Object.values(settings.fees).some(v=>!Number.isFinite(v)||v<0||v>500000))throw new Error("गुणक 1 ते 10 आणि शुल्क 0 ते 500000 दरम्यान असावे.");
-   const workerAdmin=getWorkerAdminAdapter();
    if(workerAdmin){const result=await workerAdmin.saveFareSettings(settings);window.GV_CURRENT_FARE_SETTINGS=result.settings;put("fareSettingsStatus","Worker API वर भाडे दर Save झाले. आवृत्ती "+result.settings.version+".");return;}
    settings.version=Number(current.version||0)+1;settings.updatedAt=firebase.firestore.FieldValue.serverTimestamp();settings.updatedBy=user.uid;
    await db.collection("fareSettings").doc("default").set(settings);window.GV_CURRENT_FARE_SETTINGS=settings;
