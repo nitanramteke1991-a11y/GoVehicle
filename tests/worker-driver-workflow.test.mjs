@@ -72,7 +72,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [], goodsVehic
         }
         if (sql.includes('FROM bookings')) {
           let list=[...rows.values()];
-          if(sql.includes('owner_uid = ?1')) list=list.filter(b=>b.owner_uid===v[0]);
+          if(sql.includes('FROM bookings WHERE owner_uid = ?1')) list=list.filter(b=>b.owner_uid===v[0]);
           if(sql.includes("status = 'pending'")) list=list.filter(b=>b.status==='pending'&&b.owner_uid==null&&b.payment_status==='paid');
           return {results:list.slice(0,v[v.length-1]).map(b=>({...b, booking_json: JSON.stringify(b.booking || {})}))};
         }
