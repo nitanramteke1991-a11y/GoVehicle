@@ -1,5 +1,5 @@
 "use strict";
-const CACHE_NAME = "govehicle-shell-v2";
+const CACHE_NAME = "govehicle-shell-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -9,6 +9,8 @@ const APP_SHELL = [
   "./style.css",
   "./app.js",
   "./booking-model.js",
+  "./goods-vehicle-model.js",
+  "./goods-customer.js",
   "./driver-application.js",
   "./fare-pricing.js",
   "./place-geocoding.js",
