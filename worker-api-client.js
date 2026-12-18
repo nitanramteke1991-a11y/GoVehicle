@@ -68,6 +68,14 @@
       createSosAlert: location => request("/api/sos", { method: "POST", body: { location: location || null } }),
       getAdminSosAlerts: () => request("/api/admin/sos-alerts"),
       updateSosAlertStatus: (id, status) => request("/api/admin/sos-alerts/" + encodeURIComponent(id) + "/status", { method: "PATCH", body: { status } }),
+      createRideOffer: body => request("/api/driver/ride-offers", { method: "POST", body }),
+      getDriverRideOffers: () => request("/api/driver/ride-offers"),
+      getRideOffers: query => request("/api/ride-offers?" + new URLSearchParams(query || {}).toString()),
+      createSeatBooking: (offerId, body) => request("/api/ride-offers/" + encodeURIComponent(offerId) + "/seat-bookings", { method: "POST", body }),
+      getMySeatBookings: () => request("/api/seat-bookings/mine"),
+      getDriverSeatBookings: () => request("/api/driver/seat-bookings"),
+      acceptSeatBooking: id => request("/api/driver/seat-bookings/" + encodeURIComponent(id) + "/accept", { method: "POST", body: {} }),
+      getAdminRideShare: () => request("/api/admin/ride-share"),
       markDeliveryArrived: id => request("/api/bookings/" + encodeURIComponent(id) + "/delivery/arrived", { method: "POST", body: {} }),
       confirmDelivery: id => request("/api/bookings/" + encodeURIComponent(id) + "/delivery/confirm", { method: "POST", body: {} })
     });
