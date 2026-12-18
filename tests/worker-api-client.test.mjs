@@ -80,3 +80,20 @@ test('Worker API fetches one admin booking detail using a booking ID', async () 
   assert.equal(captured.url, 'https://govehicle-api.example.workers.dev/api/admin/bookings/booking-123');
   assert.equal(captured.init.method, 'GET');
 });
+
+test('Worker API submits an Admin driver approval decision with an optional reason', async () => {
+  let captured;
+  const client = createClient({
+    auth: { currentUser: { getIdToken: async () => 'firebase-id-token' } },
+    config: { enabled: true, baseUrl: 'https://govehicle-api.example.workers.dev' },
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return { ok: true, status: 200, json: async () => ({ reviewed: true, approved: true }) };
+    }
+  });
+  const result = await client.reviewDriverApplication('app-123', { decision: 'approved', reason: '' });
+  assert.equal(result.reviewed, true);
+  assert.equal(captured.url, 'https://govehicle-api.example.workers.dev/api/admin/driver-applications/app-123/review');
+  assert.equal(captured.init.method, 'POST');
+  assert.deepEqual(JSON.parse(captured.init.body), { decision: 'approved', reason: '' });
+});
