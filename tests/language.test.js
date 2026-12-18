@@ -162,7 +162,14 @@ test('translates dynamically inserted Customer, Driver and Admin UI nodes and at
       this.childNodes.push(node);
       return node;
     }
-    querySelectorAll() { return []; }
+    querySelectorAll() {
+      const found = [];
+      const visit = node => (node.childNodes || []).forEach(child => {
+        if (child.nodeType === 1) { found.push(child); visit(child); }
+      });
+      visit(this);
+      return found;
+    }
     hasAttribute(name) { return this.attributes.has(name); }
     getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
     setAttribute(name, value) { this.attributes.set(name, String(value)); }
@@ -175,7 +182,7 @@ test('translates dynamically inserted Customer, Driver and Admin UI nodes and at
       this.documentElement.lang = 'mr';
       this.body = this.documentElement;
     }
-    querySelectorAll() { return []; }
+    querySelectorAll() { return this.documentElement.querySelectorAll(); }
     querySelector() { return null; }
     createTreeWalker(root) {
       const nodes = [];
