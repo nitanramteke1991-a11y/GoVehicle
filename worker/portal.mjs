@@ -1,4 +1,5 @@
 import { createRepository } from './db/repository.mjs';
+import { verifyOsrmRoute } from './routing/osrm.mjs';
 
 const PROFILE_FIELDS = new Set([
   'name', 'phone', 'registration', 'vehicleType', 'capacity',
@@ -407,6 +408,27 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     const bookingId = crypto.randomUUID();
     await repo.createBooking({ bookingId, customerUid: uid, booking, now: now.toISOString() });
     return { bookingId, booking };
+  }
+
+  const verifyRouteMatch = url.pathname.match(/^\\/api\\/bookings\\/([A-Za-z0-9_-]{1,128})\\/verify-route$/);
+  if (verifyRouteMatch && method === 'POST') {
+    const bookingId = verifyRouteMatch[1];
+    const existing = await repo.getCustomerBooking(bookingId, uid);
+    if (!existing) fail(404, 'बुकिंग सापडली नाही.');
+    if (existing.status !== 'pending' || !['unpaid', 'failed'].includes(existing.payment_status)) {
+      fail(409, 'या बुकिंगसाठी मार्ग पडताळणी करता येणार नाही.');
+    }
+    const route = await verifyOsrmRoute({
+      pickupCoords: existing.booking.pickupCoords,
+      dropCoords: existing.booking.dropCoords,
+      baseUrl: env.ROUTING_BASE_URL
+    });
+    const booking = await repo.saveVerifiedBookingRoute({
+      bookingId, customerUid: uid, distanceKm: route.distanceKm,
+      durationSeconds: route.durationSeconds, provider: route.provider,
+      now: now.toISOString()
+    });
+    return { bookingId, route, booking };
   }
 
   if (url.pathname === '/api/bookings/mine' && method === 'GET') {
