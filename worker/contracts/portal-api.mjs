@@ -15,6 +15,7 @@ export const PORTAL_API_CONTRACTS = Object.freeze([
 
   { method: 'POST', path: '/api/bookings', roles: ['customer'], purpose: 'Create pending unpaid booking; server derives identity and payment fields.' },
   { method: 'GET', path: '/api/bookings/mine', roles: ['customer'], purpose: 'List only the signed-in customer bookings.' },
+  { method: 'POST', path: '/api/bookings/:bookingId/verify-route', roles: ['customer'], purpose: 'Verify and persist road distance from the stored booking coordinates before payment.' },
   { method: 'GET', path: '/api/bookings/available', roles: ['driver'], purpose: 'List eligible pending unpaid bookings visible to approved online drivers.' },
   { method: 'GET', path: '/api/bookings/assigned', roles: ['driver'], purpose: 'List only bookings assigned to the signed-in driver.' },
   { method: 'GET', path: '/api/admin/bookings', roles: ['admin'], purpose: 'List bookings for the admin dashboard.' },
