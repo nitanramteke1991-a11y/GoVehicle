@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const context = { URLSearchParams, URL, fetch: async () => { throw new Error('unexpected global fetch'); } };
+context.window = context;
+vm.runInNewContext(fs.readFileSync(path.join(root, 'worker-api-client.js'), 'utf8'), context);
+const createClient = context.GoVehicleWorkerApi.createClient;
+
+test('Worker API stays disabled until explicitly configured with HTTPS URL', async () => {
+  const client = createClient({ auth: { currentUser: { getIdToken: async () => 'token' } },
+    config: { enabled: false, baseUrl: 'https://api.example.workers.dev' }, fetchImpl: async () => { throw new Error('must not fetch'); } });
+  assert.equal(client.isEnabled(), false);
+  await assert.rejects(client.getProfile(), /अजून कॉन्फिगर/);
+  const insecure = createClient({ auth: {}, config: { enabled: true, baseUrl: 'http://localhost:8787' }, fetchImpl: async () => ({}) });
+  assert.equal(insecure.isEnabled(), false);
+});
+
+test('Worker API attaches Firebase ID token and serializes JSON body', async () => {
+  let captured;
+  const client = createClient({
+    auth: { currentUser: { getIdToken: async () => 'firebase-id-token' } },
+    config: { enabled: true, baseUrl: 'https://govehicle-api.example.workers.dev/' },
+    fetchImpl: async (url, init) => { captured = { url, init }; return { ok: true, status: 200, json: async () => ({ profile: { role: 'customer' } }) }; }
+  });
+  const result = await client.updateProfile({ name: 'Test User' });
+  assert.equal(result.profile.role, 'customer');
+  assert.equal(captured.url, 'https://govehicle-api.example.workers.dev/api/profile');
+  assert.equal(captured.init.method, 'PATCH');
+  assert.equal(captured.init.headers.Authorization, 'Bearer firebase-id-token');
+  assert.equal(captured.init.headers['Content-Type'], 'application/json');
+  assert.deepEqual(JSON.parse(captured.init.body), { name: 'Test User' });
+});
+
+test('Worker API rejects missing login and returns server error status', async () => {
+  const noAuth = createClient({ auth: { currentUser: null }, config: { enabled: true, baseUrl: 'https://api.example.workers.dev' }, fetchImpl: async () => ({}) });
+  await assert.rejects(noAuth.getProfile(), /Google Login/);
+  const failing = createClient({ auth: { currentUser: { getIdToken: async () => 't' } }, config: { enabled: true, baseUrl: 'https://api.example.workers.dev' },
+    fetchImpl: async () => ({ ok: false, status: 403, json: async () => ({ error: 'Admin only' }) }) });
+  await assert.rejects(failing.getAdminBookings(), error => error.status === 403 && error.message === 'Admin only');
+});
