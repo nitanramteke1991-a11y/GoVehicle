@@ -52,3 +52,23 @@ test('admin portal exposes driver application review without exposing it to othe
  assert.equal(portals.customer.reviewDriverApplication,undefined);
  assert.equal(portals.driver.reviewDriverApplication,undefined);
 });
+
+test('admin portal exposes reports and fare settings while other roles cannot access admin reports',async()=>{
+ const calls=[];
+ const client=new Proxy({
+  isEnabled:()=>true,
+  getAdminReports:async()=>{calls.push('reports');return {summary:{totalBookings:12}};},
+  getFareSettings:async()=>({settings:{version:3}}),
+  saveFareSettings:async settings=>({settings:{...settings,version:4}})
+ },{});
+ const portals=api.createPortalAdapters(client);
+ const report=await portals.admin.getReports();
+ const fares=await portals.admin.getFareSettings();
+ const saved=await portals.admin.saveFareSettings({currency:'INR'});
+ assert.equal(report.summary.totalBookings,12);
+ assert.equal(fares.settings.version,3);
+ assert.equal(saved.settings.version,4);
+ assert.deepEqual(calls,['reports']);
+ assert.equal(portals.customer.getReports,undefined);
+ assert.equal(portals.driver.getReports,undefined);
+});
