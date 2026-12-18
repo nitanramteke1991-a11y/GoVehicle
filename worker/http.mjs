@@ -4,6 +4,9 @@ const PAYMENT_ROUTES = new Set([
   '/api/payments/verify-payment',
   '/api/webhooks/razorpay'
 ]);
+import { authenticateFirebaseRequest } from './auth/firebase-token.mjs';
+import { createRazorpayOrder, verifyRazorpayCheckout, processRazorpayWebhook } from './payments/razorpay.mjs';
+
 const DEFAULT_ALLOWED_ORIGIN = 'https://nitanramteke1991-a11y.github.io';
 
 function json(data, status = 200, headers = {}) {
@@ -91,10 +94,46 @@ export async function handleRequest(request, env = {}) {
   const parsed = await readJsonBody(request);
   if (parsed.response) return withCors(parsed.response, origin, allowedOrigin);
 
-  // Payment handlers are added in the next migration slice. Never pretend to
-  // accept a payment until authentication, fare calculation and verification
-  // are implemented.
-  response = json({ error: 'Payment API is not enabled yet' }, 501);
+  try {
+    if (!env.DB) throw Object.assign(new Error('Payment database is not configured.'), { status: 503 });
+    if (url.pathname === '/api/webhooks/razorpay') {
+      const result = await processRazorpayWebhook({
+        rawBody: parsed.bytes,
+        signature: request.headers.get('x-razorpay-signature'),
+        eventId: request.headers.get('x-razorpay-event-id'),
+        env,
+        db: env.DB
+      });
+      response = json(result, 200);
+      return withCors(response, origin, allowedOrigin);
+    }
+
+    const claims = await authenticateFirebaseRequest(request, env);
+    if (url.pathname === '/api/payments/create-order') {
+      const bookingId = typeof parsed.value?.bookingId === 'string' ? parsed.value.bookingId.trim() : '';
+      if (!bookingId || bookingId.length > 128) {
+        response = json({ error: 'Valid bookingId is required.' }, 400);
+      } else {
+        const result = await createRazorpayOrder({ bookingId, customerUid: claims.sub, env, db: env.DB });
+        response = json(result, 200);
+      }
+    } else {
+      const { bookingId, razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = parsed.value || {};
+      if (![bookingId, orderId, paymentId, signature].every(value => typeof value === 'string' && value.length)) {
+        response = json({ error: 'Payment verification fields are required.' }, 400);
+      } else if (bookingId.length > 128 || orderId.length > 128 || paymentId.length > 128 || signature.length > 256) {
+        response = json({ error: 'Payment verification fields are invalid.' }, 400);
+      } else {
+        const result = await verifyRazorpayCheckout({
+          bookingId, customerUid: claims.sub, orderId, paymentId, signature, env, db: env.DB
+        });
+        response = json(result, 200);
+      }
+    }
+  } catch (error) {
+    const status = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599 ? error.status : 500;
+    response = json({ error: status === 500 ? 'Payment request could not be completed.' : error.message }, status);
+  }
   return withCors(response, origin, allowedOrigin);
 }
 
