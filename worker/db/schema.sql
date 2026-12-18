@@ -26,6 +26,8 @@ CREATE INDEX IF NOT EXISTS idx_bookings_customer_status
   ON bookings(customer_uid, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_owner_status
   ON bookings(owner_uid, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_bookings_driver_status
+  ON bookings(owner_uid, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_payment_status
   ON bookings(payment_status, status);
 CREATE INDEX IF NOT EXISTS idx_bookings_razorpay_order
