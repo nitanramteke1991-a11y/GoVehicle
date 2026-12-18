@@ -27,7 +27,7 @@ test('customer goods vehicle markup safely displays capacity and a selectable ve
   assert.match(html, /Pickup/);
   assert.match(html, /1,000 kg/);
   assert.doesNotMatch(html, /offline-1|pending-1|small-1/);
-  assert.doesNotMatch(customer.renderGoodsVehicleChoices([{ ...fleet[0], vehicleType: '<script>' }], 1000), /<script>/);
+  assert.doesNotMatch(customer.renderGoodsVehicleChoices([{ ...fleet[0], id: '<script>' }], 1000), /<script>/);
 });
 
 test('customer booking fields use the selected eligible vehicle and normalized cargo details', () => {
