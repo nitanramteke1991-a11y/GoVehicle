@@ -57,8 +57,8 @@ async function readJsonBody(req) {
 function resolveStaticFile(pathname) {
   let decoded;
   try { decoded = decodeURIComponent(pathname); } catch (_) { return null; }
-  if (decoded.includes('\\0') || decoded.includes('\\\\')) return null;
-  const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\\/+/, '');
+  if (decoded.includes('\0') || decoded.includes('\\')) return null;
+  const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
   const segments = relative.split('/');
   if (segments.some(segment => !segment || segment.startsWith('.'))) return null;
   if (['api', 'tests', 'node_modules'].includes(segments[0])) return null;
@@ -77,7 +77,7 @@ async function handleRequest(req, res) {
     return;
   }
 
-  const handler = PAYMENT_HANDLERS[url.pathname.replace(/\\/$/, '')];
+  const handler = PAYMENT_HANDLERS[url.pathname.replace(/\/$/, '')];
   if (url.pathname.startsWith('/api/')) {
     if (!handler) {
       res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
