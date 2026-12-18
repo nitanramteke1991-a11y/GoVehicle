@@ -55,6 +55,17 @@ test.beforeEach(async () => {
       status: 'accepted', assignedDriverId: 'unapproved-driver',
       pickup: 'Gondpipari', drop: 'Chandrapur',
     });
+    await setDoc(doc(db, 'goodsVehicles', 'approved-online'), goodsVehicleRecord());
+    await setDoc(doc(db, 'goodsVehicles', 'pending-vehicle'), goodsVehicleRecord({
+      approvalStatus: 'pending',
+    }));
+    await setDoc(doc(db, 'goodsVehicles', 'review-vehicle'), goodsVehicleRecord({
+      approvalStatus: 'pending',
+    }));
+    await setDoc(doc(db, 'goodsVehicles', 'goods-vehicle-1'), goodsVehicleRecord());
+    await setDoc(doc(db, 'goodsVehicles', 'small-vehicle'), goodsVehicleRecord({ capacityKg: 999 }));
+    await setDoc(doc(db, 'goodsVehicles', 'offline-vehicle'), goodsVehicleRecord({ availability: 'offline' }));
+    await setDoc(doc(db, 'bookings', 'goods-owner-booking'), goodsBookingRecord());
   });
 });
 
@@ -526,5 +537,121 @@ test('Admin cannot forge customer approval or create a trip start request', asyn
   const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
   await assertFails(updateDoc(doc(admin, 'bookings', 'admin-cannot-approve'), {
     customerStartDecision: 'confirmed', customerStartRespondedAt: serverTimestamp(),
+  }));
+});
+
+
+function goodsVehicleRecord(overrides = {}) {
+  return {
+    ownerUid: 'driver-online',
+    vehicleType: 'Pickup',
+    capacityKg: 1000,
+    registration: 'MH34AB1234',
+    approvalStatus: 'approved',
+    availability: 'online',
+    createdAt: Timestamp.now(),
+    ...overrides,
+  };
+}
+
+function goodsBookingRecord(overrides = {}) {
+  return {
+    customerId: 'customer-1',
+    customerEmail: 'customer@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    serviceType: 'goods',
+    service: 'goods',
+    tripType: 'local',
+    bookingMode: 'now',
+    scheduleAt: null,
+    tripPlan: 'one_way',
+    returnAt: null,
+    stops: [],
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+    goodsVehicleId: 'goods-vehicle-1',
+    goodsVehicleOwnerUid: 'driver-online',
+    goodsDetails: {
+      category: 'सामान',
+      weight: '1000',
+      weightKg: 1000,
+      loadingHelp: false,
+      unloadingHelp: false,
+    },
+    ...overrides,
+  };
+}
+
+test('goods vehicle owner can create a pending vehicle; another account cannot impersonate owner', async () => {
+  const owner = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(owner, 'goodsVehicles', 'owner-vehicle'), goodsVehicleRecord({
+    approvalStatus: 'pending',
+  })));
+  const other = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const unapproved = env.authenticatedContext('unapproved-driver', { email: 'new-driver@example.com' }).firestore();
+  await assertFails(setDoc(doc(other, 'goodsVehicles', 'forged-vehicle'), goodsVehicleRecord({
+    ownerUid: 'driver-online', approvalStatus: 'pending',
+  })));
+  await assertFails(setDoc(doc(unapproved, 'goodsVehicles', 'unapproved-owner'), goodsVehicleRecord({
+    ownerUid: 'unapproved-driver', approvalStatus: 'pending',
+  })));
+  await assertFails(setDoc(doc(owner, 'goodsVehicles', 'self-approved'), goodsVehicleRecord()));
+});
+
+test('goods vehicle visibility is limited to owner, Admin, or approved online fleet', async () => {
+  const owner = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertSucceeds(getDoc(doc(owner, 'goodsVehicles', 'pending-vehicle')));
+  await assertFails(getDoc(doc(customer, 'goodsVehicles', 'pending-vehicle')));
+  await assertSucceeds(getDoc(doc(customer, 'goodsVehicles', 'approved-online')));
+  await assertSucceeds(getDoc(doc(admin, 'goodsVehicles', 'pending-vehicle')));
+});
+
+test('goods vehicle owner cannot change capacity or approval state; Admin can review pending record', async () => {
+  const owner = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertSucceeds(updateDoc(doc(owner, 'goodsVehicles', 'approved-online'), { availability: 'offline' }));
+  await assertFails(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { capacityKg: 5000 }));
+  await assertFails(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { approvalStatus: 'approved' }));
+  await assertFails(updateDoc(doc(admin, 'goodsVehicles', 'review-vehicle'), { capacityKg: 5000 }));
+  await assertSucceeds(updateDoc(doc(admin, 'goodsVehicles', 'review-vehicle'), {
+    approvalStatus: 'approved', reviewedBy: 'admin-1', reviewedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(admin, 'goodsVehicles', 'review-vehicle'), { capacityKg: 6000 }));
+});
+
+test('goods booking requires a selected approved online vehicle with sufficient capacity', async () => {
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(customer, 'bookings', 'goods-exact-fit'), goodsBookingRecord()));
+  await assertFails(setDoc(doc(customer, 'bookings', 'goods-no-vehicle'), goodsBookingRecord({
+    goodsVehicleId: null,
+  })));
+  await assertFails(setDoc(doc(customer, 'bookings', 'goods-forged-owner'), goodsBookingRecord({
+    goodsVehicleOwnerUid: 'attacker',
+  })));
+  await assertFails(setDoc(doc(customer, 'bookings', 'goods-over-capacity'), goodsBookingRecord({
+    goodsDetails: { category: 'सामान', weight: '1001', weightKg: 1001, loadingHelp: false, unloadingHelp: false },
+  })));
+  await assertFails(setDoc(doc(customer, 'bookings', 'goods-small'), goodsBookingRecord({
+    goodsVehicleId: 'small-vehicle',
+  })));
+  await assertFails(setDoc(doc(customer, 'bookings', 'goods-offline'), goodsBookingRecord({
+    goodsVehicleId: 'offline-vehicle',
+  })));
+  await assertFails(setDoc(doc(customer, 'bookings', 'goods-pending'), goodsBookingRecord({
+    goodsVehicleId: 'pending-vehicle',
+  })));
+});
+
+test('only the approved goods vehicle owner can read and accept its pending goods booking', async () => {
+  const owner = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const other = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  await assertSucceeds(getDoc(doc(owner, 'bookings', 'goods-owner-booking')));
+  await assertFails(getDoc(doc(other, 'bookings', 'goods-owner-booking')));
+  await assertSucceeds(updateDoc(doc(owner, 'bookings', 'goods-owner-booking'), {
+    status: 'accepted', assignedDriverId: 'driver-online',
+    driverEmail: 'online@example.com', acceptedAt: serverTimestamp(),
   }));
 });
