@@ -1,6 +1,6 @@
 # GoVehicle Portal Cutover Readiness
 
-Status: planning and contract-alignment only. The three GitHub Pages portals remain on Firestore. Do not enable Worker API mode until the Worker is deployed, D1 migrations are verified, and the cutover gates below pass.
+Status: staged integration on the migration branch. The three GitHub Pages portals remain on Firestore by default. Customer Worker checkout code is wired but inactive because `worker-api-config.js` remains disabled. Do not enable Worker API mode until the Worker is deployed, D1 migrations are verified, a permitted routing provider is configured, and the cutover gates below pass.
 
 ## Current portal entry points
 
@@ -13,24 +13,24 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 
 | Portal capability | Worker API | Readiness |
 |---|---|---|
-| Customer profile | GET/PATCH `/api/profile` | API exists; UI still reads/writes Firestore |
-| Customer bookings | POST `/api/bookings`, GET `/api/bookings/mine`, POST `/api/bookings/:id/verify-route` | Booking route verification API exists; customer UI still needs to call it before payment |
+| Customer profile | GET/PATCH `/api/profile` | Customer checkout initializes the Worker profile and syncs name/phone when Worker mode is enabled; default remains Firestore |
+| Customer bookings | POST `/api/bookings`, GET `/api/bookings/mine`, POST `/api/bookings/:id/verify-route` | Customer checkout creates and lists D1 bookings in Worker mode; route verification is called before order creation |
 | Admin bookings | GET `/api/admin/bookings`, GET `/api/admin/bookings/:bookingId` | List and permission-checked detail API plus role-scoped adapter exist; UI still uses Firestore |
 | Driver application | GET/POST `/api/driver/application` | API exists; UI still uses Firestore |
 | Admin driver review | GET/POST `/api/admin/driver-applications...` | API exists; UI still uses Firestore |
 | Driver availability | PATCH `/api/driver/availability` | API exists; UI still uses Firestore |
 | Driver booking feed/accept/trip state | GET/POST/PATCH booking routes | API exists; UI still uses Firestore |
-| Goods fleet and delivery | goods vehicle and delivery routes | API exists; UI still uses Firestore |
+| Goods fleet and delivery | goods vehicle and delivery routes | Customer Worker checkout can list D1-approved online goods vehicles and submit the selected vehicle ID; Driver/Admin fleet UI still uses Firestore |
 | Latest GPS point | POST driver location / GET customer location | API exists; browser UI still expects Firestore snapshots |
 | Fare settings | GET/PUT fare settings | API exists; UI still uses Firestore |
 | Share/return rides, SOS | No implemented Worker routes | Firestore remains the active implementation |
-| Razorpay | Worker Test Mode routes | Route verification API exists; bookings remain unpaid until a permitted routing provider is configured and the customer UI calls it |
+| Razorpay | Worker Test Mode routes | Customer checkout now calls Worker create-order and verify-payment only after successful route verification; it fails closed while Worker API is disabled or the routing provider is unavailable |
 
 ## Contract mismatches to resolve before enabling cutover
 
-1. The existing customer form/model uses `goodsDetails.weight` plus a unit; Worker booking validation expects `goodsDetails.weightKg`. The UI must normalize kg/tonne to kilograms before POST.
+1. The existing customer form/model uses `goodsDetails.weight` plus a unit; Worker booking validation expects `goodsDetails.weightKg`. The customer Worker path normalizes kg/tonne to kilograms before POST and obtains goods vehicles from the Worker API.
 2. Existing UI booking models use Firestore Timestamp/Date objects and legacy fields such as `customerId`, `assignedDriverId`, `service`, and `driverLocation`. Worker responses use ISO timestamps and canonical `customerUid`, `ownerUid`, `serviceType`, and a separate location endpoint. A deliberate view-model mapper is required.
-3. The current customer booking handler creates a Firestore document before attempting Razorpay. A Worker cutover must create the booking through `POST /api/bookings` first and use the returned Worker booking ID for payment. It must never create one booking in each database.
+3. Customer checkout now has an explicit Worker-only path: it creates the booking through `POST /api/bookings`, verifies the route, and uses the returned D1 booking ID for payment. It never dual-writes the same booking. The legacy Firestore flow is blocked at checkout until Worker mode is explicitly enabled.
 4. The existing customer UI calculates a route and fare in the browser. That quote is display-only. Worker payment is intentionally blocked until route distance is independently verified server-side. Do not show “payment successful” or allow Driver acceptance before captured-payment confirmation.
 5. Driver feed and booking acceptance return only paid bookings. This is correct for the payment workflow, but means new Worker bookings are not dispatchable until a routing provider is configured and the customer UI completes route verification.
 6. Existing browser live tracking relies on Firestore `onSnapshot` and a `driverLocation` field. Worker tracking is a latest-point API and needs bounded polling, stale-location messaging, and explicit stop conditions.
@@ -52,8 +52,8 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 - Add API tests for duplicate requests, state transitions, stale GPS, and ownership boundaries.
 
 ### Gate 2 — frontend API adapter
-- Add a single API/view-model adapter for ISO timestamps, booking identifiers, goods weight normalization, status mapping, and error handling.
-- Add opt-in integration tests for Customer, Driver, and Admin views.
+- The role-scoped API/view-model adapter already exists; Customer checkout has a Worker-only create → verify-route → create-order → verify-payment path, D1 goods vehicle lookup, and Worker booking list.
+- Add/continue opt-in integration tests for Customer, Driver, and Admin views; Customer checkout sequence and API calls now have automated tests.
 - Preserve Firestore fallback while Worker API config is disabled.
 - Never silently dual-write to Firestore and D1.
 
@@ -114,3 +114,13 @@ Remaining before any cutover:
 - Multi-city route verification is intentionally blocked until intermediate stop coordinates are collected and included in the routing request. Round trips use the verified one-way route distance and the configured round-trip fare multiplier.
 - **Important provider constraint:** the public `router.project-osrm.org` demo is not selected as a production provider. Its published policy limits usage to reasonable non-commercial use and at most one request per second, with no uptime guarantee. GoVehicle must configure a self-hosted OSRM endpoint or another provider whose commercial terms fit the service. Until `ROUTING_BASE_URL` is configured, route verification returns 503 and payments remain blocked.
 - The customer UI has not yet been wired to call this endpoint. No routing provider URL, credentials, Worker deployment, D1 resource, or production setting has been configured.
+
+
+### Customer checkout integration (2026-12-18)
+- Added `worker-checkout.js` orchestration and Worker API client methods for `verifyBookingRoute`, `createPaymentOrder`, and `verifyPayment`.
+- Customer form now has an opt-in Worker path: initialize/read D1 profile, synchronize allowed name/phone fields, create one D1 booking, verify its route using the stored coordinates, create a Test Mode Razorpay order, open Checkout, and verify the captured payment through the Worker.
+- Worker mode also reads Customer bookings from D1 and uses the D1 approved/online goods vehicle list for goods selection. No Firestore/D1 dual-write is performed in this path.
+- If Worker mode is disabled, the customer booking/checkout button fails closed with an explanatory message; it does not fall back to the legacy Firestore payment endpoint. `worker-api-config.js` remains `enabled: false`.
+- Multi-city checkout is blocked because the route verifier currently supports pickup-to-destination only; One Way and Round Trip are supported (Round Trip fare multiplier is calculated server-side).
+- Automated tests cover API call paths, strict create → verify route → create order ordering, missing/invalid route verification blocking payment, Customer script ordering, and disabled-by-default configuration. Latest CI status is being checked; do not treat tests as passing until the newest run completes.
+- Real D1/Worker deployment, routing provider configuration, and live app testing remain outstanding.
