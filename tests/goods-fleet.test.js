@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 let fleet;
 try { fleet = require('../goods-fleet.js'); } catch { fleet = null; }
@@ -80,4 +81,9 @@ test('Driver and Admin portals expose the goods fleet workflow and load its scri
     assert.ok(page.indexOf('goods-vehicle-model.js') < page.indexOf('goods-fleet-app.js'));
     assert.match(page, /goods-fleet-app\.js/);
   }
+});
+
+test('goods fleet browser integration script has valid JavaScript syntax', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'goods-fleet-app.js'), 'utf8');
+  assert.doesNotThrow(() => new vm.Script(source));
 });
