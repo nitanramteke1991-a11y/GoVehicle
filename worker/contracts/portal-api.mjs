@@ -18,6 +18,7 @@ export const PORTAL_API_CONTRACTS = Object.freeze([
   { method: 'GET', path: '/api/bookings/available', roles: ['driver'], purpose: 'List eligible pending unpaid bookings visible to approved online drivers.' },
   { method: 'GET', path: '/api/bookings/assigned', roles: ['driver'], purpose: 'List only bookings assigned to the signed-in driver.' },
   { method: 'GET', path: '/api/admin/bookings', roles: ['admin'], purpose: 'List bookings for the admin dashboard.' },
+  { method: 'GET', path: '/api/admin/reports', roles: ['admin'], purpose: 'Return all-time booking, paid-payment, commission, goods and approved-driver aggregates.' },
   { method: 'GET', path: '/api/admin/bookings/:bookingId', roles: ['admin'], purpose: 'Read booking details and related customer/driver/application summaries.' },
   { method: 'POST', path: '/api/bookings/:bookingId/accept', roles: ['driver'], purpose: 'Atomically claim eligible booking; enforce service and goods-owner match.' },
   { method: 'POST', path: '/api/bookings/:bookingId/start-request', roles: ['driver'], purpose: 'Create a fresh customer-confirmable trip start request.' },
