@@ -278,41 +278,34 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
  async function loadFareSettings(){
   if(!adminMode||!has("fareRateEditor"))return;
   try{
-   const ref=db.collection("fareSettings").doc("default"),snap=await ref.get();
-   const settings=snap.exists?snap.data():window.GoVehicleFarePricing.createDefaultFareSettings();
+   const workerAdmin=getWorkerAdminAdapter();
+   let settings,exists=false;
+   if(workerAdmin){const result=await workerAdmin.getFareSettings();settings=result.settings;exists=!!settings;}
+   else{const ref=db.collection("fareSettings").doc("default"),snap=await ref.get();settings=snap.exists?snap.data():window.GoVehicleFarePricing.createDefaultFareSettings();exists=snap.exists;}
    const rows=[];
    Object.entries(settings.rates||{}).forEach(([service,vehicles])=>Object.entries(vehicles).forEach(([vehicle,rate])=>{
     rows.push('<div class="item"><h3>'+esc(service==="ride"?"प्रवासी राईड":"मालवाहतूक")+' · '+esc(vehicle)+'</h3><div class="row-fields"><div class="field"><label>Base Fare (₹)</label><input type="number" min="0" step="1" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="baseFare" value="'+esc(rate.baseFare)+'"></div><div class="field"><label>प्रति km (₹)</label><input type="number" min="0" step="0.5" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="perKm" value="'+esc(rate.perKm)+'"></div><div class="field"><label>किमान भाडे (₹)</label><input type="number" min="0" step="1" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="minimumFare" value="'+esc(rate.minimumFare)+'"></div></div></div>');
    }));
    byId("fareRateEditor").innerHTML=rows.join("");
-   byId("fareOutstationMultiplier").value=settings.multipliers?.outstation??1.2;
-   byId("fareRoundTripMultiplier").value=settings.multipliers?.roundTrip??2;
-   byId("fareScheduledFee").value=settings.fees?.scheduled??0;
-   byId("fareLoadingFee").value=settings.fees?.loading??0;
-   byId("fareUnloadingFee").value=settings.fees?.unloading??0;
+   byId("fareOutstationMultiplier").value=settings.multipliers?.outstation??1.2;byId("fareRoundTripMultiplier").value=settings.multipliers?.roundTrip??2;
+   byId("fareScheduledFee").value=settings.fees?.scheduled??0;byId("fareLoadingFee").value=settings.fees?.loading??0;byId("fareUnloadingFee").value=settings.fees?.unloading??0;
    window.GV_CURRENT_FARE_SETTINGS=settings;
-   put("fareSettingsStatus",snap.exists?"सध्याचे दर लोड झाले. बदल करून Save करा.":"नमुना दर लोड झाले. आपल्या दरांनुसार बदल करून Save करा.");
+   put("fareSettingsStatus",(workerAdmin?"Worker API मधून ":"Firestore मधून ")+(exists?"सध्याचे दर लोड झाले. बदल करून Save करा.":"नमुना दर लोड झाले. आपल्या दरांनुसार बदल करून Save करा."));
   }catch(e){put("fareSettingsStatus","भाडे दर लोड झाले नाहीत: "+e.message);}
  }
  async function saveFareSettings(){
   if(!adminMode||!db)return;
   try{
-   const current=window.GV_CURRENT_FARE_SETTINGS||window.GoVehicleFarePricing.createDefaultFareSettings();
-   const settings=JSON.parse(JSON.stringify(current));
-   document.querySelectorAll("[data-fare-service]").forEach(input=>{
-    const value=Number(input.value),service=input.dataset.fareService,vehicle=input.dataset.fareVehicle,field=input.dataset.fareField;
-    if(!Number.isFinite(value)||value<0)throw new Error("सर्व दर शून्य किंवा त्यापेक्षा जास्त असावेत.");
-    settings.rates[service][vehicle][field]=value;
-   });
+   const current=window.GV_CURRENT_FARE_SETTINGS||window.GoVehicleFarePricing.createDefaultFareSettings(),settings=JSON.parse(JSON.stringify(current));
+   document.querySelectorAll("[data-fare-service]").forEach(input=>{const value=Number(input.value),service=input.dataset.fareService,vehicle=input.dataset.fareVehicle,field=input.dataset.fareField;if(!Number.isFinite(value)||value<0)throw new Error("सर्व दर शून्य किंवा त्यापेक्षा जास्त असावेत.");settings.rates[service][vehicle][field]=value;});
    settings.multipliers={outstation:Number(val("fareOutstationMultiplier")),roundTrip:Number(val("fareRoundTripMultiplier"))};
    settings.fees={scheduled:Number(val("fareScheduledFee")),loading:Number(val("fareLoadingFee")),unloading:Number(val("fareUnloadingFee"))};
-   if(Object.values(settings.multipliers).some(v=>!Number.isFinite(v)||v<1)||Object.values(settings.fees).some(v=>!Number.isFinite(v)||v<0))throw new Error("गुणक किमान 1 आणि शुल्क शून्य किंवा त्यापेक्षा जास्त असावे.");
-   settings.version=Number(current.version||0)+1;
-   settings.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
-   settings.updatedBy=user.uid;
-   await db.collection("fareSettings").doc("default").set(settings);
-   window.GV_CURRENT_FARE_SETTINGS=settings;
-   put("fareSettingsStatus","भाडे दर यशस्वीरित्या Save झाले. आवृत्ती "+settings.version+".");
+   if(Object.values(settings.multipliers).some(v=>!Number.isFinite(v)||v<1||v>10)||Object.values(settings.fees).some(v=>!Number.isFinite(v)||v<0||v>500000))throw new Error("गुणक 1 ते 10 आणि शुल्क 0 ते 500000 दरम्यान असावे.");
+   const workerAdmin=getWorkerAdminAdapter();
+   if(workerAdmin){const result=await workerAdmin.saveFareSettings(settings);window.GV_CURRENT_FARE_SETTINGS=result.settings;put("fareSettingsStatus","Worker API वर भाडे दर Save झाले. आवृत्ती "+result.settings.version+".");return;}
+   settings.version=Number(current.version||0)+1;settings.updatedAt=firebase.firestore.FieldValue.serverTimestamp();settings.updatedBy=user.uid;
+   await db.collection("fareSettings").doc("default").set(settings);window.GV_CURRENT_FARE_SETTINGS=settings;
+   put("fareSettingsStatus","Firestore वर भाडे दर Save झाले. आवृत्ती "+settings.version+".");
   }catch(e){put("fareSettingsStatus","दर Save झाले नाहीत: "+e.message);}
  }
  if(has("saveFareSettings"))byId("saveFareSettings").onclick=saveFareSettings;
@@ -382,6 +375,16 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
  }
  if(has("closeAdminBookingDetails"))byId("closeAdminBookingDetails").onclick=()=>{if(adminDetailsMap){adminDetailsMap.remove();adminDetailsMap=null;}byId("adminBookingDetails").classList.add("hidden");};
  if(has("allBookings"))byId("allBookings").addEventListener("click",e=>{const button=e.target.closest("[data-booking-details]");if(button)openAdminBookingDetails(button.dataset.bookingDetails);});
+ function renderAdminReports(summary){
+  const count=value=>Number.isFinite(Number(value))?Number(value):0;
+  const money=paise=>"₹"+(count(paise)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  put("reportTotalBookings",count(summary.totalBookings));put("reportCompleted",count(summary.completedBookings));
+  put("reportAccepted",count(summary.acceptedBookings)+count(summary.startedBookings));put("reportCancelled",count(summary.cancelledBookings));
+  put("reportOnline",count(summary.onlineDrivers));put("totalDrivers",count(summary.approvedDrivers));
+  put("reportPaidAmount",money(summary.paidAmountPaise));put("reportCommission",money(summary.commissionPaise));put("reportOwnerPayable",money(summary.ownerPayablePaise));
+  put("reportGoodsBookings",count(summary.goodsBookings));put("reportGoodsCompleted",count(summary.goodsCompleted));put("reportGoodsWeight",count(summary.goodsWeightKg).toLocaleString("en-IN")+" kg");
+  put("adminReportStatus","Worker API · सर्वकालीन D1 अहवाल. जमा पेमेंट आणि कमिशनमध्ये फक्त captured/paid पेमेंट मोजले आहेत.");
+ }
  async function loadAdmin(){
   if(!adminMode)return;
   try{
@@ -400,6 +403,9 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
    put("reportAccepted",docs.filter(d=>d.data().status==="accepted").length);
    put("reportCancelled",docs.filter(d=>d.data().status==="cancelled").length);
    put("reportOnline",approved.filter(d=>d.data().isOnline===true).length);
+     put("reportTotalBookings",docs.length);put("reportPaidAmount","—");put("reportCommission","—");put("reportOwnerPayable","—");
+     put("reportGoodsBookings",docs.filter(d=>(d.data().serviceType||d.data().service)==="goods").length);put("reportGoodsCompleted","—");put("reportGoodsWeight","—");
+     put("adminReportStatus","Firestore मोड: बुकिंग मोजणी उपलब्ध. प्रत्यक्ष जमा पेमेंट व कमिशनचे एकत्रित आकडे Worker API सुरू झाल्यावर उपलब्ध होतील.");
    const insights=window.GoVehicleSmartRecommendations?window.GoVehicleSmartRecommendations.buildAdminAnalytics(docs.map(d=>d.data()),approved.map(d=>d.data())):null;
    const insightBox=byId("adminSmartInsights");
    if(insightBox&&insights){
@@ -412,8 +418,8 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
    const workerAdmin=getWorkerAdminAdapter();
    if(workerAdmin){
     try{
-     const [workerBookings,applicationResult,driverResult]=await Promise.all([
-      workerAdmin.getBookings(),workerAdmin.getDriverApplications("pending"),workerAdmin.getDrivers()
+     const [workerBookings,applicationResult,driverResult,reportResult]=await Promise.all([
+      workerAdmin.getBookings(),workerAdmin.getDriverApplications("pending"),workerAdmin.getDrivers(),workerAdmin.getReports()
      ]);
      const workerDrivers=Array.isArray(driverResult.drivers)?driverResult.drivers:[];
      const workerApplications=Array.isArray(applicationResult.applications)?applicationResult.applications:[];
@@ -423,6 +429,7 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
      const approvedWorkerDrivers=workerDrivers.filter(driver=>driver.driverApproved===true);
      put("totalDrivers",approvedWorkerDrivers.length);
      put("reportOnline",approvedWorkerDrivers.filter(driver=>driver.isOnline===true).length);
+     renderAdminReports(reportResult.summary||{});
     }catch(workerError){
      const message="Worker API मधून Driver माहिती मिळाली नाही: "+workerError.message;
      byId("driverApplications").textContent=message;
