@@ -37,6 +37,9 @@ function dbFixture({ profiles = [], applications = [], bookings = [] } = {}) {
       };
       st.all = async () => {
         const v = st.values;
+        if (sql.includes('FROM users WHERE role = \'driver\'')) {
+          return {results:[...users.values()].filter(p=>p.role==='driver').slice(0,v[0]).map(p=>({uid:p.uid,email:p.email,role:p.role,driver_approved:p.driverApproved?1:0,is_online:p.isOnline?1:0,profile_json:JSON.stringify(p),created_at:now.toISOString(),updated_at:now.toISOString()}))};
+        }
         if (sql.includes('FROM driver_applications')) {
           const list=[...apps.values()].filter(a=>v[0]==null||a.status===v[0]).slice(0,v[1]);
           return {results:list.map(a=>({application_id:a.id,owner_uid:a.ownerUid,status:a.status,
@@ -186,4 +189,14 @@ test('trip start requires exact customer confirmation and completion requires St
   assert.equal(started.booking.status,'started');
   const completed=await call(db,'/api/bookings/b1/status','PATCH',{status:'completed'},driver);
   assert.equal(completed.booking.status,'completed');
+});
+
+test('Admin driver directory lists approved owner profiles and is not public',async()=>{
+  const db=dbFixture({profiles:[profile(driver.sub,'driver',true,true),profile(customer.sub)]});
+  await assert.rejects(call(db,'/api/admin/drivers','GET',null,customer),{status:403});
+  const result=await call(db,'/api/admin/drivers','GET',null,{...customer,admin:true});
+  assert.equal(result.drivers.length,1);
+  assert.equal(result.drivers[0].uid,driver.sub);
+  assert.equal(result.drivers[0].driverApproved,true);
+  assert.equal(result.drivers[0].isOnline,true);
 });
