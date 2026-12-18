@@ -205,7 +205,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
   }
 
   const bookingAction = url.pathname.match(new RegExp('^/api/bookings/([A-Za-z0-9_-]{1,128})/(accept|start-request|start-decision|start|status)$'));
-  if (bookingAction && method === 'POST' || bookingAction && method === 'PATCH') {
+  if (bookingAction && (method === 'POST' || method === 'PATCH')) {
     const [, bookingId, action] = bookingAction;
     if (action === 'start-decision') {
       const result = await repo.decideStartRequest({
