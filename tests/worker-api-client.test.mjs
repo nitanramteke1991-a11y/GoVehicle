@@ -147,3 +147,29 @@ test('Worker API encodes date range query parameters for Admin reports', async (
   await client.getAdminReports({ from: '2026-12-01', to: '2026-12-18' });
   assert.equal(capturedUrl, 'https://govehicle-api.example.workers.dev/api/admin/reports?from=2026-12-01&to=2026-12-18');
 });
+
+
+test('Worker API exposes customer route verification and Razorpay checkout endpoints', async () => {
+  const calls = [];
+  const client = createClient({
+    auth: { currentUser: { getIdToken: async () => 'firebase-id-token' } },
+    config: { enabled: true, baseUrl: 'https://govehicle-api.example.workers.dev' },
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return { ok: true, status: 200, json: async () => ({ verified: true, orderId: 'order-1' }) };
+    }
+  });
+  await client.verifyBookingRoute('booking-1');
+  await client.createPaymentOrder('booking-1');
+  await client.verifyPayment({ bookingId: 'booking-1', razorpay_order_id: 'order-1', razorpay_payment_id: 'pay-1', razorpay_signature: 'signature' });
+  assert.deepEqual(calls.map(call => [call.url, call.init.method]), [
+    ['https://govehicle-api.example.workers.dev/api/bookings/booking-1/verify-route', 'POST'],
+    ['https://govehicle-api.example.workers.dev/api/payments/create-order', 'POST'],
+    ['https://govehicle-api.example.workers.dev/api/payments/verify-payment', 'POST']
+  ]);
+  assert.deepEqual(JSON.parse(calls[0].init.body), {});
+  assert.deepEqual(JSON.parse(calls[1].init.body), { bookingId: 'booking-1' });
+  assert.deepEqual(JSON.parse(calls[2].init.body), {
+    bookingId: 'booking-1', razorpay_order_id: 'order-1', razorpay_payment_id: 'pay-1', razorpay_signature: 'signature'
+  });
+});
