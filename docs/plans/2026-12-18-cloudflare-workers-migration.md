@@ -230,3 +230,17 @@ Implemented on the same draft branch:
 - Added dynamic Worker route matching and HTTP method tests.
 
 Important remaining gate: newly created bookings have `route_distance_verified = 0`, so Razorpay order creation is intentionally blocked. The paid-only Driver booking feed and accept API will not serve these new bookings until a trusted route-distance provider is implemented and verified. Goods booking/fleet/delivery, GPS, SOS, share/return rides, browser portal rewiring, Firestore export/import, D1 creation, secrets, and deployment remain pending.
+
+
+## Goods fleet, delivery and latest GPS point progress
+
+Implemented on the same draft branch:
+- D1 migration `0005_goods_fleet_tracking.sql` adds Goods vehicle registry and one-latest-location-per-booking tables.
+- Approved Drivers can register/list their own Pickup, Mini Truck or Truck. New and resubmitted vehicle records remain Pending until an Admin custom-claim review; only Pending records can be approved/rejected. Owners can edit only their own Pending/Rejected records.
+- Customer vehicle discovery filters by Admin-approved vehicle, approved Online Driver owner, vehicle type and cargo capacity.
+- Goods booking creation verifies the selected vehicle against D1, checks cargo weight against registered capacity, and derives owner UID/vehicle details server-side. Client-supplied owner fields are not trusted.
+- Driver booking feed/atomic accept now supports Goods only for the exact approved vehicle owned by the signed-in approved Online Driver.
+- Driver GPS update is allowed only for their own assigned Started Ride/Goods trip. Customer location read is scoped to their own Started booking. The database stores only the latest point per booking.
+- Goods delivery arrival is a Driver action; receipt confirmation and completion are customer-only.
+
+Important limitations remain: GPS backend APIs do not themselves create Android background tracking, map rendering, polling/realtime updates or location history. Vehicle document/photo verification is not included. New bookings remain route-unverified and unpaid; Razorpay order creation and paid-only Driver feed remain blocked until a trusted server-side route-distance provider is implemented. No D1 database, secrets, deployment, portal rewiring, Firestore import or data deletion has occurred.
