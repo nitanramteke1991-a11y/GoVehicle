@@ -162,6 +162,7 @@ test('translates dynamically inserted Customer, Driver and Admin UI nodes and at
       this.childNodes.push(node);
       return node;
     }
+    querySelector() { return null; }
     querySelectorAll() {
       const found = [];
       const visit = node => (node.childNodes || []).forEach(child => {
