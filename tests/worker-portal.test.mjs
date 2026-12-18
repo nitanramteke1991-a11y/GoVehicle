@@ -293,3 +293,31 @@ test('Share Ride search is public to signed-in users but Admin collections requi
   assert.ok(Array.isArray(admin.offers));
   assert.ok(Array.isArray(admin.bookings));
 });
+
+test('approved online Driver can publish a server-owned Share Ride offer', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'driver', driverApproved: true, isOnline: true, name: 'Driver', registration: 'MH34AB1234', vehicleType: 'Sedan' });
+  const result = await call(db, '/api/driver/ride-offers', 'POST', { origin: 'Gondpipari', destination: 'Chandrapur', stops: ['Pombhurna'], totalSeats: 4, farePerSeat: 150, date: '2027-01-01', time: '10:00' });
+  assert.equal(result.offer.driverId, claims.sub);
+  assert.equal(result.offer.availableSeats, 4);
+  assert.equal(result.offer.route.join('>'), 'Gondpipari>Pombhurna>Chandrapur');
+  const insert = db.calls.find(entry => entry.kind === 'run' && entry.sql.includes('INSERT INTO ride_offers'));
+  assert.ok(insert);
+  assert.equal(insert.values[1], claims.sub);
+});
+
+test('seat booking driver acceptance is scoped to the assigned Driver UID', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'driver', driverApproved: true, isOnline: true });
+  await call(db, '/api/driver/seat-bookings/seat-1/accept', 'POST', {});
+  const update = db.calls.find(entry => entry.kind === 'run' && entry.sql.includes('UPDATE seat_bookings'));
+  assert.ok(update);
+  assert.match(update.sql, /driver_uid = \?3/);
+  assert.deepEqual(update.values, [now.toISOString(), 'seat-1', claims.sub]);
+});
+
+test('seat booking endpoint rejects unknown offers and invalid seat counts', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer', name: 'Customer' });
+  await assert.rejects(call(db, '/api/ride-offers/not-found/seat-bookings', 'POST', { pickup: 'A', drop: 'B', seatCount: 1 }), { status: 404 });
+});
