@@ -30,3 +30,14 @@ test('three role-scoped adapters expose only their portal operations',()=>{
  assert.equal(typeof portals.admin.reviewGoodsVehicle,'function');
  assert.equal(portals.customer.reviewGoodsVehicle,undefined);
 });
+
+
+test('admin portal exposes booking detail with normalized booking fields',async()=>{
+ const client=new Proxy({isEnabled:()=>true,getAdminBookingDetails:async id=>({booking:{id,service:'goods',createdAt:{seconds:1000}},customer:{uid:'u1'},driver:null,driverApplication:null})},{});
+ const admin=api.createPortalAdapters(client).admin;
+ const detail=await admin.getBookingDetails('b1');
+ assert.equal(detail.booking.id,'b1');
+ assert.equal(detail.booking.serviceType,'goods');
+ assert.equal(detail.booking.createdAt,new Date(1000000).toISOString());
+ assert.equal(detail.customer.uid,'u1');
+});
