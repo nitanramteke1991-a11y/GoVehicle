@@ -10,7 +10,7 @@ const applicationInput = { name: 'Driver One', phone: '9876543210', registration
 function dbFixture({ profiles = [], applications = [], bookings = [] } = {}) {
   const users = new Map(profiles.map(p => [p.uid, structuredClone(p)]));
   const apps = new Map(applications.map(a => [a.id, structuredClone(a)]));
-  const rows = new Map(bookings.map(b => [b.id, structuredClone(b)]));
+  const rows = new Map(bookings.map(b => [b.id, { ...structuredClone(b), booking_json: JSON.stringify(b.booking || {}) }]));
   const result = changes => ({ meta: { changes } });
   const db = {
     users, apps, rows,
@@ -31,7 +31,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [] } = {}) {
             created_at:a.createdAt,reviewed_by:a.reviewedBy||null,reviewed_at:a.reviewedAt||null,rejection_reason:a.rejectionReason||null } : null;
         }
         if (sql.includes('FROM bookings WHERE id =')) {
-          const b = rows.get(v[0]); return b ? { ...b } : null;
+          const b = rows.get(v[0]); return b ? { ...b, booking_json: JSON.stringify(b.booking || {}) } : null;
         }
         return null;
       };
@@ -47,7 +47,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [] } = {}) {
           let list=[...rows.values()];
           if(sql.includes('owner_uid = ?1')) list=list.filter(b=>b.owner_uid===v[0]);
           if(sql.includes("status = 'pending'")) list=list.filter(b=>b.status==='pending'&&b.owner_uid==null&&b.payment_status==='paid');
-          return {results:list.slice(0,v[v.length-1]).map(b=>({...b}))};
+          return {results:list.slice(0,v[v.length-1]).map(b=>({...b, booking_json: JSON.stringify(b.booking || {})}))};
         }
         return {results:[]};
       };
