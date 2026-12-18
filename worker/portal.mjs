@@ -516,8 +516,14 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
       patch.phone = cleanString(input.phone, 10, 'मोबाईल नंबर');
       if (patch.phone && !/^\d{10}$/.test(patch.phone)) fail(400, 'मोबाईल नंबर 10 अंकी असावा.');
     }
-    for (const key of ['registration', 'vehicleType', 'capacity', 'emergencyContactName', 'emergencyContactPhone']) {
+    for (const key of ['registration', 'vehicleType', 'capacity', 'emergencyContactName']) {
       if (Object.hasOwn(input, key)) patch[key] = cleanString(input[key], key === 'registration' ? 20 : 100, key);
+    }
+    if (Object.hasOwn(input, 'emergencyContactPhone')) patch.emergencyContactPhone = cleanString(input.emergencyContactPhone, 10, 'Emergency Contact मोबाईल');
+    const emergencyName = Object.hasOwn(patch, 'emergencyContactName') ? patch.emergencyContactName : String(current.emergencyContactName || '');
+    const emergencyPhone = Object.hasOwn(patch, 'emergencyContactPhone') ? patch.emergencyContactPhone : String(current.emergencyContactPhone || '');
+    if ((emergencyName || emergencyPhone) && (emergencyName.length < 2 || !/^[0-9]{10}$/.test(emergencyPhone))) {
+      fail(400, 'Emergency Contact नाव आणि 10 अंकी मोबाईल नंबर दोन्ही योग्य भरा.');
     }
     const profile = await repo.updateUserProfile(uid, patch, now.toISOString());
     return { profile };
