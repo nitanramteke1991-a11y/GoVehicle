@@ -1,6 +1,6 @@
 # Portal Firestore inventory and Worker API migration contract
 
-Status: inventory completed from the current portal source on the migration branch. The contract module describes target API routes; except for the existing payment endpoints, these routes are **not implemented or live yet**.
+Status: source inventory completed. The migration branch contains the initial profile/fare/customer-booking API slice plus Driver application review, Driver availability, eligible booking feed/claim, and passenger trip lifecycle APIs. These are branch-only Worker handlers; they are not live and the browser portals are not yet switched to them.
 
 ## Safety rules
 
@@ -77,3 +77,29 @@ D1 migration `0003_portal_profiles_and_route_gate.sql` adds user profiles and a 
 Goods bookings are deliberately rejected for now until the D1 goods-vehicle registry and approved owner matching are implemented. This prevents a client from assigning a forged `goodsVehicleOwnerUid`. Driver application review, driver availability, trip assignment/state transitions, goods fleet/delivery, GPS, share/return rides, SOS, portal rewiring, and Firestore import/export remain pending.
 
 These endpoints are implemented only on the draft migration branch. The existing GitHub Pages portals still use their current Firestore code and have not been switched to these APIs. No D1 database, secrets, or Cloudflare deployment has been created.
+
+
+## Driver approval and passenger trip API slice (branch only)
+
+D1 migration `0004_driver_workflow.sql` adds `driver_applications`, status indexes, a one-pending-application-per-user unique index, and a driver booking index.
+
+Implemented authenticated routes:
+- `POST /api/driver/application`: submit an owner-linked application from a Customer profile (or unapproved legacy Driver profile). The applicant cannot set approval, role, or online state. Only one pending application is allowed; rejected applicants may submit a fresh application.
+- `GET /api/driver/application`: read own latest application and approval state.
+- `GET /api/admin/driver-applications?status=pending|approved|rejected|all`: Admin custom-claim-only review queue.
+- `POST /api/admin/driver-applications/:applicationId/review`: Admin-only approval/rejection. D1 batch updates the pending application and, only on approval, promotes the existing user profile to approved Driver and forces Offline. Stale review attempts are rejected.
+- `PATCH /api/driver/availability`: approved Driver only; explicitly set Online/Offline.
+- `GET /api/bookings/available`: approved Online Driver only; returns paid, pending, unassigned passenger ride bookings (Goods remains excluded).
+- `GET /api/bookings/assigned`: approved Driver's own assigned bookings.
+- `POST /api/bookings/:bookingId/accept`: atomic claim of a paid pending ride by an approved Online Driver; only one driver can claim.
+- `POST /api/bookings/:bookingId/start-request`: assigned approved Driver creates a fresh customer-confirmable start request.
+- `POST /api/bookings/:bookingId/start-decision`: only the booking customer can confirm/decline the exact current request.
+- `POST /api/bookings/:bookingId/start`: assigned Driver may start only after the customer's confirmation.
+- `PATCH /api/bookings/:bookingId/status`: assigned Driver may complete a started passenger ride only.
+
+Safety/coverage boundaries:
+- These handlers require Firebase ID token verification at the Worker edge and D1 profile/ownership checks.
+- Admin review uses only the verified Firebase custom claim `admin: true`; email matching is not used.
+- Booking claim excludes unpaid records and Goods records. Current booking creation leaves route distance unverified, so Razorpay order creation remains blocked until a trusted route provider is added. Therefore the new paid-only driver feed is intentionally not usable for newly created bookings until that route/payment gate is completed.
+- Goods fleet registration, vehicle review, Goods booking, delivery arrival/receipt confirmation, GPS updates, share/return rides, SOS, portal Firestore rewiring, and Firestore import/export are still pending.
+- No D1 database has been created, no secrets configured, no Cloudflare Worker deployed, and no Firestore data modified.
