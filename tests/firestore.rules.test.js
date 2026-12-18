@@ -322,3 +322,209 @@ test('only a started trip may publish driver GPS, and completed trips cannot kee
   await assertSucceeds(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), locationUpdate));
   await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-completed'), locationUpdate));
 });
+
+
+test('assigned approved driver may create a unique customer start request', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookings', 'assigned-accepted'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
+  });
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(driver, 'bookings', 'assigned-accepted'), {
+    startRequestId: 'a'.repeat(32),
+    startRequestAt: serverTimestamp(),
+    startRequestBy: 'driver-online',
+    customerStartDecision: 'pending',
+  }));
+});
+
+test('only the booking customer may confirm or decline the current pending request', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const id of ['confirm-start', 'decline-start']) {
+      await setDoc(doc(db, 'bookings', id), {
+        customerId: 'customer-1', customerEmail: 'customer@example.com',
+        status: 'accepted', assignedDriverId: 'driver-online',
+        startRequestId: id === 'confirm-start' ? 'b'.repeat(32) : 'c'.repeat(32),
+        startRequestAt: Timestamp.now(), startRequestBy: 'driver-online',
+        customerStartDecision: 'pending',
+      });
+    }
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const other = env.authenticatedContext('other-customer', { email: 'other@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(customer, 'bookings', 'confirm-start'), {
+    customerStartDecision: 'confirmed', customerStartRespondedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(customer, 'bookings', 'decline-start'), {
+    customerStartDecision: 'declined', customerStartRespondedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(other, 'bookings', 'confirm-start'), {
+    customerStartDecision: 'confirmed', customerStartRespondedAt: serverTimestamp(),
+  }));
+});
+
+test('driver cannot self-confirm or start a trip without customer confirmation', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookings', 'assigned-accepted'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
+  });
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertFails(updateDoc(doc(driver, 'bookings', 'assigned-accepted'), {
+    status: 'started', updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(driver, 'bookings', 'assigned-accepted'), {
+    startRequestId: 'd'.repeat(32), startRequestAt: serverTimestamp(),
+    startRequestBy: 'driver-online', customerStartDecision: 'confirmed',
+  }));
+});
+
+test('only the assigned driver may start after a matching customer confirmation', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookings', 'confirmed-start'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      startRequestId: 'e'.repeat(32), startRequestAt: Timestamp.now(),
+      startRequestBy: 'driver-online', customerStartDecision: 'confirmed',
+      customerStartRespondedAt: Timestamp.now(),
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
+  });
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(driver, 'bookings', 'confirmed-start'), {
+    status: 'started', startedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+});
+
+test('stale, declined, cancelled, or reassigned start requests cannot authorize a trip', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const common = {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      assignedDriverId: 'driver-online', startRequestId: 'f'.repeat(32),
+      startRequestAt: Timestamp.now(), startRequestBy: 'driver-online',
+      customerStartDecision: 'confirmed', customerStartRespondedAt: Timestamp.now(),
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    };
+    await setDoc(doc(db, 'bookings', 'declined-start'), { ...common, status: 'accepted', customerStartDecision: 'declined' });
+    await setDoc(doc(db, 'bookings', 'cancelled-start'), { ...common, status: 'cancelled' });
+    await setDoc(doc(db, 'bookings', 'reassigned-start'), { ...common, status: 'accepted', assignedDriverId: 'driver-offline' });
+  });
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  for (const id of ['declined-start', 'cancelled-start', 'reassigned-start']) {
+    await assertFails(updateDoc(doc(driver, 'bookings', id), {
+      status: 'started', startedAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+  }
+});
+
+
+test('only Admin can read SOS alerts', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'sosAlerts', 'sos-private'), {
+      ownerUid: 'customer-1', userRole: 'customer', contactName: 'Emergency Contact',
+      contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(),
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertFails(getDoc(doc(customer, 'sosAlerts', 'sos-private')));
+  await assertFails(getDoc(doc(driver, 'sosAlerts', 'sos-private')));
+  await assertSucceeds(getDoc(doc(admin, 'sosAlerts', 'sos-private')));
+});
+
+test('users cannot change another account emergency contact profile fields', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'customer-1'), {
+      uid: 'customer-1', email: 'customer@example.com', role: 'customer',
+      emergencyContactName: 'Family', emergencyContactPhone: '9876543210',
+    });
+  });
+  const other = env.authenticatedContext('other-user', { email: 'other@example.com' }).firestore();
+  await assertFails(updateDoc(doc(other, 'users', 'customer-1'), {
+    emergencyContactName: 'Changed', emergencyContactPhone: '9123456780',
+  }));
+});
+
+
+test('another or unapproved driver cannot create a start request for an assigned booking', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'bookings', 'assigned-accepted'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
+    await setDoc(doc(db, 'users', 'unapproved-driver'), {
+      uid: 'unapproved-driver', email: 'unapproved@example.com',
+      role: 'driver', driverApproved: false, isOnline: true,
+    });
+  });
+  const otherApproved = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  const unapproved = env.authenticatedContext('unapproved-driver', { email: 'unapproved@example.com' }).firestore();
+  const request = {
+    startRequestId: '1'.repeat(32), startRequestAt: serverTimestamp(),
+    startRequestBy: 'driver-offline', customerStartDecision: 'pending',
+    customerStartRespondedAt: null,
+  };
+  await assertFails(updateDoc(doc(otherApproved, 'bookings', 'assigned-accepted'), request));
+  await assertFails(updateDoc(doc(unapproved, 'bookings', 'assigned-accepted'), {
+    ...request, startRequestBy: 'unapproved-driver',
+  }));
+});
+
+test('customer and Admin cannot bypass the approved trip-start transition', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookings', 'accepted-no-start'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  const directStart = { status: 'started', startedAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  await assertFails(updateDoc(doc(customer, 'bookings', 'accepted-no-start'), directStart));
+  await assertFails(updateDoc(doc(admin, 'bookings', 'accepted-no-start'), directStart));
+});
+
+test('customer approval cannot change booking route or start the trip directly', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookings', 'customer-confirm-only'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      startRequestId: '2'.repeat(32), startRequestAt: Timestamp.now(),
+      startRequestBy: 'driver-online', customerStartDecision: 'pending',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(updateDoc(doc(customer, 'bookings', 'customer-confirm-only'), {
+    customerStartDecision: 'confirmed', customerStartRespondedAt: serverTimestamp(),
+    status: 'started', pickup: 'Other place',
+  }));
+});
+
+
+test('Admin cannot forge customer approval or create a trip start request', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookings', 'admin-cannot-approve'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      startRequestId: '3'.repeat(32), startRequestAt: Timestamp.now(),
+      startRequestBy: 'driver-online', customerStartDecision: 'pending',
+      pickup: 'Gondpipari', drop: 'Chandrapur',
+    });
+  });
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertFails(updateDoc(doc(admin, 'bookings', 'admin-cannot-approve'), {
+    customerStartDecision: 'confirmed', customerStartRespondedAt: serverTimestamp(),
+  }));
+});

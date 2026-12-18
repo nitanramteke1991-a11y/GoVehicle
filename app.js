@@ -1,6 +1,6 @@
 (function(){
  const byId=id=>document.getElementById(id), has=id=>!!byId(id), put=(id,v)=>{if(has(id))byId(id).textContent=v}, val=id=>has(id)?byId(id).value.trim():"";
- let auth=null,db=null,user=null,map=null,marker=null,routeLine=null,trackingMap=null,trackingMarker=null,trackingRouteLine=null,trackingDestinationMarker=null,trackingRouteOrigin=null,trackingRouteUpdatedAt=0,trackingRouteRequest=0,customerUnsub=null,driverPendingUnsub=null,driverWatchId=null,routeInfo=null,adminMode=false;
+ let auth=null,db=null,user=null,map=null,marker=null,routeLine=null,trackingMap=null,trackingMarker=null,trackingRouteLine=null,trackingDestinationMarker=null,trackingRouteOrigin=null,trackingRouteUpdatedAt=0,trackingRouteRequest=0,customerUnsub=null,driverPendingUnsub=null,driverTripsUnsub=null,driverWatchId=null,driverProfileCache={},routeInfo=null,adminMode=false;
  const testMode=window.GV_ENVIRONMENT==="test";
  const ready=window.GV_FIREBASE_READY&&window.firebase;
  const envBanner=byId("environmentBanner");
@@ -13,8 +13,57 @@
  function fmt(t){if(!t)return "";try{return t.toDate?t.toDate().toLocaleString("mr-IN"):new Date(t).toLocaleString("mr-IN")}catch(e){return "";}}
  function need(){if(!ready||!auth||!db){status("authStatus","Firebase जोडलेले नाही. firebase-config.js मध्ये GoVehicle Firebase Web App config भरा.");return false;}return true;}
  const pageRole=has("saveVehicle")?"driver":has("book")?"customer":"admin";
+ let currentShareContext=null;
+ function openShareEditor(eventType,booking={},recipientRole="",channel="",location=null){
+  const helper=window.GoVehicleMessageSharing,dialog=byId("gvShareDialog");
+  if(!helper||!dialog){status("gvShareStatus","संदेश शेअर मॉड्यूल उपलब्ध नाही.");return;}
+  const languageApi=window.GoVehicleLanguage;
+  let language="mr";
+  try{if(languageApi)language=languageApi.getPreferredLanguage([navigator.language],window.localStorage)||"mr";}catch(_){}
+  currentShareContext={eventType,booking:booking||{},recipientRole,location};
+  const phone=byId("gvSharePhone");
+  const defaultPhone=recipientRole==="Emergency Contact"?booking.contactPhone:recipientRole==="ग्राहक"?booking.customerPhone:"";
+  if(phone)phone.value=defaultPhone||"";
+  const locationOption=byId("gvShareLocationOption"),includeLocation=byId("gvShareIncludeLocation");
+  if(locationOption)locationOption.hidden=eventType!=="sos"||!helper.isValidLocation(location);
+  if(includeLocation)includeLocation.checked=false;
+  const message=helper.buildShareMessage({eventType,language,booking,recipientRole,location,includeLocation:false});
+  if(byId("gvShareMessage"))byId("gvShareMessage").value=message;
+  put("gvShareStatus",channel==="sms"?"SMS संदेश तपासा; उघडल्यानंतर SMS ॲपमध्ये Send दाबा.":channel==="whatsapp"?"WhatsApp संदेश तपासा; उघडल्यानंतर WhatsApp मध्ये Send दाबा.":"संदेश तपासून संबंधित ॲपमधून Send करा.");
+  if(dialog.open&&typeof dialog.close==="function")dialog.close();if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","open");
+  if(byId("gvShareMessage"))byId("gvShareMessage").focus();
+ }
+ window.GoVehicleOpenShareEditor=openShareEditor;
+ function renderShareButton(bookingId,eventType,label){
+  return '<button class="btn secondary" type="button" data-share-event="'+esc(eventType)+'" data-share-booking-id="'+esc(bookingId)+'">'+esc(languageText(label))+'</button>';
+ }
+ if(has("gvShareIncludeLocation"))byId("gvShareIncludeLocation").onchange=()=>{
+  if(!currentShareContext||currentShareContext.eventType!=="sos")return;
+  const helper=window.GoVehicleMessageSharing,area=byId("gvShareMessage"),checked=byId("gvShareIncludeLocation").checked;
+  if(!helper||!area)return;
+  const url=helper.buildLocationUrl(currentShareContext.location);
+  const lines=area.value.split("\n").filter(line=>!line.startsWith("लोकेशन: ")&&!line.startsWith("Location: "));
+  if(checked&&url)lines.push("लोकेशन: "+url);
+  area.value=lines.join("\n");
+ };
+ if(has("gvShareSms"))byId("gvShareSms").onclick=()=>{
+  try{const helper=window.GoVehicleMessageSharing,url=helper.buildSmsIntent(val("gvSharePhone"),val("gvShareMessage"));put("gvShareStatus","SMS composer उघडत आहे. SMS ॲपमध्ये संदेश तपासून Send दाबा.");window.location.href=url;}
+  catch(e){put("gvShareStatus","SMS उघडता आले नाही: "+e.message+" संदेश Copy करून वापरा.");}
+ };
+ if(has("gvShareWhatsApp"))byId("gvShareWhatsApp").onclick=()=>{
+  try{const helper=window.GoVehicleMessageSharing,url=helper.buildWhatsAppIntent(val("gvSharePhone"),val("gvShareMessage"));const opened=window.open(url,"_blank");if(!opened)put("gvShareStatus","WhatsApp विंडो उघडली नाही. संदेश Copy करून WhatsApp मध्ये पेस्ट करा.");else{opened.opener=null;put("gvShareStatus","WhatsApp उघडत आहे. संदेश तपासून WhatsApp मध्ये Send दाबा.");}}
+  catch(e){put("gvShareStatus","WhatsApp उघडता आले नाही: "+e.message+" संदेश Copy करून वापरा.");}
+ };
+ if(has("gvShareCopy"))byId("gvShareCopy").onclick=async()=>{
+  const area=byId("gvShareMessage");if(!area)return;
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(area.value);put("gvShareStatus","संदेश Copy झाला. संबंधित ॲपमध्ये पेस्ट करून Send करा.");}
+   else{area.focus();area.select();put("gvShareStatus","संदेश निवडला आहे. Copy करून संबंधित ॲपमध्ये पेस्ट करा.");}}
+  catch(_){area.focus();area.select();put("gvShareStatus","संदेश निवडला आहे. Copy करून संबंधित ॲपमध्ये पेस्ट करा.");}
+ };
+ if(has("gvShareClose"))byId("gvShareClose").onclick=()=>{const dialog=byId("gvShareDialog");if(dialog&&typeof dialog.close==="function")dialog.close();else if(dialog)dialog.removeAttribute("open");};
+
   async function googleLogin(){if(!need())return;try{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);const result=await auth.signInWithPopup(provider);if(result&&result.user){user=result.user;}}catch(e){console.error("Google sign-in:",e);status("authStatus","Google Login अयशस्वी ("+(e.code||"unknown")+"): "+e.message);}}
- async function logout(){if(driverWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(driverWatchId);driverWatchId=null;}if(customerUnsub){customerUnsub();customerUnsub=null;}if(driverPendingUnsub){driverPendingUnsub();driverPendingUnsub=null;}if(auth)try{await auth.signOut()}catch(e){}}
+ async function logout(){if(driverWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(driverWatchId);driverWatchId=null;}if(customerUnsub){customerUnsub();customerUnsub=null;}if(driverPendingUnsub){driverPendingUnsub();driverPendingUnsub=null;}if(driverTripsUnsub){driverTripsUnsub();driverTripsUnsub=null;}if(auth)try{await auth.signOut()}catch(e){}}
  if(has("googleLogin"))byId("googleLogin").onclick=googleLogin;if(has("logout"))byId("logout").onclick=logout;
  if(auth)auth.onAuthStateChanged(async u=>{user=u;if(!u){status("authStatus","Google खात्याने लॉगिन करा.");if(has("adminPanel"))byId("adminPanel").classList.add("hidden");return;}try{if(pageRole!=="admin"){const ref=db.collection("users").doc(u.uid);let profile=await ref.get();if(!profile.exists){await ref.set({uid:u.uid,email:u.email,role:"customer",name:u.displayName||"",phone:"",createdAt:firebase.firestore.FieldValue.serverTimestamp()});profile=await ref.get();}const profileData=profile.data()||{};const decision=window.GoVehicleDriverApplication.getPortalProfileDecision(profileData,pageRole);if(!decision.allowed){status("authStatus",decision.reason==="legacy-unapproved"?"हे जुने Driver खाते Admin पडताळणीपर्यंत बंद आहे.":"या Gmail प्रोफाइलला या पोर्टलचा प्रवेश नाही.");return;}if(pageRole==="customer"){if(has("customerName"))byId("customerName").value=profileData.name||u.displayName||"";if(has("customerPhone"))byId("customerPhone").value=profileData.phone||"";}}status("authStatus","Google Login यशस्वी: "+(u.email||u.uid));if(has("customerProfile"))put("customerProfile",(u.displayName||"ग्राहक")+" · "+(u.email||"")+" · खाते सक्रिय");if(has("driverProfile"))put("driverProfile",(u.displayName||"वाहनमालक")+" · "+(u.email||"")+" · Partner खाते");if(has("myBookings"))loadCustomer();if(has("availableBookings"))loadDriver();if(has("adminPanel"))checkAdmin();}catch(e){status("authStatus","प्रोफाइल तयार/वाचता आले नाही: "+e.message);}});
  // Customer app
@@ -76,7 +125,17 @@ put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे व
   }catch(e){status("bookingStatus","बुकिंग सेव्ह झाली नाही: "+e.message);}
   finally{button.disabled=false;button.textContent="बुकिंग विनंती पाठवा";}
  };
- async function loadCustomer(){if(!db||!user)return;if(customerUnsub)customerUnsub();customerUnsub=db.collection("bookings").where("customerId","==",user.uid).onSnapshot(snap=>{const box=byId("myBookings"),recent=snap.docs.slice().sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));const markup=snap.empty?"अजून बुकिंग नाही.":recent.map(d=>{const x=d.data(),meta=window.GoVehicleBookingModel.getBookingDisplayDetails(x),serviceLabel=meta.serviceType==="goods"?"मालवाहतूक":"प्रवासी राईड",tripLabel=meta.tripType==="outstation"?"Outstation":"Local",scheduleLabel=meta.bookingMode==="scheduled"?"Scheduled: "+fmt(x.scheduleAt):"Book Now";return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+(x.bookingPurpose==="return_ride"?"↩️ परतीचा प्रवास · ":"")+serviceLabel+" · "+tripLabel+" · "+esc(x.vehicle||"")+'</p><p>'+esc(x.date||"")+' '+esc(x.time||"")+' · '+esc(scheduleLabel)+'</p>'+(meta.tripPlan==="round_trip"?"<p>परतीची तारीख: "+esc(fmt(x.returnAt))+"</p>":"")+(meta.stops.length?"<p>मधली ठिकाणे: "+esc(meta.stops.join(" → "))+"</p>":"")+(meta.serviceType==="goods"&&x.goodsDetails?"<p>माल: "+esc(x.goodsDetails.category)+" · "+esc(x.goodsDetails.weight)+"</p>":"")+(Number.isFinite(Number(x.estimatedFare))?'<p><strong>अंदाजे भाडे: ₹'+esc(x.estimatedFare)+'</strong></p>':'')+'<span class="tag">'+esc(x.status)+'</span>'+(x.distanceKm?'<p>अंतर '+esc(x.distanceKm)+' km</p>':'')+'</div>'}).join("");if(box)box.innerHTML=markup;if(has("homeBookings"))byId("homeBookings").innerHTML=snap.empty?"अजून बुकिंग नाही.":recent.slice(0,2).map(d=>'<div class="item"><b>'+esc(d.data().pickup)+' → '+esc(d.data().drop)+'</b><p>'+esc(d.data().service)+' · '+esc(d.data().vehicle)+' · '+esc(d.data().status)+'</p></div>').join("");renderCustomerLive(recent);},e=>status("bookingStatus","बुकिंग वाचता आली नाही: "+e.message));}
+   function renderCustomerStartRequest(bookingId,booking){
+   const helper=window.GoVehicleTripStartConfirmation;
+   if(booking.status==="started")return '<p class="status" aria-live="polite">प्रवास सुरू झाला आहे.</p>';
+   if(!helper)return "";
+   const state=helper.getTripStartViewState(booking,user.uid,"customer");
+   if(state==="customer-pending")return '<section class="notice" aria-live="polite"><strong>Driver ने Trip Start करण्याची विनंती केली आहे.</strong><p>तुम्ही मंजुरी दिल्यानंतरच Driver Trip सुरू करू शकेल.</p><div class="toolbar"><button class="btn" data-start-decision="confirmed" data-booking-id="'+esc(bookingId)+'" data-request-id="'+esc(booking.startRequestId)+'">Trip Start ला मंजुरी द्या</button><button class="btn secondary" data-start-decision="declined" data-booking-id="'+esc(bookingId)+'" data-request-id="'+esc(booking.startRequestId)+'">आत्ता नको</button></div></section>';
+   if(state==="driver-waiting"&&booking.customerStartDecision==="confirmed")return '<p class="status" aria-live="polite">तुम्ही मंजुरी दिली आहे. Driver ने Start Trip दाबल्यानंतरच प्रवास सुरू होईल.</p>';
+   if(state==="declined")return '<p class="status" aria-live="polite">तुम्ही Trip Start विनंती नाकारली आहे.</p>';
+   return "";
+  }
+async function loadCustomer(){if(!db||!user)return;if(customerUnsub)customerUnsub();customerUnsub=db.collection("bookings").where("customerId","==",user.uid).onSnapshot(snap=>{const box=byId("myBookings"),recent=snap.docs.slice().sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));const markup=snap.empty?"अजून बुकिंग नाही.":recent.map(d=>{const x=d.data(),meta=window.GoVehicleBookingModel.getBookingDisplayDetails(x),serviceLabel=meta.serviceType==="goods"?"मालवाहतूक":"प्रवासी राईड",tripLabel=meta.tripType==="outstation"?"Outstation":"Local",scheduleLabel=meta.bookingMode==="scheduled"?"Scheduled: "+fmt(x.scheduleAt):"Book Now";return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+(x.bookingPurpose==="return_ride"?"↩️ परतीचा प्रवास · ":"")+serviceLabel+" · "+tripLabel+" · "+esc(x.vehicle||"")+'</p><p>'+esc(x.date||"")+' '+esc(x.time||"")+' · '+esc(scheduleLabel)+'</p>'+(meta.tripPlan==="round_trip"?"<p>परतीची तारीख: "+esc(fmt(x.returnAt))+"</p>":"")+(meta.stops.length?"<p>मधली ठिकाणे: "+esc(meta.stops.join(" → "))+"</p>":"")+(meta.serviceType==="goods"&&x.goodsDetails?"<p>माल: "+esc(x.goodsDetails.category)+" · "+esc(x.goodsDetails.weight)+"</p>":"")+(Number.isFinite(Number(x.estimatedFare))?'<p><strong>अंदाजे भाडे: ₹'+esc(x.estimatedFare)+'</strong></p>':'')+'<span class="tag">'+esc(x.status)+'</span>'+renderCustomerStartRequest(d.id,x)+renderShareButton(d.id,"booking-confirmation","बुकिंग माहिती शेअर करा")+(x.status==="started"||x.status==="completed"?renderShareButton(d.id,"trip-status","प्रवास स्थिती शेअर करा"):"")+(x.distanceKm?'<p>अंतर '+esc(x.distanceKm)+' km</p>':'')+'</div>'}).join("");if(box){box.innerHTML=markup;box.querySelectorAll("[data-start-decision]").forEach(button=>button.onclick=()=>{button.disabled=true;respondTripStart(button.dataset.bookingId,button.dataset.startDecision,button.dataset.requestId);});box.querySelectorAll("[data-share-event]").forEach(button=>button.onclick=()=>{const item=recent.find(row=>row.id===button.dataset.shareBookingId);if(item)openShareEditor(button.dataset.shareEvent,item.data(),"परिचित");});}if(has("homeBookings"))byId("homeBookings").innerHTML=snap.empty?"अजून बुकिंग नाही.":recent.slice(0,2).map(d=>'<div class="item"><b>'+esc(d.data().pickup)+' → '+esc(d.data().drop)+'</b><p>'+esc(d.data().service)+' · '+esc(d.data().vehicle)+' · '+esc(d.data().status)+'</p></div>').join("");renderCustomerLive(recent);},e=>status("bookingStatus","बुकिंग वाचता आली नाही: "+e.message));}
  function clearCustomerRoute(){trackingRouteRequest++;trackingRouteOrigin=null;trackingRouteUpdatedAt=0;if(trackingMap){if(trackingRouteLine)trackingMap.removeLayer(trackingRouteLine);if(trackingDestinationMarker)trackingMap.removeLayer(trackingDestinationMarker);}trackingRouteLine=null;trackingDestinationMarker=null;put("liveTrackingDetails","");}
  async function refreshCustomerRoute(bookingId,loc,destination){
   if(!window.GoVehicleLiveTracking||!destination||!Number.isFinite(Number(destination.lat))||!Number.isFinite(Number(destination.lon)))return;
@@ -108,12 +167,90 @@ put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे व
  function stopDriverLocation(message="Live Location बंद."){if(driverWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(driverWatchId);driverWatchId=null;}put("driverLocationStatus",message);}
  function startDriverLocation(){if(!navigator.geolocation){put("driverLocationStatus","या डिव्हाइसवर GPS उपलब्ध नाही.");return;}if(driverWatchId!==null)return;put("driverLocationStatus","Trip सुरू झाली आहे · GPS परवानगीची वाट पाहत आहे…");driverWatchId=navigator.geolocation.watchPosition(async p=>{const loc={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:Math.round(p.coords.accuracy)};try{const active=await db.collection("bookings").where("assignedDriverId","==",user.uid).get();const started=active.docs.filter(d=>d.data().status==="started");if(!started.length){stopDriverLocation("सध्या सुरू असलेली ट्रिप नाही · GPS बंद.");return;}await Promise.all(started.map(d=>d.ref.update({driverLocation:loc,driverLocationUpdatedAt:firebase.firestore.FieldValue.serverTimestamp()})));put("driverLocationStatus","Live Location शेअर होत आहे · Accuracy "+loc.accuracy+" m");}catch(e){put("driverLocationStatus","लोकेशन सेव्ह झाले नाही: "+e.message);}},e=>{driverWatchId=null;put("driverLocationStatus","GPS Error: "+e.message);},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
  if(has("setOnline"))byId("setOnline").onclick=()=>online(true);if(has("setOffline"))byId("setOffline").onclick=()=>online(false);
- async function loadDriver(){if(!db||!user)return;try{const profile=await db.collection("users").doc(user.uid).get(),p=profile.exists?profile.data():{},apps=await db.collection("driverApplications").where("ownerUid","==",user.uid).get(),latest=apps.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0))[0],access=window.GoVehicleDriverApplication.getDriverAccessState(p,latest?latest.data():null);if(has("saveVehicle")){const vehicle=window.GoVehicleDriverApplication.getVehicleFormValues(p,latest?latest.data():null);["name","phone","registration","capacity"].forEach(id=>{if(byId(id))byId(id).value=vehicle[id];});if(byId("vehicleType")&&vehicle.vehicleType){byId("vehicleType").value=vehicle.vehicleType;}}if(!access.approved){const messages={pending:"Driver अर्ज प्रलंबित आहे. Admin मंजुरीनंतर बुकिंग सुरू होईल.",rejected:"Driver अर्ज नाकारला आहे."+(latest&&latest.data().rejectionReason?" कारण: "+latest.data().rejectionReason:" Admin शी संपर्क साधा."),not_applied:"वाहन तपशील भरून Driver अर्ज पाठवा."};put("driverApplicationStatus",messages[access.status]||"Admin मंजुरी आवश्यक आहे.");["setOnline","setOffline"].forEach(id=>{if(has(id))byId(id).disabled=true;});put("availableCount","0");put("myTripCount","0");if(has("availableBookings"))byId("availableBookings").textContent="Admin मंजुरी मिळेपर्यंत बुकिंग उपलब्ध नाही.";if(has("myTrips"))byId("myTrips").textContent="मंजुरीनंतर तुमच्या ट्रिप येथे दिसतील.";return;}put("driverApplicationStatus","तुमचे Driver खाते मंजूर आहे.");["setOnline","setOffline"].forEach(id=>{if(has(id))byId(id).disabled=false;});const isOnline=p.isOnline===true;const [pending,mine]=await Promise.all([isOnline?db.collection("bookings").where("status","==","pending").get():Promise.resolve({docs:[],size:0,empty:true}),db.collection("bookings").where("assignedDriverId","==",user.uid).get()]);put("availableCount",pending.size);put("myTripCount",mine.size);const smartBox=byId("driverSmartSuggestions");if(smartBox){if(!isOnline)smartBox.textContent=languageText("driverOffline");else if(window.GoVehicleSmartRecommendations){const suggestions=window.GoVehicleSmartRecommendations.rankDriverBookings(pending.docs.map(d=>({id:d.id,...d.data()})),p);smartBox.innerHTML=suggestions.length?suggestions.slice(0,3).map(x=>'<div class="item"><h3>'+esc(x.pickup||"")+' → '+esc(x.drop||"")+'</h3><p>'+esc(x.vehicle||"")+' · '+esc(x.service||"ride")+' · '+esc(x.date||"आत्ताच")+'</p>'+(Number.isFinite(Number(x.estimatedFare))?'<p><strong>अंदाजित भाडे: ₹'+esc(x.estimatedFare)+'</strong></p>':'')+'</div>').join(""):languageText("noMatchingBookings");}}byId("availableBookings").innerHTML=!isOnline?"बुकिंग पाहण्यासाठी आधी Online व्हा.":pending.empty?"सध्या नवीन बुकिंग नाही.":pending.docs.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+esc(x.service)+' · '+esc(x.vehicle)+' · '+esc(x.date||"")+'</p><button class="btn" data-accept="'+d.id+'">बुकिंग स्वीकारा</button></div>'}).join("");byId("myTrips").innerHTML=mine.empty?"अजून ट्रिप नाही.":mine.docs.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+esc(x.customerEmail||"ग्राहक")+'</p><span class="tag">'+esc(x.status)+'</span>'+(x.status==="accepted"?'<div class="toolbar" style="margin-top:8px"><button class="btn secondary" data-trip="'+d.id+'" data-status="started">Trip सुरू</button></div>':x.status==="started"?'<div class="toolbar" style="margin-top:8px"><button class="btn secondary" data-trip="'+d.id+'" data-status="completed">पूर्ण</button></div>':'<p class="muted">ट्रिप पूर्ण झाली.</p>')+'</div>'}).join("");if(mine.docs.some(d=>d.data().status==="started"))startDriverLocation();else if(driverWatchId!==null)stopDriverLocation("सध्या सुरू असलेली ट्रिप नाही · GPS बंद.");document.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>accept(b.dataset.accept));document.querySelectorAll("[data-trip]").forEach(b=>b.onclick=()=>updateTrip(b.dataset.trip,b.dataset.status));if(isOnline)watchDriverPendingBookings();else stopWatchingDriverPendingBookings();}catch(e){status("authStatus","बुकिंग लोड होत नाही: "+e.message);}}
+   function renderDriverTripCard(doc){
+   const x=doc.data(),helper=window.GoVehicleTripStartConfirmation;
+   let action='<p class="muted">ट्रिप पूर्ण झाली.</p>';
+   if(x.status==="accepted"&&helper){
+    const state=helper.getTripStartViewState(x,user.uid,"driver");
+    if(state==="driver-can-request"||state==="declined")action='<button class="btn secondary" data-request-start="'+esc(doc.id)+'">'+(state==="declined"?"ग्राहकाकडे पुन्हा मंजुरी मागा":"ग्राहकाकडे Trip Start मंजुरी मागा")+'</button>';
+    else if(state==="driver-waiting")action='<p class="status" aria-live="polite">ग्राहकाच्या मंजुरीची प्रतीक्षा आहे. ग्राहकाने उत्तर दिल्यावर येथे अपडेट होईल.</p>';
+    else if(state==="driver-can-start")action='<button class="btn" data-trip="'+esc(doc.id)+'" data-status="started" data-request-id="'+esc(x.startRequestId)+'">ग्राहकाने मंजुरी दिली · Trip सुरू करा</button>';
+    else action='<p class="status" aria-live="polite">Trip Start साठी वैध ग्राहक मंजुरी उपलब्ध नाही.</p>';
+   }else if(x.status==="started")action='<button class="btn secondary" data-trip="'+esc(doc.id)+'" data-status="completed">Trip पूर्ण करा</button>';
+   return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+esc(x.customerEmail||"ग्राहक")+'</p><span class="tag">'+esc(x.status)+'</span>'+action+'<div class="toolbar">'+renderShareButton(doc.id,"driver-details","Driver तपशील शेअर करा")+renderShareButton(doc.id,"trip-status","प्रवास स्थिती शेअर करा")+'</div></div>';
+  }
+function watchDriverTrips(){
+  if(driverTripsUnsub){driverTripsUnsub();driverTripsUnsub=null;}
+  if(!db||!user)return;
+  driverTripsUnsub=db.collection("bookings").where("assignedDriverId","==",user.uid).onSnapshot(snap=>{
+   put("myTripCount",snap.size);
+   if(has("myTrips"))byId("myTrips").innerHTML=snap.empty?"अजून ट्रिप नाही.":snap.docs.map(renderDriverTripCard).join("");
+   document.querySelectorAll("[data-request-start]").forEach(b=>b.onclick=()=>{b.disabled=true;requestTripStart(b.dataset.requestStart);});
+   document.querySelectorAll("[data-trip]").forEach(b=>b.onclick=()=>{b.disabled=true;updateTrip(b.dataset.trip,b.dataset.status,b.dataset.requestId);});document.querySelectorAll("[data-share-event]").forEach(b=>b.onclick=()=>{const item=snap.docs.find(row=>row.id===b.dataset.shareBookingId);if(item)openShareEditor(b.dataset.shareEvent,{...item.data(),driverName:driverProfileCache.name,driverPhone:driverProfileCache.phone,registration:driverProfileCache.registration,vehicle:driverProfileCache.vehicleType||item.data().vehicle},"ग्राहक");});
+   if(snap.docs.some(d=>d.data().status==="started"))startDriverLocation();
+   else if(driverWatchId!==null)stopDriverLocation("सध्या सुरू असलेली ट्रिप नाही · GPS बंद.");
+  },e=>status("authStatus","तुमच्या ट्रिप अपडेट मिळत नाहीत: "+e.message));
+}
+async function loadDriver(){if(!db||!user)return;try{const profile=await db.collection("users").doc(user.uid).get(),p=profile.exists?profile.data():{};driverProfileCache=p;const apps=await db.collection("driverApplications").where("ownerUid","==",user.uid).get(),latest=apps.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0))[0],access=window.GoVehicleDriverApplication.getDriverAccessState(p,latest?latest.data():null);if(has("saveVehicle")){const vehicle=window.GoVehicleDriverApplication.getVehicleFormValues(p,latest?latest.data():null);["name","phone","registration","capacity"].forEach(id=>{if(byId(id))byId(id).value=vehicle[id];});if(byId("vehicleType")&&vehicle.vehicleType){byId("vehicleType").value=vehicle.vehicleType;}}if(!access.approved){const messages={pending:"Driver अर्ज प्रलंबित आहे. Admin मंजुरीनंतर बुकिंग सुरू होईल.",rejected:"Driver अर्ज नाकारला आहे."+(latest&&latest.data().rejectionReason?" कारण: "+latest.data().rejectionReason:" Admin शी संपर्क साधा."),not_applied:"वाहन तपशील भरून Driver अर्ज पाठवा."};put("driverApplicationStatus",messages[access.status]||"Admin मंजुरी आवश्यक आहे.");["setOnline","setOffline"].forEach(id=>{if(has(id))byId(id).disabled=true;});put("availableCount","0");put("myTripCount","0");if(has("availableBookings"))byId("availableBookings").textContent="Admin मंजुरी मिळेपर्यंत बुकिंग उपलब्ध नाही.";if(has("myTrips"))byId("myTrips").textContent="मंजुरीनंतर तुमच्या ट्रिप येथे दिसतील.";return;}put("driverApplicationStatus","तुमचे Driver खाते मंजूर आहे.");["setOnline","setOffline"].forEach(id=>{if(has(id))byId(id).disabled=false;});const isOnline=p.isOnline===true;const [pending,mine]=await Promise.all([isOnline?db.collection("bookings").where("status","==","pending").get():Promise.resolve({docs:[],size:0,empty:true}),db.collection("bookings").where("assignedDriverId","==",user.uid).get()]);put("availableCount",pending.size);put("myTripCount",mine.size);const smartBox=byId("driverSmartSuggestions");if(smartBox){if(!isOnline)smartBox.textContent=languageText("driverOffline");else if(window.GoVehicleSmartRecommendations){const suggestions=window.GoVehicleSmartRecommendations.rankDriverBookings(pending.docs.map(d=>({id:d.id,...d.data()})),p);smartBox.innerHTML=suggestions.length?suggestions.slice(0,3).map(x=>'<div class="item"><h3>'+esc(x.pickup||"")+' → '+esc(x.drop||"")+'</h3><p>'+esc(x.vehicle||"")+' · '+esc(x.service||"ride")+' · '+esc(x.date||"आत्ताच")+'</p>'+(Number.isFinite(Number(x.estimatedFare))?'<p><strong>अंदाजित भाडे: ₹'+esc(x.estimatedFare)+'</strong></p>':'')+'</div>').join(""):languageText("noMatchingBookings");}}byId("availableBookings").innerHTML=!isOnline?"बुकिंग पाहण्यासाठी आधी Online व्हा.":pending.empty?"सध्या नवीन बुकिंग नाही.":pending.docs.map(d=>{const x=d.data();return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p>'+esc(x.service)+' · '+esc(x.vehicle)+' · '+esc(x.date||"")+'</p><button class="btn" data-accept="'+d.id+'">बुकिंग स्वीकारा</button></div>'}).join("");byId("myTrips").innerHTML=mine.empty?"अजून ट्रिप नाही.":mine.docs.map(renderDriverTripCard).join("");watchDriverTrips();if(mine.docs.some(d=>d.data().status==="started"))startDriverLocation();else if(driverWatchId!==null)stopDriverLocation("सध्या सुरू असलेली ट्रिप नाही · GPS बंद.");document.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>accept(b.dataset.accept));document.querySelectorAll("[data-request-start]").forEach(b=>b.onclick=()=>{b.disabled=true;requestTripStart(b.dataset.requestStart);});document.querySelectorAll("[data-trip]").forEach(b=>b.onclick=()=>{b.disabled=true;updateTrip(b.dataset.trip,b.dataset.status,b.dataset.requestId);});if(isOnline)watchDriverPendingBookings();else stopWatchingDriverPendingBookings();}catch(e){status("authStatus","बुकिंग लोड होत नाही: "+e.message);}}
 
  function stopWatchingDriverPendingBookings(){if(driverPendingUnsub){driverPendingUnsub();driverPendingUnsub=null;}}
  function watchDriverPendingBookings(){stopWatchingDriverPendingBookings();if(!db||!user)return;driverPendingUnsub=db.collection("bookings").where("status","==","pending").onSnapshot(snap=>{put("availableCount",snap.size);byId("availableBookings").innerHTML=snap.empty?"सध्या नवीन बुकिंग नाही.":snap.docs.map(d=>{const x=d.data(),kind=x.bookingPurpose==="return_ride"?"↩️ परतीच्या प्रवासाची विनंती":"नवीन बुकिंग",when=x.scheduleAt?fmt(x.scheduleAt):(x.date||"")+" "+(x.time||""),fare=Number.isFinite(Number(x.estimatedFare))?" · अंदाजे ₹"+esc(x.estimatedFare):"";return '<div class="item"><h3>'+esc(x.pickup)+' → '+esc(x.drop)+'</h3><p><strong>'+kind+'</strong> · '+esc(x.service||"ride")+' · '+esc(x.vehicle||"")+'</p><p>'+esc(when)+' · '+esc(x.quantity||"")+' प्रवासी'+fare+'</p><button class="btn" data-accept="'+esc(d.id)+'">बुकिंग स्वीकारा</button></div>'}).join("");document.querySelectorAll("[data-accept]").forEach(b=>b.onclick=()=>accept(b.dataset.accept));},e=>status("authStatus","नवीन बुकिंग सूचना मिळत नाहीत: "+e.message));}
  async function accept(id){try{const ref=db.collection("bookings").doc(id);await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(!snap.exists||snap.data().status!=="pending")throw new Error("ही बुकिंग आधीच स्वीकारली गेली आहे.");tx.update(ref,{status:"accepted",assignedDriverId:user.uid,driverEmail:user.email,acceptedAt:firebase.firestore.FieldValue.serverTimestamp()});});loadDriver();}catch(e){status("authStatus",e.message);}}
- async function updateTrip(id,state){try{await db.collection("bookings").doc(id).update({status:state,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});if(state==="started")startDriverLocation();if(state==="completed"){const active=await db.collection("bookings").where("assignedDriverId","==",user.uid).get();if(!active.docs.some(d=>d.id!==id&&d.data().status==="started"))stopDriverLocation("ट्रिप पूर्ण · Live Location बंद.");}loadDriver();}catch(e){status("authStatus",e.message);}}
+ async function requestTripStart(id){
+  if(!need()||!user)return;
+  try{
+   const helper=window.GoVehicleTripStartConfirmation;
+   if(!helper)throw new Error("Trip Start सुरक्षा मॉड्यूल लोड झाले नाही.");
+   const requestId=helper.createStartRequestId(window.crypto);
+   const ref=db.collection("bookings").doc(id);
+   await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists)throw new Error("बुकिंग सापडली नाही.");
+    const booking=snap.data(),view=helper.getTripStartViewState(booking,user.uid,"driver");
+    if(view!=="driver-can-request"&&view!=="declined")throw new Error("या ट्रिपसाठी सध्या नवीन Start Request पाठवता येणार नाही.");
+    if(booking.status!=="accepted"||booking.assignedDriverId!==user.uid)throw new Error("फक्त नेमलेला Driver ही विनंती पाठवू शकतो.");
+    tx.update(ref,{startRequestId:requestId,startRequestAt:firebase.firestore.FieldValue.serverTimestamp(),startRequestBy:user.uid,customerStartDecision:"pending",customerStartRespondedAt:null});
+   });
+   status("authStatus","ग्राहकाकडे Trip Start मंजुरीची विनंती पाठवली. ग्राहकाच्या उत्तराची प्रतीक्षा करा.");
+   loadDriver();
+  }catch(e){status("authStatus","Start Request पाठवता आली नाही: "+e.message);}
+ }
+ async function respondTripStart(id,decision,requestId){
+  if(!need()||!user)return;
+  if(!["confirmed","declined"].includes(decision))return;
+  try{
+   const ref=db.collection("bookings").doc(id),helper=window.GoVehicleTripStartConfirmation;
+   if(!helper)throw new Error("Trip Start सुरक्षा मॉड्यूल लोड झाले नाही.");
+   await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists)throw new Error("बुकिंग सापडली नाही.");
+    if(helper.getTripStartViewState(snap.data(),user.uid,"customer",requestId)!=="customer-pending")throw new Error("ही Trip Start विनंती कालबाह्य झाली आहे.");
+    tx.update(ref,{customerStartDecision:decision,customerStartRespondedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   });
+   status("bookingStatus",decision==="confirmed"?"तुम्ही Trip Start ला मंजुरी दिली. Driver ने Start Trip दाबल्यानंतरच प्रवास सुरू होईल.":"तुम्ही Trip Start विनंती नाकारली.");
+   loadCustomer();
+  }catch(e){status("bookingStatus","उत्तर सेव्ह झाले नाही: "+e.message);}
+ }
+ async function updateTrip(id,state,requestId){
+  try{
+   const ref=db.collection("bookings").doc(id);
+   if(state==="started"){
+    const helper=window.GoVehicleTripStartConfirmation;
+    if(!helper)throw new Error("Trip Start सुरक्षा मॉड्यूल लोड झाले नाही.");
+    await db.runTransaction(async tx=>{
+     const snap=await tx.get(ref);
+     if(!snap.exists)throw new Error("बुकिंग सापडली नाही.");
+     if(helper.getTripStartViewState(snap.data(),user.uid,"driver",requestId)!=="driver-can-start")throw new Error("ग्राहकाची सध्याच्या Trip Start विनंतीला मंजुरी आवश्यक आहे.");
+     tx.update(ref,{status:"started",startedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    });
+    startDriverLocation();
+   }else{
+    await ref.update({status:state,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   }
+   if(state==="completed"){const active=await db.collection("bookings").where("assignedDriverId","==",user.uid).get();if(!active.docs.some(d=>d.id!==id&&d.data().status==="started"))stopDriverLocation("ट्रिप पूर्ण · Live Location बंद.");}
+   loadDriver();
+  }catch(e){status("authStatus","ट्रिप अपडेट झाली नाही: "+e.message);}
+ }
  // Admin panel: token custom claim required
  async function checkAdmin(){if(!user)return;try{const token=await user.getIdTokenResult(true);adminMode=token.claims.admin===true;if(!adminMode){status("authStatus","या खात्याला Admin अधिकार नाहीत. अधिकृत Admin custom claim आवश्यक.");return;}byId("adminPanel").classList.remove("hidden");status("authStatus","Admin access मंजूर.");loadAdmin();}catch(e){status("authStatus",e.message);}}
  async function reviewDriverApplication(id,decision){if(!adminMode)return;const reason=decision==="rejected"&&window.prompt?window.prompt("अर्ज नाकारण्याचे कारण (ऐच्छिक):")||"":"";try{await db.runTransaction(async tx=>{const appRef=db.collection("driverApplications").doc(id),app=await tx.get(appRef);if(!app.exists||app.data().status!=="pending")throw new Error("हा अर्ज आधीच तपासला आहे.");const userRef=db.collection("users").doc(app.data().ownerUid),profile=await tx.get(userRef);if(!profile.exists)throw new Error("अर्जदाराचे Customer खाते सापडले नाही.");const now=firebase.firestore.FieldValue.serverTimestamp();tx.update(appRef,{status:decision,reviewedBy:user.uid,reviewedAt:now,...(decision==="rejected"&&reason?{rejectionReason:reason}:{})});if(decision==="approved")tx.update(userRef,{role:"driver",driverApproved:true,isOnline:false,name:app.data().name,phone:app.data().phone,registration:app.data().registration,vehicleType:app.data().vehicleType,capacity:app.data().capacity,updatedAt:now});});status("authStatus",decision==="approved"?"Driver अर्ज मंजूर केला.":"Driver अर्ज नाकारला.");loadAdmin();}catch(e){status("authStatus","अर्ज अपडेट झाला नाही: "+e.message);}}
@@ -181,6 +318,9 @@ put("routeSummary","अंतर: "+km.toFixed(1)+" km · अंदाजे व
    const driverProfile={...driverApplication,...driverData,name:driverData.name||driverApplication.name||"",phone:driverData.phone||driverApplication.phone||"",email:driverData.email||driverApplication.applicantEmail||booking.driverEmail||""};
    booking.createdAtLabel=fmt(booking.createdAt);
    booking.driverLocationUpdatedAtLabel=fmt(booking.driverLocationUpdatedAt);
+   booking.startRequestAtLabel=fmt(booking.startRequestAt);
+   booking.customerStartRespondedAtLabel=fmt(booking.customerStartRespondedAt);
+   booking.startedAtLabel=fmt(booking.startedAt);
    const model=window.GoVehicleAdminBookingDetails.buildDetailsModel({bookingId,booking,customerProfile,driverProfile});
    content.innerHTML=window.GoVehicleAdminBookingDetails.renderDetailsMarkup(model);
    if(model.gps&&window.L&&byId("adminBookingGpsMap")){

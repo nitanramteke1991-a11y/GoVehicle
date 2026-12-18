@@ -209,8 +209,14 @@ service cloud.firestore {
                 || (isDriver() && resource.data.assignedDriverId == request.auth.uid)
                 || (isOnlineDriver() && resource.data.status == "pending")));
 
-      // Only an online driver may claim an unassigned pending booking.
-      allow update: if isAdmin()
+      // Admin may review booking data but cannot bypass customer approval to start a trip.
+      allow update: if (isAdmin()
+        && !(request.resource.data.status == "started" && resource.data.status != "started")
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          "startRequestId", "startRequestAt", "startRequestBy",
+          "customerStartDecision", "customerStartRespondedAt", "startedAt"
+        ]))
+        // Only an online driver may claim an unassigned pending booking.
         || (isOnlineDriver()
             && resource.data.status == "pending"
             && resource.data.assignedDriverId == null
@@ -220,6 +226,36 @@ service cloud.firestore {
             && request.resource.data.acceptedAt is timestamp
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
+        // Assigned approved driver creates a fresh, pending start request.
+        || (isDriver()
+            && resource.data.status == "accepted"
+            && resource.data.assignedDriverId == request.auth.uid
+            && (!resource.data.keys().hasAny(["startRequestId"])
+                || resource.data.customerStartDecision == "declined")
+            && request.resource.data.startRequestId is string
+            && request.resource.data.startRequestId.matches("^[a-f0-9]{32}$")
+            && (!resource.data.keys().hasAny(["startRequestId"])
+                || request.resource.data.startRequestId != resource.data.startRequestId)
+            && request.resource.data.startRequestAt == request.time
+            && request.resource.data.startRequestBy == request.auth.uid
+            && request.resource.data.customerStartDecision == "pending"
+            && request.resource.data.get("customerStartRespondedAt", null) == null
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["startRequestId", "startRequestAt", "startRequestBy", "customerStartDecision", "customerStartRespondedAt"]))
+        // Only the booking customer may decide on the exact current request.
+        || (signedIn()
+            && resource.data.customerId == request.auth.uid
+            && resource.data.status == "accepted"
+            && resource.data.startRequestId is string
+            && resource.data.startRequestBy == resource.data.assignedDriverId
+            && resource.data.customerStartDecision == "pending"
+            && request.resource.data.startRequestId == resource.data.startRequestId
+            && request.resource.data.startRequestAt == resource.data.startRequestAt
+            && request.resource.data.startRequestBy == resource.data.startRequestBy
+            && request.resource.data.customerStartDecision in ["confirmed", "declined"]
+            && request.resource.data.customerStartRespondedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["customerStartDecision", "customerStartRespondedAt"]))
         // GPS may be published only after the driver starts the trip.
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
@@ -230,21 +266,27 @@ service cloud.firestore {
             && request.resource.data.driverLocation.lat is number
             && request.resource.data.driverLocation.lng is number
             && request.resource.data.driverLocationUpdatedAt is timestamp)
-        // Driver trip state is restricted to accepted -> started -> completed.
+        // The assigned driver can start only after the customer confirms this request.
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
             && resource.data.status == "accepted"
+            && resource.data.startRequestBy == request.auth.uid
+            && resource.data.startRequestId is string
+            && resource.data.customerStartDecision == "confirmed"
             && request.resource.data.status == "started"
+            && request.resource.data.startRequestId == resource.data.startRequestId
+            && request.resource.data.customerStartDecision == "confirmed"
+            && request.resource.data.startedAt == request.time
+            && request.resource.data.updatedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["status", "updatedAt"])
-            && request.resource.data.updatedAt is timestamp)
+              .hasOnly(["status", "startedAt", "updatedAt"]))
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
             && resource.data.status == "started"
             && request.resource.data.status == "completed"
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "updatedAt"])
-            && request.resource.data.updatedAt is timestamp);
+            && request.resource.data.updatedAt == request.time);
 
       allow delete: if isAdmin();
     }

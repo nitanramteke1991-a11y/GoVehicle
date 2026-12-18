@@ -36,3 +36,36 @@ test('Admin can enable browser notifications and only newly arriving SOS alerts 
  assert.match(safety,/new Notification\(/);
  assert.match(safety,/docChanges\(\)/);
 });
+
+test('Customer and Driver both expose their own emergency contact controls',()=>{
+ const customer=fs.readFileSync(path.join(root,'customer.html'),'utf8');
+ const driver=fs.readFileSync(path.join(root,'driver.html'),'utf8');
+ for(const html of [customer,driver]){
+  assert.match(html,/id="sosEmergencyName"/);
+  assert.match(html,/id="sosEmergencyPhone"/);
+  assert.match(html,/id="saveSosContact"/);
+ }
+});
+
+test('Customer and Driver SOS panels provide a separate Call 112 action',()=>{
+ const customer=fs.readFileSync(path.join(root,'customer.html'),'utf8');
+ const driver=fs.readFileSync(path.join(root,'driver.html'),'utf8');
+ assert.match(customer,/href="tel:112"/);
+ assert.match(driver,/href="tel:112"/);
+});
+
+test('SOS consent and success copy never claim automatic contact or emergency notification',()=>{
+ const safety=fs.readFileSync(path.join(root,'safety-sos.js'),'utf8');
+ assert.ok(safety.includes('Emergency Contact ला SMS/WhatsApp आपोआप'));
+ assert.ok(safety.includes('112 वर कॉल आपोआप होणार नाही'));
+ assert.match(safety,/SOS अलर्ट GoVehicle Admin कडे नोंदवला/);
+ assert.ok(safety.includes('if(!navigator.geolocation)return resolve(null)'));
+});
+
+test('SOS location is best-effort and Admin map link is restricted to valid coordinates',()=>{
+ const safety=fs.readFileSync(path.join(root,'safety-sos.js'),'utf8');
+ assert.match(safety,/const location=await coords\(\)/);
+ assert.match(safety,/location:location/);
+ assert.match(safety,/validCoordinates/);
+ assert.match(safety,/GPS लोकेशन उपलब्ध नाही/);
+});
