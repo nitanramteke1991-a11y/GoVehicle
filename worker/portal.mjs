@@ -410,7 +410,60 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { bookingId, booking };
   }
 
-  const verifyRouteMatch = url.pathname.match(/^\\/api\\/bookings\\/([A-Za-z0-9_-]{1,128})\\/verify-route$/);
+  const verifyRouteMatch = url.pathname.match(new RegExp('^/api/bookings/([A-Za-z0-9_-]{1,128})/verify-route
+  if (verifyRouteMatch && method === 'POST') {
+    const bookingId = verifyRouteMatch[1];
+    const existing = await repo.getCustomerBooking(bookingId, uid);
+    if (!existing) fail(404, 'बुकिंग सापडली नाही.');
+    if (existing.status !== 'pending' || !['unpaid', 'failed'].includes(existing.payment_status)) {
+      fail(409, 'या बुकिंगसाठी मार्ग पडताळणी करता येणार नाही.');
+    }
+    const route = await verifyOsrmRoute({
+      pickupCoords: existing.booking.pickupCoords,
+      dropCoords: existing.booking.dropCoords,
+      baseUrl: env.ROUTING_BASE_URL,
+      fetcher: routeFetcher
+    });
+    const booking = await repo.saveVerifiedBookingRoute({
+      bookingId, customerUid: uid, distanceKm: route.distanceKm,
+      durationSeconds: route.durationSeconds, provider: route.provider,
+      now: now.toISOString()
+    });
+    return { bookingId, route, booking };
+  }
+
+  if (url.pathname === '/api/bookings/mine' && method === 'GET') {
+    const bookings = await repo.listCustomerBookings(uid);
+    return { bookings };
+  }
+
+  if (url.pathname === '/api/admin/reports' && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    const range = validateReportRange(url);
+    return {
+      summary: await repo.getAdminReports(range),
+      generatedAt: now.toISOString(),
+      scope: range ? 'date_range' : 'all_time',
+      range: range ? { from: range.from, to: range.to, timezone: 'Asia/Kolkata' } : null
+    };
+  }
+
+  if (url.pathname === '/api/admin/bookings' && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    return { bookings: await repo.listAdminBookings(100) };
+  }
+
+  const adminBookingDetailMatch = url.pathname.match(/^\/api\/admin\/bookings\/([A-Za-z0-9_-]{1,128})$/);
+  if (adminBookingDetailMatch && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    const detail = await repo.getAdminBookingDetails(adminBookingDetailMatch[1]);
+    if (!detail) fail(404, 'बुकिंग सापडली नाही.');
+    return detail;
+  }
+
+  fail(404, 'API मार्ग सापडला नाही.');
+}
+));
   if (verifyRouteMatch && method === 'POST') {
     const bookingId = verifyRouteMatch[1];
     const existing = await repo.getCustomerBooking(bookingId, uid);
