@@ -10,16 +10,28 @@ service cloud.firestore {
       return signedIn() && request.auth.token.get('admin', false) == true;
     }
 
+    function driverProfileIsApproved() {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return profile.role == "driver" && profile.driverApproved == true;
+    }
+
+    function driverProfileIsOnlineAndApproved() {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return profile.role == "driver"
+        && profile.driverApproved == true
+        && profile.isOnline == true;
+    }
+
     function isDriver() {
       return signedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver"
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverApproved == true;
+        && driverProfileIsApproved();
     }
 
     function isOnlineDriver() {
-      return isDriver()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isOnline == true;
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && driverProfileIsOnlineAndApproved();
     }
 
     function goodsVehiclePath(vehicleId) {
@@ -27,17 +39,18 @@ service cloud.firestore {
     }
 
     function validGoodsVehicleBooking() {
+      let vehicle = get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data;
       return request.resource.data.goodsVehicleId is string
         && request.resource.data.goodsVehicleOwnerUid is string
         && request.resource.data.goodsDetails is map
         && request.resource.data.goodsDetails.weightKg is number
         && request.resource.data.goodsDetails.weightKg > 0
         && exists(goodsVehiclePath(request.resource.data.goodsVehicleId))
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.ownerUid == request.resource.data.goodsVehicleOwnerUid
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.approvalStatus == "approved"
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.availability == "online"
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.capacityKg is number
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.capacityKg >= request.resource.data.goodsDetails.weightKg;
+        && vehicle.ownerUid == request.resource.data.goodsVehicleOwnerUid
+        && vehicle.approvalStatus == "approved"
+        && vehicle.availability == "online"
+        && vehicle.capacityKg is number
+        && vehicle.capacityKg >= request.resource.data.goodsDetails.weightKg;
     }
 
 
