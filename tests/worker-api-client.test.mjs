@@ -97,3 +97,19 @@ test('Worker API submits an Admin driver approval decision with an optional reas
   assert.equal(captured.init.method, 'POST');
   assert.deepEqual(JSON.parse(captured.init.body), { decision: 'approved', reason: '' });
 });
+
+test('Worker API fetches the Admin reports summary', async () => {
+  let captured;
+  const client = createClient({
+    auth: { currentUser: { getIdToken: async () => 'firebase-id-token' } },
+    config: { enabled: true, baseUrl: 'https://govehicle-api.example.workers.dev' },
+    fetchImpl: async (url, init) => {
+      captured = { url, init };
+      return { ok: true, status: 200, json: async () => ({ summary: { totalBookings: 12 } }) };
+    }
+  });
+  const result = await client.getAdminReports();
+  assert.equal(result.summary.totalBookings, 12);
+  assert.equal(captured.url, 'https://govehicle-api.example.workers.dev/api/admin/reports');
+  assert.equal(captured.init.method, 'GET');
+});
