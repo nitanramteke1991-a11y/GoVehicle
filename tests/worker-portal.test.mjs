@@ -20,6 +20,7 @@ function memoryD1() {
           const row = fares.get(statement.values[0]);
           return row ? { settings_json: JSON.stringify(row), version: String(row.version), updated_at: row.updatedAt } : null;
         }
+        if (sql.includes('FROM bookings')) return bookings.get(statement.values[0]) || null;
         return null;
       };
       statement.run = async () => {
@@ -160,4 +161,28 @@ test('does not accept goods bookings before D1 verifies the approved vehicle own
     goodsDetails: { category: ' सामान', weight: '100', loadingHelp: false, unloadingHelp: false },
     goodsVehicleId: 'client-picked-vehicle', goodsVehicleOwnerUid: 'forged-owner'
   }), { status: 409 });
+});
+
+
+test('admin booking detail returns booking and related profile summaries only to admin claims', async () => {
+  const db = memoryD1();
+  await call(db, '/api/profile');
+  const created = await call(db, '/api/bookings', 'POST', {
+    serviceType: 'ride', tripType: 'local', bookingMode: 'now', tripPlan: 'one_way',
+    pickup: 'Gondpipari', drop: 'Chandrapur', vehicle: 'Sedan',
+    date: '2026-12-18', time: '10:00', distanceKm: 35,
+    pickupCoords: { lat: 19.7, lon: 79.7 }, dropCoords: { lat: 19.95, lon: 79.3 }
+  });
+  await assert.rejects(call(db, '/api/admin/bookings/' + created.bookingId), { status: 403 });
+  const detail = await call(db, '/api/admin/bookings/' + created.bookingId, 'GET', null, { ...claims, admin: true });
+  assert.equal(detail.booking.id, created.bookingId);
+  assert.equal(detail.booking.customerUid, claims.sub);
+  assert.equal(detail.customer.uid, claims.sub);
+  assert.equal(detail.driver, null);
+  assert.equal(detail.driverApplication, null);
+});
+
+test('admin booking detail returns 404 for an unknown booking', async () => {
+  const db = memoryD1();
+  await assert.rejects(call(db, '/api/admin/bookings/missing-booking', 'GET', null, { ...claims, admin: true }), { status: 404 });
 });
