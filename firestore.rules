@@ -234,7 +234,9 @@ service cloud.firestore {
         // Client-created documents must not forge driver/system-owned fields.
         && !request.resource.data.keys().hasAny([
           "driverEmail", "acceptedAt", "driverLocation",
-          "driverLocationUpdatedAt", "updatedAt"
+          "driverLocationUpdatedAt", "updatedAt",
+          "deliveryStatus", "deliveryMarkedAt", "deliveryMarkedBy",
+          "deliveryConfirmedAt", "deliveryConfirmedBy"
         ])
         // New booking documents must provide the complete model; legacy clients remain compatible.
         && (!request.resource.data.keys().hasAny(["serviceType"])
@@ -323,6 +325,34 @@ service cloud.firestore {
             && request.resource.data.customerStartRespondedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["customerStartDecision", "customerStartRespondedAt"]))
+        // The assigned goods driver can mark arrival, but cannot complete the booking.
+        || (isDriver()
+            && resource.data.get("serviceType", "ride") == "goods"
+            && resource.data.assignedDriverId == request.auth.uid
+            && resource.data.status == "started"
+            && (!resource.data.keys().hasAny(["deliveryStatus"])
+                || resource.data.deliveryStatus == "not_started")
+            && request.resource.data.deliveryStatus == "awaiting_customer_confirmation"
+            && request.resource.data.deliveryMarkedBy == request.auth.uid
+            && request.resource.data.deliveryMarkedAt == request.time
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]))
+        // Only the booking customer may confirm receipt and complete a goods booking.
+        || (signedIn()
+            && resource.data.get("serviceType", "ride") == "goods"
+            && resource.data.customerId == request.auth.uid
+            && resource.data.status == "started"
+            && resource.data.deliveryStatus == "awaiting_customer_confirmation"
+            && resource.data.deliveryMarkedBy == resource.data.assignedDriverId
+            && resource.data.deliveryMarkedAt is timestamp
+            && request.resource.data.deliveryStatus == "confirmed"
+            && request.resource.data.deliveryConfirmedBy == request.auth.uid
+            && request.resource.data.deliveryConfirmedAt == request.time
+            && request.resource.data.status == "completed"
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]))
         // GPS may be published only after the driver starts the trip.
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
@@ -350,6 +380,7 @@ service cloud.firestore {
         || (isDriver()
             && resource.data.assignedDriverId == request.auth.uid
             && resource.data.status == "started"
+            && resource.data.get("serviceType", "ride") != "goods"
             && request.resource.data.status == "completed"
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "updatedAt"])
