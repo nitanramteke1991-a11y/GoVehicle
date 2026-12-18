@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const crypto = require('node:crypto');
 const { createServer } = require('../server.js');
 
 async function withServer(run) {
@@ -82,6 +83,32 @@ test('Cloud Run server preserves raw webhook body and rejects an invalid Razorpa
       });
       assert.equal(response.status, 400);
       assert.match(JSON.parse(response.body).error, /Invalid webhook signature/);
+    });
+  } finally {
+    if (previous === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    else process.env.RAZORPAY_WEBHOOK_SECRET = previous;
+  }
+});
+
+test('Cloud Run webhook acknowledges a valid signed non-payment event without touching Firestore', async () => {
+  const previous = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const secret = 'webhook_test_secret';
+  process.env.RAZORPAY_WEBHOOK_SECRET = secret;
+  try {
+    await withServer(async base => {
+      const rawBody = JSON.stringify({ event: 'payment.failed', payload: {} });
+      const signature = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+      const response = await request(base + '/api/webhooks/razorpay', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-razorpay-signature': signature,
+          'x-razorpay-event-id': 'evt_ignored_1'
+        },
+        body: rawBody
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(JSON.parse(response.body), { received: true, ignored: true });
     });
   } finally {
     if (previous === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
