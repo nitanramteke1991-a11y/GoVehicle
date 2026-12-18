@@ -273,6 +273,8 @@ Not yet verified on a real D1 database. Date filters, CSV export, route analytic
 - Added a Customer Worker checkout path that creates exactly one D1 booking, calls authenticated route verification using the stored coordinates, and only then requests a Razorpay Test Mode order.
 - Checkout payment handler calls the Worker payment verification route, which validates the Razorpay signature and confirms the payment is captured before showing success.
 - Customer Worker mode reads D1 bookings and uses the D1 approved/online goods fleet list. Goods cargo weight is normalized to kg before submission.
+- Customer Worker mode reads the authenticated D1 profile for name/phone and uses `PATCH /api/profile` for profile saves. The previous Firestore user-profile read/sync was removed from Worker checkout.
+- Customer fare estimation now reads `GET /api/fare-settings` in Worker mode; missing D1 settings fail visibly instead of falling back to Firestore/default rates. Firestore reads remain only in Worker-disabled fallback mode.
 - Worker mode remains opt-in and disabled by default. When disabled, the Customer booking button fails closed rather than falling back to the legacy Firestore payment endpoint. No dual-write is used.
 - Multi-city checkout remains blocked until intermediate route coordinates are implemented. One-way and round-trip flows are supported.
 - Tests cover create → verify route → create order sequencing, failure to create an order when route verification fails, API endpoint paths, and disabled-by-default behavior.
@@ -300,3 +302,15 @@ Not yet verified on a real D1 database. Date filters, CSV export, route analytic
 - CI initially exposed a UI escaping issue: the delivery app referenced an HTML escaping helper not exported by the shared delivery model. The app now uses a local safe HTML escape function; numeric report assertions were corrected to match the UI's number values.
 - Latest verified branch CI: 247/247 tests passed, all nine D1 migrations passed the SQLite smoke test, Customer booking workflow passed, portal syntax checks passed, and Firestore rules emulator tests passed.
 - This remains a source-level/CI validation only. No remote D1, Worker deployment, routing provider, Razorpay secret, paid service, DNS change, Firestore migration or production cutover has occurred.
+
+
+## Customer profile and fare-settings Worker integration (2026-12-18)
+
+- Worker-mode Customer login calls authenticated `GET /api/profile`, verifies the D1 profile role is Customer, and populates the profile name/phone fields without reading or creating a Firestore user document.
+- Customer profile save calls authenticated `PATCH /api/profile`; server-side field allowlisting and 10-digit phone validation remain authoritative. Firestore update remains the disabled-mode fallback.
+- Customer fare estimate calls authenticated `GET /api/fare-settings` in Worker mode. Missing D1 fare settings produce an explicit API error rather than silently reading Firestore or using sample defaults.
+- Worker checkout uses the D1 profile's name and phone. The prior Firestore user-document read/sync has been removed from the Worker checkout path; no dual-write or automatic fallback is performed.
+- Added four focused tests in `tests/customer-worker-data.test.mjs` for Worker Customer login/profile read, profile save, fare-settings read, and checkout profile source.
+- Latest verified code commit `73c4a99e56c607b3051ec6cdccf70eb14bbe64cc`: 251/251 JavaScript tests passed; all nine ordered D1 migrations passed SQLite smoke tests; Customer booking workflow, portal syntax checks, Firestore rules emulator tests and diff checks passed.
+- Existing Firestore customer profiles have not been imported into D1. Before enabling Worker mode for existing users, perform a read-only export, repeatable dry-run import, and count reconciliation; otherwise customers may need to re-enter their name/phone in D1. No automatic Firestore-to-D1 copy or dual-write exists.
+- Worker API remains disabled; no Cloudflare resource, deployment, paid service, routing provider, Razorpay secret, live payment, DNS change, Firestore mutation/deletion, or production cutover has occurred.
