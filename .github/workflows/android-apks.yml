@@ -1,0 +1,93 @@
+name: GoVehicle Android APKs
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "android-driver/**"
+      - "android-portal-customer/**"
+      - "android-portal-admin/**"
+      - ".github/workflows/android-apks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android-driver/**"
+      - "android-portal-customer/**"
+      - "android-portal-admin/**"
+      - ".github/workflows/android-apks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  customer-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Customer APK
+        working-directory: android-portal-customer
+        run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: govehicle-customer-debug-apk
+          path: android-portal-customer/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  admin-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Admin APK
+        working-directory: android-portal-admin
+        run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: govehicle-admin-debug-apk
+          path: android-portal-admin/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  driver-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Firebase Android configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "GOOGLE_SERVICES_JSON repository secret is required to build Driver APK." >&2
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android-driver/app/google-services.json
+          python -m json.tool android-driver/app/google-services.json > /dev/null
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build Driver APK
+        working-directory: android-driver
+        run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: govehicle-driver-debug-apk
+          path: android-driver/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

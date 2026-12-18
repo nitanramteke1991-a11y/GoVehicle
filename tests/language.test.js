@@ -89,6 +89,11 @@ test('covers all visible Marathi portal copy in Customer, Driver and Admin HTML'
   }
 });
 
+test('translates complete text nodes and preserves surrounding whitespace', () => {
+  assert.equal(language.translateText('  बुकिंग विनंती पाठवा  ', 'en'), '  Send booking request  ');
+  assert.equal(language.translateText('\nभाडे दर व्यवस्थापन\t', 'hi'), '\nकिराया दर प्रबंधन\t');
+});
+
 test('translates dynamic status messages while preserving variable details', () => {
   assert.equal(
     language.translateUiText('बुकिंग सेव्ह झाली नाही: NETWORK_ERROR', 'en'),
