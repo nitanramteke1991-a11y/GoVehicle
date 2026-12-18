@@ -86,3 +86,18 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 - [ ] Existing Firestore data remains intact and import reconciliation is documented.
 - [ ] The three portals are tested separately on Android mobile browsers.
 - [ ] Explicit approval is recorded before merge or production deployment.
+
+
+### Admin fare settings and reports progress (2026-12-18)
+- Admin fare settings can read and save through the Worker API when Worker mode is explicitly enabled. The Worker validates all vehicle rates, multipliers and fees and assigns the version, updater and timestamp server-side; the existing Firestore path remains the disabled-mode fallback.
+- Added Admin-only `GET /api/admin/reports` using the verified Firebase `admin: true` custom claim.
+- D1 report aggregates include all-time booking states, captured/paid amount, platform commission, owner payable estimate, Goods booking/completion/weight totals, and approved/online Driver counts.
+- Worker Admin dashboard now reads bookings, Driver applications, Drivers, fare settings and reports through Worker APIs without requiring Firestore reads in that enabled branch.
+- Admin UI labels paid totals as captured/paid only. Owner payable is a calculated liability and is not evidence of a completed payout.
+- Firestore fallback intentionally displays dashes for paid/commission/owner-payable totals rather than presenting unverified figures.
+
+Remaining before any cutover:
+- Apply and validate migrations against a real D1 database; the aggregate SQL has not yet been exercised against an actual D1 instance.
+- Add server-side route distance verification; new bookings remain route-unverified and Razorpay order creation remains blocked.
+- Admin route-level analytics, date-range filtering, CSV export and actual owner payout integration are not implemented.
+- Worker config remains disabled; no Cloudflare Worker or D1 database has been created or deployed.
