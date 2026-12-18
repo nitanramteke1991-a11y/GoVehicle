@@ -1,0 +1,60 @@
+# Portal Firestore inventory and Worker API migration contract
+
+Status: inventory completed from the current portal source on the migration branch. The contract module describes target API routes; except for the existing payment endpoints, these routes are **not implemented or live yet**.
+
+## Safety rules
+
+- Keep Firebase Authentication for Google sign-in. The browser sends a Firebase ID token; the Worker verifies it on every protected request.
+- Do not trust a client-supplied UID, role, fare, commission, payment state, owner UID, approval flag, booking status, or timestamp.
+- Admin authorization must use the verified Firebase custom claim `admin: true`, matching the current Admin portal gate. Never promote a user based on email text.
+- Driver authorization must additionally verify the authoritative profile/application state: `role === "driver"`, `driverApproved === true`, and online state where the action requires it.
+- Every read must be scoped to caller ownership or explicit admin authorization. Every state change must enforce the current Firestore state machine atomically.
+- Keep existing Firestore data and rules intact through export/import rehearsals and cutover. Do not delete Firestore records as part of this task.
+
+## Existing Firestore collection inventory
+
+| Collection | Current operations and portal use | Target API area |
+|---|---|---|
+| `users` | Create/read own profile on login; update name/phone; driver profile and online flag; emergency contact; Admin reads driver profiles and booking-related profiles | `/api/profile`, `/api/driver/availability`, `/api/profile/emergency-contact`, admin booking/application reads |
+| `bookings` | Customer duplicate check/create/list; driver pending and assigned live lists; accept transaction; start request/customer decision/start/complete transitions; GPS updates; goods delivery arrival/customer confirmation; Admin list/detail | `/api/bookings/**`, `/api/admin/bookings/**` |
+| `driverApplications` | Driver reads own application; Admin lists and transactionally approves/rejects with profile changes; booking detail loads application summary | `/api/driver/application`, `/api/admin/driver-applications/**` (admin list/review routes to be added to route contract before implementation) |
+| `fareSettings` | Customer quote reads default settings; Admin reads and writes default fare configuration | `GET /api/fare-settings`, `PUT /api/admin/fare-settings` |
+| `goodsVehicles` | Customer lists approved+online capacity-matched vehicles; owner creates/updates own vehicle; Admin lists/reviews vehicles and reads owner profile | `/api/goods-vehicles/**`, `/api/driver/goods-vehicles/**`, `/api/admin/goods-vehicles/**` |
+| `rideOffers` | Driver creates and lists own offers; customers search open offers; reservation transaction updates available/reserved seats and offer state | `/api/ride-offers/**` |
+| `seatBookings` | Customer creates reservation atomically with offer update; driver watches and accepts; customer/driver list own reservations; Admin reads collection | `/api/ride-offers/:offerId/reservations`, `/api/seat-bookings/**` |
+| `sosAlerts` | Customer/driver create alert; Admin subscribes to recent alerts and acknowledges/resolves | `/api/sos-alerts`, `/api/admin/sos-alerts/**` |
+
+## Portal and feature coverage
+
+- Customer: Google Auth; own profile; fare quote; goods-vehicle discovery; booking create/duplicate prevention; booking history; Razorpay order/verification; start-request decision; goods-delivery confirmation; emergency contact and SOS; share/return-ride search and seat reservation.
+- Driver/vehicle owner: Google Auth; own profile and application; vehicle registration; online/offline; pending eligible booking feed; assigned trips; atomic accept; start request; start after customer confirmation; GPS while started; trip completion; goods fleet registration/updates; goods arrival; share-ride offers and seat reservations.
+- Admin: custom-claim-only access; booking list/detail; driver application approval/rejection; fare settings; goods vehicle approval/rejection; SOS alert monitoring and resolution; seat-booking oversight.
+- Shared scripts loaded by multiple portals include `app.js`, `goods-delivery-app.js`, `goods-fleet-app.js`, `share-ride-app.js`, and `safety-sos.js`. Migration must preserve role-specific visibility and actions across all three HTML entry points.
+
+## Target API contract
+
+The machine-readable route inventory is in `worker/contracts/portal-api.mjs`. It records method, path, permitted role, and purpose. Contract tests reject duplicate method/path pairs, missing role gates, and unapproved roles.
+
+Important route behavior:
+- Booking creation and accept/start/complete flows require server-side validation and atomic state transitions.
+- Available-driver booking queries must exclude unpaid bookings and enforce goods owner matching.
+- GPS writes are allowed only for the assigned driver after trip start; customer/admin reads must be authorized and location exposure minimized.
+- Goods arrival and receipt confirmation are separate actions; only the customer can confirm receipt and complete the goods booking.
+- Seat reservation must decrement seats atomically with reservation creation; never split these writes.
+- SOS creation is caller-owned; only Admin can acknowledge or resolve.
+- Fare quote display may be client-side, but order creation must recalculate fare from server-controlled settings.
+
+## Gaps and implementation order
+
+1. Add and test the remaining driver-application admin routes before coding their portal adapter.
+2. Implement profile/fare/booking APIs and transactional booking state machine.
+3. Implement driver applications, goods fleet/delivery, and GPS with role/ownership tests.
+4. Implement share/return ride offers and atomic seat reservations.
+5. Implement SOS APIs and admin alert workflows.
+6. Replace browser Firestore reads/writes one feature slice at a time; retain Firebase Auth only.
+7. Add read-only Firestore export, D1 dry-run import, repeatable import, and count/hash reconciliation. Rehearse against a non-production export.
+8. Only after full portal contract parity and user approval plan a maintenance-window cutover. No live deployment or Firestore deletion is authorized here.
+
+## Inventory limitations
+
+This is a source-level call-site inventory. It does not prove runtime behavior or production data completeness. Firestore security rules remain the authoritative current access contract and must be translated into explicit Worker checks and tested. Some non-payment routes in the contract are planning targets, not implemented endpoints.
