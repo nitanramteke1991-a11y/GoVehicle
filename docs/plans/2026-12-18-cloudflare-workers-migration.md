@@ -288,5 +288,15 @@ Not yet verified on a real D1 database. Date filters, CSV export, route analytic
 - Customer search is limited to future open offers with enough seats and a forward route segment. Seat reservations decrement available seats and create the pending seat-booking record in one D1 batch transaction; the Driver can accept only seat requests assigned to their UID. Customer history and Admin overview are exposed through role-scoped endpoints.
 - Share Ride seat bookings remain pending/accepted requests only. They are not connected to Razorpay payments, cancellation/refund or payouts. Worker-mode views are fetched on page load/refresh rather than a full realtime subscription.
 - Added migrations 0007_goods_vehicle_availability.sql, 0008_sos_alerts.sql, and 0009_share_ride.sql; updated canonical schema and SQLite smoke checks to cover nine migrations and the new tables.
-- New automated tests cover goods ownership/approval, SOS contact/admin restrictions, Share Ride Driver gates, seat-acceptance ownership and Admin access. The first CI pass surfaced two incorrect test binding assertions, now corrected; the current branch CI run is pending. No claim of passing verification until the latest workflows complete.
+- New automated tests cover goods ownership/approval, SOS contact/admin restrictions, Share Ride Driver gates, seat-acceptance ownership and Admin access. The latest verified CI run now passes 247/247 JavaScript tests and the nine-migration SQLite smoke test; Customer booking tests, portal syntax checks, and Firestore rules emulator tests also pass.
 - Worker config remains disabled. No D1 resource, Worker deployment, paid resource, live Razorpay, DNS change, Firestore migration/deletion, or production cutover has occurred.
+
+
+## Worker-mode Goods delivery portal wiring and CI verification (2026-12-18)
+
+- Updated `goods-delivery-app.js` to use authenticated Worker APIs when Worker mode is enabled: Customer reads their own D1 bookings and confirms receipt through the customer-owned delivery endpoint; Driver reads assigned D1 bookings and marks delivery arrival through the assigned-driver endpoint; Admin loads the goods report from the Admin-only D1 booking list.
+- Firestore snapshot/transaction/report paths remain the fallback when Worker mode is disabled. The app does not enable Worker mode or change the existing live portal.
+- Added VM-based portal tests for Customer receipt confirmation, Driver delivery-arrival, and Admin goods report; all are included in the main `npm test` suite.
+- CI initially exposed a UI escaping issue: the delivery app referenced an HTML escaping helper not exported by the shared delivery model. The app now uses a local safe HTML escape function; numeric report assertions were corrected to match the UI's number values.
+- Latest verified branch CI: 247/247 tests passed, all nine D1 migrations passed the SQLite smoke test, Customer booking workflow passed, portal syntax checks passed, and Firestore rules emulator tests passed.
+- This remains a source-level/CI validation only. No remote D1, Worker deployment, routing provider, Razorpay secret, paid service, DNS change, Firestore migration or production cutover has occurred.
