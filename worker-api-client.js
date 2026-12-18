@@ -65,6 +65,9 @@
       reviewGoodsVehicle: (id, body) => request("/api/admin/goods-vehicles/" + encodeURIComponent(id) + "/review", { method: "POST", body }),
       updateDriverLocation: body => request("/api/driver/location", { method: "POST", body }),
       getTripLocation: id => request("/api/bookings/" + encodeURIComponent(id) + "/location"),
+      createSosAlert: location => request("/api/sos", { method: "POST", body: { location: location || null } }),
+      getAdminSosAlerts: () => request("/api/admin/sos-alerts"),
+      updateSosAlertStatus: (id, status) => request("/api/admin/sos-alerts/" + encodeURIComponent(id) + "/status", { method: "PATCH", body: { status } }),
       markDeliveryArrived: id => request("/api/bookings/" + encodeURIComponent(id) + "/delivery/arrived", { method: "POST", body: {} }),
       confirmDelivery: id => request("/api/bookings/" + encodeURIComponent(id) + "/delivery/confirm", { method: "POST", body: {} })
     });
