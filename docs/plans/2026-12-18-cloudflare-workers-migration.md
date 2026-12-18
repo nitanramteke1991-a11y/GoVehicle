@@ -157,6 +157,12 @@ Expected: existing Node payment tests still pass and new Worker payment tests pa
 
 Commit Worker payment routes, crypto helpers, and focused tests only.
 
+## Implementation note — Razorpay Worker slice
+
+The current draft branch now contains a Worker-native Razorpay service at `worker/payments/razorpay.mjs`, wired to the existing payment API paths. It supports Test Mode only, server-side fare calculation from D1 fare settings, authenticated customer ownership checks, Checkout HMAC verification, captured-payment confirmation through the Razorpay API, and signed/idempotent raw-body webhooks. D1 stores payment state and integer paise amounts.
+
+Before any Cloudflare deployment, configure these as Worker secrets (never as `[vars]` or committed files): `RAZORPAY_KEY_ID` (must begin with `rzp_test_`), `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`. The public Firebase project ID and CORS origin remain non-secret vars. Add a D1 binding named `DB` only after the owner creates the database in their Cloudflare account and approves that setup. The payment endpoints return a configuration error until the D1 binding and secrets are supplied. No live payment or deployment is enabled.
+
 ## Task 4: Portal migration, data migration, and release gate
 
 **Files:**
