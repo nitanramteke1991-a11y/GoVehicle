@@ -50,6 +50,10 @@
       } catch (e) { text("rideOfferStatus", e.message); }
       finally { button.disabled = false; }
     };
+    if(workerMode()){
+      await loadWorkerDriverSeatBookings();
+      return;
+    }
     $("driverSeatBookings").textContent = "सीट बुकिंग लोड होत आहे…";
     db.collection("seatBookings").where("driverId","==",user.uid).onSnapshot(snap => {
       $("driverSeatBookings").innerHTML = snap.empty ? "अजून सीट बुकिंग नाही." : snap.docs.map(d => {
@@ -61,6 +65,16 @@
         catch(e) { button.disabled=false; text("rideOfferStatus","बुकिंग स्वीकारता आली नाही: "+e.message); }
       });
     }, e => text("driverSeatBookings","बुकिंग वाचता आली नाही: "+e.message));
+  }
+  async function loadWorkerDriverSeatBookings(){
+    const host=$("driverSeatBookings");if(!host)return;
+    const result=await getWorkerApi().getDriverSeatBookings(),bookings=result.bookings||[];
+    host.innerHTML=bookings.length?bookings.map(b=>'<div class="item"><h3>'+esc(b.pickup)+' → '+esc(b.drop)+'</h3><p>'+esc(b.customerName||"ग्राहक")+' · '+esc(b.seatCount)+' सीट्स · ₹'+esc(b.totalFare)+'</p><span class="tag">'+esc(b.status)+'</span>'+(b.status==="pending"?'<button class="btn" data-accept-seat="'+esc(b.id)+'">बुकिंग स्वीकारा</button>':"")+'</div>').join(""):"अजून सीट बुकिंग नाही.";
+    host.querySelectorAll("[data-accept-seat]").forEach(button=>button.onclick=async()=>{
+      button.disabled=true;
+      try{await getWorkerApi().acceptSeatBooking(button.dataset.acceptSeat);text("rideOfferStatus","सीट बुकिंग स्वीकारली.");await loadWorkerDriverSeatBookings();}
+      catch(e){button.disabled=false;text("rideOfferStatus","बुकिंग स्वीकारता आली नाही: "+e.message);}
+    });
   }
   async function loadDriverOffers(uid) {
     if(workerMode()){
@@ -148,7 +162,11 @@
     currentUser=user;
     if (!user) return;
     bindCustomer(user);
-    if ($("mySeatBookings")) db.collection("seatBookings").where("customerId","==",user.uid).onSnapshot(snap=>{
+    if ($("mySeatBookings") && workerMode()) getWorkerApi().getMySeatBookings().then(result=>{
+      const bookings=result.bookings||[];
+      $("mySeatBookings").innerHTML=bookings.length?bookings.map(b=>'<div class="item"><h3>'+esc(b.pickup)+' → '+esc(b.drop)+'</h3><p>'+esc(b.seatCount)+' सीट्स · ₹'+esc(b.totalFare)+'</p><span class="tag">'+esc(b.status)+'</span></div>').join(""):"अजून सीट बुकिंग नाही.";
+    }).catch(e=>text("shareRideStatus","सीट बुकिंग स्थिती वाचता आली नाही: "+e.message));
+    else if ($("mySeatBookings")) db.collection("seatBookings").where("customerId","==",user.uid).onSnapshot(snap=>{
       $("mySeatBookings").innerHTML=snap.empty?"अजून सीट बुकिंग नाही.":snap.docs.map(d=>{
         const b=d.data(); return '<div class="item"><h3>'+esc(b.pickup)+' → '+esc(b.drop)+'</h3><p>'+esc(b.seatCount)+' सीट्स · ₹'+esc(b.totalFare)+'</p><span class="tag">'+esc(b.status)+'</span></div>';
       }).join("");
