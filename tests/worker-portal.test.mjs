@@ -223,3 +223,21 @@ test('Admin reports reject invalid, reversed, or incomplete date ranges', async 
     await assert.rejects(call(db, path, 'GET', null, { ...claims, admin: true }), { status: 400 });
   }
 });
+
+test('goods vehicle availability is owner-scoped, approved-only, and validated', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'driver', driverApproved: true, isOnline: true });
+  await assert.rejects(call(db, '/api/driver/goods-vehicles/vehicle-1/availability', 'PATCH', { availability: 'available' }), { status: 400 });
+  await call(db, '/api/driver/goods-vehicles/vehicle-1/availability', 'PATCH', { availability: 'online' });
+  const update = db.calls.find(entry => entry.kind === 'run' && entry.sql.includes('UPDATE goods_vehicles'));
+  assert.ok(update, 'availability update must be persisted');
+  assert.match(update.sql, /owner_uid = \?2/);
+  assert.match(update.sql, /status = 'approved'/);
+  assert.deepEqual(update.values, ['online', claims.sub, 'vehicle-1', now.toISOString()]);
+});
+
+test('goods vehicle availability requires an approved online Driver profile', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer', driverApproved: false, isOnline: false });
+  await assert.rejects(call(db, '/api/driver/goods-vehicles/vehicle-1/availability', 'PATCH', { availability: 'online' }), { status: 403 });
+});
