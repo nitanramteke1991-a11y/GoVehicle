@@ -234,7 +234,7 @@ test('goods vehicle availability is owner-scoped, approved-only, and validated',
   await call(db, '/api/driver/goods-vehicles/vehicle-1/availability', 'PATCH', { availability: 'online' });
   const update = db.calls.find(entry => entry.kind === 'run' && entry.sql.includes('UPDATE goods_vehicles'));
   assert.ok(update, 'availability update must be persisted');
-  assert.match(update.sql, /owner_uid = \?2/);
+  assert.ok(update.sql.includes('owner_uid = ?4'));
   assert.match(update.sql, /status = 'approved'/);
   assert.deepEqual(update.values, ['online', claims.sub, 'vehicle-1', now.toISOString()]);
 });
