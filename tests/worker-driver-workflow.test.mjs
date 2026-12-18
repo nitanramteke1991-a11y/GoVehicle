@@ -64,7 +64,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [] } = {}) {
         if(sql.includes('UPDATE users SET is_online')) {
           const p=users.get(v[2]);
           if(!p||p.role!=='driver'||p.driverApproved!==true) return result(0);
-          p.isOnline=!!v[0]; return result(1);
+          p.isOnline=v[0]==='true'; return result(1);
         }
         if(sql.includes("UPDATE bookings SET owner_uid =")) {
           const b=rows.get(v[3]), p=users.get(v[0]);
