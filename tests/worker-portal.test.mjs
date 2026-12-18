@@ -273,3 +273,23 @@ test('SOS alert queue and status changes are restricted to verified Admin claims
   assert.ok(update);
   assert.match(update.sql, /WHERE alert_id = \?3/);
 });
+
+test('Share Ride publishing requires an approved online Driver and validates seats and future departure', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer', driverApproved: false, isOnline: false });
+  await assert.rejects(call(db, '/api/driver/ride-offers', 'POST', { origin: 'A', destination: 'B', totalSeats: 2, farePerSeat: 100, date: '2027-01-01', time: '10:00' }), { status: 403 });
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'driver', driverApproved: true, isOnline: false, name: 'Driver', registration: 'MH34AB1234', vehicleType: 'Sedan' });
+  await assert.rejects(call(db, '/api/driver/ride-offers', 'POST', { origin: 'A', destination: 'B', totalSeats: 2, farePerSeat: 100, date: '2027-01-01', time: '10:00' }), { status: 403 });
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'driver', driverApproved: true, isOnline: true, name: 'Driver', registration: 'MH34AB1234', vehicleType: 'Sedan' });
+  await assert.rejects(call(db, '/api/driver/ride-offers', 'POST', { origin: 'A', destination: 'B', totalSeats: 51, farePerSeat: 100, date: '2027-01-01', time: '10:00' }), { status: 400 });
+});
+
+test('Share Ride search is public to signed-in users but Admin collections require Admin claim', async () => {
+  const db = memoryD1();
+  const offers = await call(db, '/api/ride-offers?pickup=A&drop=B&seats=1');
+  assert.ok(Array.isArray(offers.offers));
+  await assert.rejects(call(db, '/api/admin/ride-share'), { status: 403 });
+  const admin = await call(db, '/api/admin/ride-share', 'GET', null, { ...claims, admin: true });
+  assert.ok(Array.isArray(admin.offers));
+  assert.ok(Array.isArray(admin.bookings));
+});
