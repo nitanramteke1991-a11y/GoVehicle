@@ -20,7 +20,7 @@
     const capacityKg = root.GoVehicleGoodsVehicleModel
       ? root.GoVehicleGoodsVehicleModel.normalizeCapacityKg(data.capacity, data.capacityUnit)
       : normalizeCapacity(data.capacity, data.capacityUnit);
-    const registration = String(data.registration || "").toUpperCase().replace(/\\s+/g, "");
+    const registration = String(data.registration || "").toUpperCase().replace(/\s+/g, "");
     if (!/^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{1,4}$/.test(registration)) {
       throw new Error("वैध वाहन क्रमांक भरा. उदा. MH34AB1234.");
     }
