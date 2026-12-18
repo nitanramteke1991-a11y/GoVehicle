@@ -25,7 +25,7 @@
        if(byId('sosEmergencyPhone'))byId('sosEmergencyPhone').value=contact.phone;
        set(contactStatusId,'Emergency Contact तपशील तपासा आणि सेव्ह करा.');
      }catch(e){set(contactStatusId,'Emergency Contact वाचता आले नाही: '+e.message);}
-     if(byId('adminSosAlerts')){if(workerMode())loadAdminAlertsWorker();else loadAdminAlerts(db,user);}     if(byId('adminSosAlerts'))loadAdminAlerts(db,user);
+     if(byId('adminSosAlerts')){if(workerMode())loadAdminAlertsWorker();else loadAdminAlerts(db,user);}
    });
    const save=byId('saveSosContact');
    if(save)save.onclick=async()=>{
@@ -66,6 +66,32 @@
    }
    const customer=byId('customerSosButton');if(customer)customer.onclick=()=>sendSos('customer',customer,'customerSosStatus');
    const driver=byId('driverSosButton');if(driver)driver.onclick=()=>sendSos('driver',driver,'driverSosStatus');
+   let workerSosSeen=null;
+   async function loadAdminAlertsWorker(){
+     const host=byId('adminSosAlerts');if(!host)return;
+     try{
+       const result=await getWorkerApi().getAdminSosAlerts(),alerts=result.alerts||[];
+       setupAdminNotifications();
+       const ids=new Set(alerts.map(x=>x.id));
+       if(workerSosSeen!==null)alerts.filter(x=>!workerSosSeen.has(x.id)).forEach(x=>notifyNewSos({id:x.id,data:()=>x}));
+       workerSosSeen=ids;
+       if(!byId('adminSosRefresh')){const refresh=document.createElement('button');refresh.id='adminSosRefresh';refresh.type='button';refresh.className='btn secondary';refresh.textContent='SOS अलर्ट Refresh';host.parentNode.insertBefore(refresh,host);refresh.onclick=()=>loadAdminAlertsWorker();}
+       if(!alerts.length){host.textContent='सध्या SOS अलर्ट नाहीत.';return;}
+       host.innerHTML=alerts.map(x=>{
+         const mapLink=validCoordinates(x.location)?'https://maps.google.com/?q='+encodeURIComponent(Number(x.location.lat)+','+Number(x.location.lng)):'';
+         const contact=x.contactPhone?'<a href="tel:'+String(x.contactPhone).replace(/[^0-9+]/g,'')+'">कॉल करा: '+escapeHtml(x.contactPhone)+'</a>':'Emergency Contact नंबर उपलब्ध नाही';
+         const map=mapLink?'<a target="_blank" rel="noopener" href="'+mapLink+'">लोकेशन नकाशावर पहा</a>':'GPS लोकेशन उपलब्ध नाही';
+         const createdAt=x.createdAt?new Date(x.createdAt).toLocaleString('mr-IN'):'वेळ उपलब्ध नाही';
+         const statusLabel=x.status==='acknowledged'?'In Progress':x.status==='resolved'?'Resolved':'Open';
+         return '<article class="item"><h3>🆘 '+escapeHtml(x.userRole==='driver'?'Driver SOS':'Customer SOS')+' · '+escapeHtml(x.accountName||x.accountEmail||'GoVehicle User')+'</h3><p>'+escapeHtml(x.accountEmail||'')+'</p><p>'+contact+'</p><p>'+map+'</p><p>अलर्ट वेळ: '+escapeHtml(createdAt)+'</p><p>स्थिती: '+escapeHtml(statusLabel)+'</p><button class="btn secondary" data-sos-ack="'+escapeHtml(x.id)+'">In Progress</button> <button class="btn" data-sos-resolve="'+escapeHtml(x.id)+'">Resolved</button></article>';
+       }).join('');
+       host.querySelectorAll('[data-sos-ack],[data-sos-resolve]').forEach(button=>button.onclick=async()=>{
+         const status=button.hasAttribute('data-sos-ack')?'acknowledged':'resolved';button.disabled=true;
+         try{await getWorkerApi().updateSosAlertStatus(button.dataset.sosAck||button.dataset.sosResolve,status);await loadAdminAlertsWorker();}
+         catch(e){button.disabled=false;set('adminSosAlerts','SOS अलर्ट अपडेट झाला नाही: '+e.message);}
+       });
+     }catch(e){set('adminSosAlerts','SOS अलर्ट मिळाले नाहीत: '+e.message);}
+   }
  }
  function setupAdminNotifications(){
    const button=byId('adminEnableNotifications');
