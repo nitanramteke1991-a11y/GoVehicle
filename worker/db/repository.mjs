@@ -31,6 +31,79 @@ export function createRepository(binding) {
       return row ? { ...parseJson(row.settings_json, {}), version: row.version, updatedAt: row.updated_at } : null;
     },
 
+
+    async getUserProfile(uid) {
+      const row = await db.prepare('SELECT profile_json FROM users WHERE uid = ?1').bind(uid).first();
+      return row ? parseJson(row.profile_json, null) : null;
+    },
+
+    async createUserProfile(profile, now = new Date().toISOString()) {
+      const safe = { ...profile, driverApproved: false, isOnline: false };
+      await db.prepare(
+        `INSERT OR IGNORE INTO users (uid, email, role, driver_approved, is_online, profile_json, created_at, updated_at)
+         VALUES (?1, ?2, 'customer', 0, 0, ?3, ?4, ?4)`
+      ).bind(profile.uid, profile.email || '', JSON.stringify(safe), now).run();
+      return this.getUserProfile(profile.uid);
+    },
+
+    async updateUserProfile(uid, patch, now = new Date().toISOString()) {
+      const current = await this.getUserProfile(uid);
+      if (!current) return null;
+      const updated = { ...current, ...patch, updatedAt: now };
+      const result = await db.prepare(
+        'UPDATE users SET profile_json = ?1, updated_at = ?2 WHERE uid = ?3'
+      ).bind(JSON.stringify(updated), now, uid).run();
+      if (!result.meta || result.meta.changes !== 1) return null;
+      return updated;
+    },
+
+    async saveFareSettings(settings, updatedBy, now = new Date().toISOString()) {
+      const existing = await this.getFareSettings('default');
+      const version = Number(existing?.version || 0) + 1;
+      const saved = { ...settings, version, updatedAt: now, updatedBy };
+      await db.prepare(
+        `INSERT INTO fare_settings (setting_id, settings_json, version, updated_at)
+         VALUES ('default', ?1, ?2, ?3)
+         ON CONFLICT(setting_id) DO UPDATE SET
+           settings_json = excluded.settings_json,
+           version = excluded.version,
+           updated_at = excluded.updated_at`
+      ).bind(JSON.stringify(saved), String(version), now).run();
+      return saved;
+    },
+
+    async createBooking({ bookingId, customerUid, booking, now = new Date().toISOString() }) {
+      await db.prepare(
+        `INSERT INTO bookings
+          (id, customer_uid, owner_uid, status, payment_status, route_distance_verified, booking_json, created_at, updated_at)
+         VALUES (?1, ?2, NULL, 'pending', 'unpaid', 0, ?3, ?4, ?4)`
+      ).bind(bookingId, customerUid, JSON.stringify(booking), now).run();
+      return bookingId;
+    },
+
+    async listCustomerBookings(customerUid, limit = 100) {
+      const result = await db.prepare(
+        'SELECT id, status, payment_status, booking_json, created_at, updated_at FROM bookings WHERE customer_uid = ?1 ORDER BY created_at DESC LIMIT ?2'
+      ).bind(customerUid, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({
+        id: row.id, status: row.status, paymentStatus: row.payment_status,
+        createdAt: row.created_at, updatedAt: row.updated_at,
+        ...parseJson(row.booking_json, {})
+      }));
+    },
+
+    async listAdminBookings(limit = 100) {
+      const result = await db.prepare(
+        'SELECT id, customer_uid, owner_uid, status, payment_status, booking_json, created_at, updated_at FROM bookings ORDER BY created_at DESC LIMIT ?1'
+      ).bind(Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({
+        id: row.id, customerUid: row.customer_uid, ownerUid: row.owner_uid,
+        status: row.status, paymentStatus: row.payment_status,
+        createdAt: row.created_at, updatedAt: row.updated_at,
+        ...parseJson(row.booking_json, {})
+      }));
+    },
+
     async saveBookingPaymentOrder({ bookingId, customerUid, orderId, amountPaise, currency = 'INR', farePaise, commissionPaise, ownerPayablePaise, now = new Date().toISOString() }) {
       if (![amountPaise, farePaise, commissionPaise, ownerPayablePaise].every(Number.isSafeInteger) ||
           amountPaise < 1 || farePaise < 1 || commissionPaise < 0 || ownerPayablePaise < 0 ||
