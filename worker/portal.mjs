@@ -61,6 +61,8 @@ function validateRideOffer(input, profile, now) {
   const date = cleanString(input.date, 10, 'प्रवास तारीख', true);
   const time = cleanString(input.time, 5, 'प्रवास वेळ', true);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) fail(400, 'प्रवासाची तारीख व वेळ योग्य भरा.');
+  const calendarDate = new Date(date + 'T00:00:00.000Z');
+  if (!Number.isFinite(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== date) fail(400, 'प्रवासाची तारीख अवैध आहे.');
   const departure = new Date(date + 'T' + time + ':00+05:30');
   if (!Number.isFinite(departure.getTime()) || departure.getTime() <= now.getTime()) fail(400, 'प्रवासाची वेळ भविष्यात असावी.');
   if (!profile.name || !profile.registration || !profile.vehicleType) fail(400, 'Driver चे मंजूर वाहन तपशील अपूर्ण आहेत.');
@@ -240,6 +242,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     if (!profile) fail(404, 'वापरकर्ता प्रोफाइल उपलब्ध नाही.');
     const offer = await repo.getRideOffer(seatBookingMatch[1]);
     if (!offer || offer.status !== 'open') fail(404, 'हा प्रवास उपलब्ध नाही.');
+    if (offer.driverUid === uid) fail(403, 'स्वतःच्या प्रकाशित प्रवासासाठी सीट बुक करता येणार नाही.');
     const seatCount = Number(body?.seatCount);
     if (!Number.isInteger(seatCount) || seatCount < 1 || seatCount > 50) fail(400, 'सीट संख्या 1 ते 50 दरम्यान असावी.');
     const pickup = cleanString(body?.pickup, 200, 'Pickup', true);
