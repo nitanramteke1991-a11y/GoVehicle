@@ -12,4 +12,4 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_role_approval_online
   ON users(role, driver_approved, is_online);
 
-ALTER TABLE bookings ADD COLUMN route_distance_verified INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN route_distance_verified INTEGER NOT NULL DEFAULT 0 CHECK (route_distance_verified IN (0, 1));
