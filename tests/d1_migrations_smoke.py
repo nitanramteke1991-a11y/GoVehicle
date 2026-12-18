@@ -12,7 +12,7 @@ REPOSITORY = ROOT / "worker" / "db" / "repository.mjs"
 
 def apply_migrations(connection):
     files = sorted(MIGRATIONS.glob("*.sql"))
-    assert len(files) == 6, f"Expected six ordered migrations, found {len(files)}"
+    assert len(files) == 9, f"Expected nine ordered migrations, found {len(files)}"
     for path in files:
         connection.executescript(path.read_text(encoding="utf-8"))
     return files
@@ -74,6 +74,39 @@ def main():
         "('driver-1','d1@example.test','driver',1,1,'{}','2026-12-01','2026-12-01'),"
         "('driver-2','d2@example.test','driver',0,1,'{}','2026-12-01','2026-12-01')"
     )
+
+    # New goods fleet, SOS, and Share Ride tables are migrated and constrained.
+    db.execute(
+        "INSERT INTO goods_vehicles (vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, vehicle_json, created_at, updated_at) "
+        "VALUES ('goods-1','driver-1','MH34AB1234','Pickup',1500,'approved','{}','2026-12-01','2026-12-01')"
+    )
+    assert db.execute("SELECT availability FROM goods_vehicles WHERE vehicle_id='goods-1'").fetchone()[0] == "offline"
+    db.execute("UPDATE goods_vehicles SET availability='online' WHERE vehicle_id='goods-1'")
+    assert db.execute("SELECT availability FROM goods_vehicles WHERE vehicle_id='goods-1'").fetchone()[0] == "online"
+
+    db.execute(
+        "INSERT INTO sos_alerts (alert_id,owner_uid,user_role,contact_name,contact_phone,status,created_at) "
+        "VALUES ('sos-1','customer-1','customer','Family','9876543210','open','2026-12-01')"
+    )
+    try:
+        db.execute(
+            "INSERT INTO sos_alerts (alert_id,owner_uid,user_role,contact_name,contact_phone,status,created_at) "
+            "VALUES ('sos-invalid','customer-1','customer','Family','123','open','2026-12-01')"
+        )
+    except sqlite3.IntegrityError:
+        pass
+    else:
+        raise AssertionError("SOS accepted an invalid emergency phone")
+
+    db.execute(
+        "INSERT INTO ride_offers (offer_id,driver_uid,status,offer_json,departure_at,created_at,updated_at) "
+        "VALUES ('offer-1','driver-1','open','{\\"availableSeats\\":2}','2027-01-01T04:30:00.000Z','2026-12-01','2026-12-01')"
+    )
+    db.execute(
+        "INSERT INTO seat_bookings (seat_booking_id,offer_id,customer_uid,driver_uid,status,booking_json,created_at,updated_at) "
+        "VALUES ('seat-1','offer-1','customer-1','driver-1','pending','{}','2026-12-01','2026-12-01')"
+    )
+    assert db.execute("SELECT COUNT(*) FROM seat_bookings").fetchone()[0] == 1
 
     # Dec 1 IST begins at 2026-11-30 18:30 UTC. Dec 18 ends exclusively at
     # 2026-12-18 18:30 UTC.
