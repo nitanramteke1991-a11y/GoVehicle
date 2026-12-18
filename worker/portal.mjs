@@ -48,6 +48,29 @@ function validateGoodsVehicle(input) {
     bodyType: cleanString(input.bodyType || '', 60, 'बॉडी प्रकार') };
 }
 
+function validateRideOffer(input, profile, now) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) fail(400, 'प्रवास तपशील आवश्यक आहेत.');
+  const origin = cleanString(input.origin, 200, 'सुरुवातीचे ठिकाण', true);
+  const destination = cleanString(input.destination, 200, 'अंतिम ठिकाण', true);
+  const stops = Array.isArray(input.stops) ? input.stops.slice(0, 20).map(x => cleanString(x, 200, 'मधले ठिकाण', true)) : [];
+  const route = [origin, ...stops, destination];
+  if (new Set(route.map(x => x.toLocaleLowerCase())).size !== route.length) fail(400, 'मार्गात एकच ठिकाण पुन्हा देऊ नका.');
+  const totalSeats = Number(input.totalSeats), farePerSeat = Number(input.farePerSeat);
+  if (!Number.isInteger(totalSeats) || totalSeats < 1 || totalSeats > 50) fail(400, 'एकूण सीट्स 1 ते 50 दरम्यान असाव्यात.');
+  if (!Number.isFinite(farePerSeat) || farePerSeat < 1 || farePerSeat > 100000) fail(400, 'प्रति सीट भाडे योग्य भरा.');
+  const date = cleanString(input.date, 10, 'प्रवास तारीख', true);
+  const time = cleanString(input.time, 5, 'प्रवास वेळ', true);
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) fail(400, 'प्रवासाची तारीख व वेळ योग्य भरा.');
+  const departure = new Date(date + 'T' + time + ':00+05:30');
+  if (!Number.isFinite(departure.getTime()) || departure.getTime() <= now.getTime()) fail(400, 'प्रवासाची वेळ भविष्यात असावी.');
+  if (!profile.name || !profile.registration || !profile.vehicleType) fail(400, 'Driver चे मंजूर वाहन तपशील अपूर्ण आहेत.');
+  return {
+    driverId: profile.uid, driverName: profile.name, vehicleType: profile.vehicleType, registration: profile.registration,
+    origin, destination, stops, route, totalSeats, availableSeats: totalSeats, reservedSeats: 0,
+    farePerSeat: Math.round(farePerSeat), date, time, departureAt: departure.toISOString(), status: 'open'
+  };
+}
+
 function validateReportRange(url) {
   const from = url.searchParams.get('from');
   const to = url.searchParams.get('to');
@@ -182,6 +205,80 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
   const uid = claims.sub;
   const method = request.method;
 
+
+  if (url.pathname === '/api/driver/ride-offers' && method === 'POST') {
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true || profile.isOnline !== true) fail(403, 'मंजूर आणि Online Driver खाते आवश्यक आहे.');
+    const offer = validateRideOffer(body, { ...profile, uid }, now);
+    return { offer: await repo.createRideOffer({ offerId: crypto.randomUUID(), driverUid: uid, offer, now: now.toISOString() }) };
+  }
+
+  if (url.pathname === '/api/driver/ride-offers' && method === 'GET') {
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true) fail(403, 'मंजूर Driver खाते आवश्यक आहे.');
+    return { offers: await repo.listDriverRideOffers(uid, 100) };
+  }
+
+  if (url.pathname === '/api/ride-offers' && method === 'GET') {
+    const pickup = cleanString(url.searchParams.get('pickup') || '', 200, 'Pickup', true);
+    const drop = cleanString(url.searchParams.get('drop') || '', 200, 'Destination', true);
+    const seats = Number(url.searchParams.get('seats') || 1);
+    if (!Number.isInteger(seats) || seats < 1 || seats > 50 || pickup.toLowerCase() === drop.toLowerCase()) fail(400, 'Pickup, Destination किंवा सीट संख्या योग्य नाही.');
+    const all = await repo.listRideOffers(100);
+    const offers = all.filter(offer => {
+      const route = Array.isArray(offer.route) ? offer.route : [offer.origin, ...(offer.stops || []), offer.destination];
+      const from = route.findIndex(x => String(x).toLowerCase() === pickup.toLowerCase());
+      const to = route.findIndex(x => String(x).toLowerCase() === drop.toLowerCase());
+      return offer.status === 'open' && Number(offer.availableSeats) >= seats && from >= 0 && to > from && new Date(offer.departureAt).getTime() > now.getTime();
+    });
+    return { offers };
+  }
+
+  const seatBookingMatch = url.pathname.match(/^\\/api\\/ride-offers\\/([A-Za-z0-9_-]{1,128})\\/seat-bookings$/);
+  if (seatBookingMatch && method === 'POST') {
+    const profile = await repo.getUserProfile(uid);
+    if (!profile) fail(404, 'वापरकर्ता प्रोफाइल उपलब्ध नाही.');
+    const offer = await repo.getRideOffer(seatBookingMatch[1]);
+    if (!offer || offer.status !== 'open') fail(404, 'हा प्रवास उपलब्ध नाही.');
+    const seatCount = Number(body?.seatCount);
+    if (!Number.isInteger(seatCount) || seatCount < 1 || seatCount > 50) fail(400, 'सीट संख्या 1 ते 50 दरम्यान असावी.');
+    const pickup = cleanString(body?.pickup, 200, 'Pickup', true);
+    const drop = cleanString(body?.drop, 200, 'Destination', true);
+    const route = Array.isArray(offer.route) ? offer.route : [offer.origin, ...(offer.stops || []), offer.destination];
+    const from = route.findIndex(x => String(x).toLowerCase() === pickup.toLowerCase());
+    const to = route.findIndex(x => String(x).toLowerCase() === drop.toLowerCase());
+    if (from < 0 || to <= from) fail(400, 'Pickup आणि Destination चालकाच्या मार्गावर योग्य क्रमाने निवडा.');
+    if (new Date(offer.departureAt).getTime() <= now.getTime()) fail(409, 'या प्रवासाची वेळ निघून गेली आहे.');
+    if (Number(offer.availableSeats) < seatCount) fail(409, 'आवश्यक सीट्स उपलब्ध नाहीत.');
+    const booking = { customerName: cleanString(profile.name || claims.name || '', 100, 'ग्राहक नाव'),
+      customerEmail: cleanString(claims.email || '', 254, 'Email'), driverId: offer.driverUid,
+      pickup, drop, seatCount, farePerSeat: Number(offer.farePerSeat),
+      totalFare: Math.round(Number(offer.farePerSeat) * seatCount) };
+    return { booking: await repo.createSeatBooking({ bookingId: crypto.randomUUID(), offerId: offer.id,
+      customerUid: uid, driverUid: offer.driverUid, booking, seatCount, now: now.toISOString() }) };
+  }
+
+  if (url.pathname === '/api/seat-bookings/mine' && method === 'GET') {
+    return { bookings: await repo.listSeatBookings({ field: 'customer', uid, limit: 100 }) };
+  }
+
+  if (url.pathname === '/api/driver/seat-bookings' && method === 'GET') {
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true) fail(403, 'मंजूर Driver खाते आवश्यक आहे.');
+    return { bookings: await repo.listSeatBookings({ field: 'driver', uid, limit: 100 }) };
+  }
+
+  const acceptSeatMatch = url.pathname.match(/^\\/api\\/driver\\/seat-bookings\\/([A-Za-z0-9_-]{1,128})\\/accept$/);
+  if (acceptSeatMatch && method === 'POST') {
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true) fail(403, 'मंजूर Driver खाते आवश्यक आहे.');
+    return { booking: await repo.acceptSeatBooking({ bookingId: acceptSeatMatch[1], driverUid: uid, now: now.toISOString() }) };
+  }
+
+  if (url.pathname === '/api/admin/ride-share' && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    return repo.listAdminRideShare(100);
+  }
 
   if (url.pathname === '/api/sos' && method === 'POST') {
     const profile = await repo.getUserProfile(uid);
