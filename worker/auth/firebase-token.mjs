@@ -128,3 +128,12 @@ export function bearerTokenFromRequest(request) {
   if (!match) throw unauthorized();
   return match[1];
 }
+
+export async function authenticateFirebaseRequest(request, env, fetcher = fetch, nowMs = Date.now()) {
+  const projectId = env?.FIREBASE_PROJECT_ID;
+  if (typeof projectId !== 'string' || !projectId) {
+    throw Object.assign(new Error('Firebase authentication is not configured.'), { status: 503 });
+  }
+  const token = bearerTokenFromRequest(request);
+  return verifyFirebaseIdToken(token, projectId, fetcher, nowMs);
+}
