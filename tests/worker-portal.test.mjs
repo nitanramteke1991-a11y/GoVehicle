@@ -250,8 +250,8 @@ test('SOS creation uses the signed-in profile emergency contact and stores optio
   const insert = db.calls.find(entry => entry.kind === 'run' && entry.sql.includes('INSERT INTO sos_alerts'));
   assert.ok(insert, 'SOS must be persisted in D1');
   assert.equal(insert.values[1], claims.sub);
-  assert.equal(insert.values[4], 'Family');
-  assert.equal(insert.values[5], '9876543210');
+  assert.equal(insert.values[5], 'Family');
+  assert.equal(insert.values[6], '9876543210');
 });
 
 test('SOS creation rejects missing emergency contact and invalid coordinates', async () => {
