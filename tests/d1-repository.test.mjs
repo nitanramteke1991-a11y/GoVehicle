@@ -112,7 +112,11 @@ test('admin booking detail loads the booking and returns a limited customer prof
   const calls = [];
   const bookingRow = {
     id: 'b-detail', customer_uid: 'customer-1', owner_uid: null,
-    status: 'pending', payment_status: 'unpaid',
+    status: 'pending', payment_status: 'unpaid', payment_provider: 'razorpay',
+    razorpay_order_id: 'order_test', razorpay_payment_id: null,
+    payment_amount_paise: 12500, payment_currency: 'INR',
+    commission_paise: 1250, owner_payable_paise: 11250, paid_at: null,
+    route_distance_verified: 0,
     booking_json: JSON.stringify({ pickup: 'A', drop: 'B', customerPhone: '9999999999' }),
     created_at: '2026-12-18T03:00:00.000Z', updated_at: '2026-12-18T03:00:00.000Z'
   };
@@ -136,6 +140,11 @@ test('admin booking detail loads the booking and returns a limited customer prof
   assert.equal(detail.booking.id, 'b-detail');
   assert.equal(detail.booking.customerUid, 'customer-1');
   assert.equal(detail.customer.name, 'Customer');
+  assert.deepEqual(detail.payment, {
+    provider: 'razorpay', orderId: 'order_test', paymentId: null,
+    amountPaise: 12500, currency: 'INR', commissionPaise: 1250,
+    ownerPayablePaise: 11250, paidAt: null, routeDistanceVerified: false
+  });
   assert.equal(detail.customer.secretField, undefined);
   assert.equal(detail.driver, null);
   assert.equal(detail.driverApplication, null);
