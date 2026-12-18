@@ -490,8 +490,8 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
  });
  function syncReportRangeFields(){
   const period=val("reportPeriod")||"all_time",custom=period==="custom";
-  if(has("reportCustomRange"))byId("reportCustomRange").hidden=!custom;
-  if(has("reportDateField"))byId("reportDateField").hidden=custom||period==="all_time";
+  if(has("reportCustomRange")){byId("reportCustomRange").hidden=!custom;byId("reportCustomRange").style.display=custom?"":"none";}
+  if(has("reportDateField")){const hide=custom||period==="all_time";byId("reportDateField").hidden=hide;byId("reportDateField").style.display=hide?"none":"";}
  }
  if(has("reportDate")&&!val("reportDate")){
   const d=new Date();byId("reportDate").value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
