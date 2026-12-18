@@ -60,6 +60,7 @@
       getOwnerGoodsVehicles: () => request("/api/driver/goods-vehicles"),
       registerGoodsVehicle: body => request("/api/driver/goods-vehicles", { method: "POST", body }),
       updateGoodsVehicle: (id, body) => request("/api/driver/goods-vehicles/" + encodeURIComponent(id), { method: "PATCH", body }),
+      setGoodsVehicleAvailability: (id, availability) => request("/api/driver/goods-vehicles/" + encodeURIComponent(id) + "/availability", { method: "PATCH", body: { availability } }),
       getAdminGoodsVehicles: status => request("/api/admin/goods-vehicles?status=" + encodeURIComponent(status || "pending")),
       reviewGoodsVehicle: (id, body) => request("/api/admin/goods-vehicles/" + encodeURIComponent(id) + "/review", { method: "POST", body }),
       updateDriverLocation: body => request("/api/driver/location", { method: "POST", body }),
