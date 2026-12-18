@@ -283,8 +283,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
   }
 
   if (url.pathname === '/api/bookings' && method === 'POST') {
-    const profile = await repo.getUserProfile(uid);
-    if (!profile || profile.role !== 'customer') fail(403, 'ग्राहक खात्यातूनच बुकिंग करता येईल.');
+    const profile = await requireProfileRole(repo, uid, ['customer', 'driver']);
     const input = body;
     const booking = validateBooking(input, profile, claims, now);
     const bookingId = crypto.randomUUID();
