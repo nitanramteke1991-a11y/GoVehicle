@@ -58,3 +58,22 @@ Important route behavior:
 ## Inventory limitations
 
 This is a source-level call-site inventory. It does not prove runtime behavior or production data completeness. Firestore security rules remain the authoritative current access contract and must be translated into explicit Worker checks and tested. Some non-payment routes in the contract are planning targets, not implemented endpoints.
+
+
+## Worker API slice implemented on the migration branch
+
+The following handlers now exist in `worker/portal.mjs` and are wired through the authenticated Worker router:
+
+- `GET /api/profile`: read own profile; first sign-in creates a customer-only profile.
+- `PATCH /api/profile`: update only an allowlist of own profile fields. Role, email, UID, driver approval and admin claim cannot be changed through this endpoint.
+- `GET /api/fare-settings`: read published fare settings.
+- `PUT /api/admin/fare-settings`: write validated fare settings only when the verified Firebase token contains `admin: true`; version and updater are assigned by the Worker.
+- `POST /api/bookings`: create a pending, unpaid passenger booking under the verified UID.
+- `GET /api/bookings/mine`: list only the verified customer's bookings.
+- `GET /api/admin/bookings`: admin-only booking list.
+
+D1 migration `0003_portal_profiles_and_route_gate.sql` adds user profiles and a server-verified route-distance flag. New booking requests may include route coordinates and a client estimate for display, but the Worker always stores `route_distance_verified = 0`; the client cannot set this flag. Razorpay order creation now rejects bookings until a trusted server-side route provider verifies distance. This prevents a modified browser from lowering the payable fare by changing the submitted distance.
+
+Goods bookings are deliberately rejected for now until the D1 goods-vehicle registry and approved owner matching are implemented. This prevents a client from assigning a forged `goodsVehicleOwnerUid`. Driver application review, driver availability, trip assignment/state transitions, goods fleet/delivery, GPS, share/return rides, SOS, portal rewiring, and Firestore import/export remain pending.
+
+These endpoints are implemented only on the draft migration branch. The existing GitHub Pages portals still use their current Firestore code and have not been switched to these APIs. No D1 database, secrets, or Cloudflare deployment has been created.
