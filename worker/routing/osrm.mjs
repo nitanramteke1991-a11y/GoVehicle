@@ -6,7 +6,7 @@ function httpError(status, message) {
 }
 
 function validCoordinate(point) {
-  return point && Number.isFinite(Number(point.lat)) && Number.isFinite(Number(point.lon)) &&
+  return point && point.lat != null && point.lon != null && Number.isFinite(Number(point.lat)) && Number.isFinite(Number(point.lon)) &&
     Math.abs(Number(point.lat)) <= 90 && Math.abs(Number(point.lon)) <= 180;
 }
 
