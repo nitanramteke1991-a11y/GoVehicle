@@ -34,7 +34,7 @@ async function authenticate(req) {
 function getRazorpayCredentials() {
   const keyId = process.env.RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keyId || !keySecret) throw new Error('Razorpay test credentials are not configured in Vercel.');
+  if (!keyId || !keySecret) throw new Error('Razorpay test credentials are not configured in Cloud Run.');
   return { keyId, keySecret };
 }
 
@@ -107,4 +107,11 @@ function verifyCheckoutSignature(orderId, paymentId, signature, secret) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, verifyCheckoutSignature };
+function verifyWebhookSignature(rawBody, signature, secret) {
+  if (!Buffer.isBuffer(rawBody) || typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature) || typeof secret !== 'string' || !secret) return false;
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest();
+  const actual = Buffer.from(signature, 'hex');
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, verifyCheckoutSignature, verifyWebhookSignature };

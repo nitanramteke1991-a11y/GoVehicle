@@ -1,8 +1,8 @@
 # GoVehicle Razorpay setup (Test Mode first)
 
-## Vercel environment variables
+## Cloud Run runtime secrets and environment variables
 
-Configure these in the GoVehicle Vercel project. Never commit them or paste secrets into chat.
+Configure these in Google Cloud Secret Manager and attach them to the GoVehicle Cloud Run service. Never commit them or paste secrets into chat. See `CLOUD_RUN_DEPLOYMENT.md` for deployment instructions.
 
 - `RAZORPAY_KEY_ID`: Razorpay Test Mode Key ID
 - `RAZORPAY_KEY_SECRET`: Razorpay Test Mode Key Secret

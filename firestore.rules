@@ -10,34 +10,59 @@ service cloud.firestore {
       return signedIn() && request.auth.token.get('admin', false) == true;
     }
 
+    function driverProfileIsApproved() {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return profile.role == "driver" && profile.driverApproved == true;
+    }
+
+    function driverProfileIsOnlineAndApproved() {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return profile.role == "driver"
+        && profile.driverApproved == true
+        && profile.isOnline == true;
+    }
+
     function isDriver() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "driver"
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverApproved == true;
+      // The profile helper's get() denies access when the profile is missing;
+      // a separate exists() check would repeat the same document lookup.
+      return signedIn() && driverProfileIsApproved();
     }
 
     function isOnlineDriver() {
-      return isDriver()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isOnline == true;
+      return signedIn() && driverProfileIsOnlineAndApproved();
+    }
+
+    function acceptedGoodsVehicleMatchesBooking() {
+      let vehicle = get(goodsVehiclePath(resource.data.goodsVehicleId)).data;
+      return vehicle.ownerUid == request.auth.uid
+        && vehicle.approvalStatus == "approved"
+        && vehicle.availability == "online"
+        && vehicle.capacityKg >= resource.data.goodsDetails.weightKg;
     }
 
     function goodsVehiclePath(vehicleId) {
       return /databases/$(database)/documents/goodsVehicles/$(vehicleId);
     }
 
+    function goodsVehicleMatchesBooking() {
+      let vehicle = get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data;
+      return vehicle.ownerUid == request.resource.data.goodsVehicleOwnerUid
+        && vehicle.approvalStatus == "approved"
+        && vehicle.availability == "online"
+        && vehicle.capacityKg is number
+        && vehicle.capacityKg >= request.resource.data.goodsDetails.weightKg;
+    }
+
     function validGoodsVehicleBooking() {
+      // A single get() is sufficient: reading fields from a missing document
+      // evaluates to an error and therefore denies the booking. Avoid a separate
+      // exists() lookup, which adds work to the already complex create rule.
       return request.resource.data.goodsVehicleId is string
         && request.resource.data.goodsVehicleOwnerUid is string
         && request.resource.data.goodsDetails is map
         && request.resource.data.goodsDetails.weightKg is number
         && request.resource.data.goodsDetails.weightKg > 0
-        && exists(goodsVehiclePath(request.resource.data.goodsVehicleId))
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.ownerUid == request.resource.data.goodsVehicleOwnerUid
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.approvalStatus == "approved"
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.availability == "online"
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.capacityKg is number
-        && get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data.capacityKg >= request.resource.data.goodsDetails.weightKg;
+        && goodsVehicleMatchesBooking();
     }
 
 
@@ -238,6 +263,24 @@ service cloud.firestore {
           "deliveryStatus", "deliveryMarkedAt", "deliveryMarkedBy",
           "deliveryConfirmedAt", "deliveryConfirmedBy"
         ])
+        // Customers cannot create payment-complete or payment-disabled bookings.
+        // New service-model bookings must begin with payment required and unpaid.
+        && (!request.resource.data.keys().hasAny(["serviceType"])
+            || (request.resource.data.keys().hasAll(["paymentRequired", "paymentStatus"])
+                && request.resource.data.paymentRequired == true
+                && request.resource.data.paymentStatus == "unpaid"))
+        // Legacy records may omit both fields; if either is supplied, both must be the safe initial values.
+        && (!request.resource.data.keys().hasAny(["paymentRequired", "paymentStatus"])
+            || (request.resource.data.keys().hasAll(["paymentRequired", "paymentStatus"])
+                && request.resource.data.paymentRequired == true
+                && request.resource.data.paymentStatus == "unpaid"))
+        // Payment provider/order/settlement fields are server-owned only.
+        && !request.resource.data.keys().hasAny([
+          "paymentProvider", "razorpayOrderId", "razorpayPaymentId",
+          "paymentAmountPaise", "paymentCurrency", "paymentQuote",
+          "commissionPercent", "commissionAmount", "ownerPayableAmount",
+          "paidAt", "paymentUpdatedAt", "razorpaySignatureVerified", "razorpayWebhookVerified"
+        ])
         // New booking documents must provide the complete model; legacy clients remain compatible.
         && (!request.resource.data.keys().hasAny(["serviceType"])
             || (request.resource.data.keys().hasAll(["serviceType", "tripType", "bookingMode", "scheduleAt", "tripPlan", "returnAt", "stops", "goodsDetails"])
@@ -272,7 +315,9 @@ service cloud.firestore {
                         || resource.data.get("goodsVehicleOwnerUid", "") == request.auth.uid))));
 
       // Admin may review booking data but cannot bypass customer approval to start a trip.
-      allow update: if (isAdmin()
+      // Keep each role gate outside its action alternatives so the driver
+      // profile lookup is evaluated once rather than once per driver action.
+      allow update: if resource != null && ((isAdmin()
         && !(request.resource.data.status == "started" && resource.data.status != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
@@ -289,56 +334,80 @@ service cloud.firestore {
             && request.resource.data.acceptedAt is timestamp
             && (resource.data.get("serviceType", "ride") != "goods"
                 || (resource.data.goodsVehicleOwnerUid == request.auth.uid
-                    && exists(goodsVehiclePath(resource.data.goodsVehicleId))
-                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.ownerUid == request.auth.uid
-                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.approvalStatus == "approved"
-                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.availability == "online"
-                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.capacityKg >= resource.data.goodsDetails.weightKg))
+                    && acceptedGoodsVehicleMatchesBooking()))
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
-        // Assigned approved driver creates a fresh, pending start request.
-        || (isDriver()
-            && resource.data.status == "accepted"
-            && resource.data.assignedDriverId == request.auth.uid
-            && (!resource.data.keys().hasAny(["startRequestId"])
-                || resource.data.customerStartDecision == "declined")
-            && request.resource.data.startRequestId is string
-            && request.resource.data.startRequestId.matches("^[a-f0-9]{32}$")
-            && (!resource.data.keys().hasAny(["startRequestId"])
-                || request.resource.data.startRequestId != resource.data.startRequestId)
-            && request.resource.data.startRequestAt == request.time
-            && request.resource.data.startRequestBy == request.auth.uid
-            && request.resource.data.customerStartDecision == "pending"
-            && request.resource.data.get("customerStartRespondedAt", null) == null
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["startRequestId", "startRequestAt", "startRequestBy", "customerStartDecision", "customerStartRespondedAt"]))
+        || (isDriver() && (
+            // Assigned approved driver creates a fresh, pending start request.
+            (resource.data.status == "accepted"
+              && resource.data.assignedDriverId == request.auth.uid
+              && (!resource.data.keys().hasAny(["startRequestId"])
+                  || resource.data.customerStartDecision == "declined")
+              && request.resource.data.startRequestId is string
+              && request.resource.data.startRequestId.matches("^[a-f0-9]{32}$")
+              && (!resource.data.keys().hasAny(["startRequestId"])
+                  || request.resource.data.startRequestId != resource.data.startRequestId)
+              && request.resource.data.startRequestAt == request.time
+              && request.resource.data.get("startRequestBy", "") == request.auth.uid
+              && request.resource.data.customerStartDecision == "pending"
+              && request.resource.data.get("customerStartRespondedAt", null) == null
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["startRequestId", "startRequestAt", "startRequestBy", "customerStartDecision", "customerStartRespondedAt"]))
+            // The assigned goods driver can mark arrival, but cannot complete the booking.
+            || (resource.data.get("serviceType", "ride") == "goods"
+              && resource.data.assignedDriverId == request.auth.uid
+              && resource.data.status == "started"
+              && (!resource.data.keys().hasAny(["deliveryStatus"])
+                  || resource.data.deliveryStatus == "not_started")
+              && request.resource.data.deliveryStatus == "awaiting_customer_confirmation"
+              && request.resource.data.deliveryMarkedBy == request.auth.uid
+              && request.resource.data.deliveryMarkedAt == request.time
+              && request.resource.data.updatedAt == request.time
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]))
+            // GPS may be published only after the driver starts the trip.
+            || (resource.data.assignedDriverId == request.auth.uid
+              && resource.data.status == "started"
+              && request.resource.data.status == resource.data.status
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+              && request.resource.data.driverLocation.lat is number
+              && request.resource.data.driverLocation.lng is number
+              && request.resource.data.driverLocationUpdatedAt is timestamp)
+            // The assigned driver can start only after the customer confirms this request.
+            || (resource.data.assignedDriverId == request.auth.uid
+              && resource.data.status == "accepted"
+              && resource.data.get("startRequestBy", "") == request.auth.uid
+              && resource.data.startRequestId is string
+              && resource.data.customerStartDecision == "confirmed"
+              && request.resource.data.status == "started"
+              && request.resource.data.startRequestId == resource.data.startRequestId
+              && request.resource.data.customerStartDecision == "confirmed"
+              && request.resource.data.startedAt == request.time
+              && request.resource.data.updatedAt == request.time
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["status", "startedAt", "updatedAt"]))
+            || (resource.data.assignedDriverId == request.auth.uid
+              && resource.data.status == "started"
+              && resource.data.get("serviceType", "ride") != "goods"
+              && request.resource.data.status == "completed"
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["status", "updatedAt"])
+              && request.resource.data.updatedAt == request.time)))
         // Only the booking customer may decide on the exact current request.
         || (signedIn()
             && resource.data.customerId == request.auth.uid
             && resource.data.status == "accepted"
             && resource.data.startRequestId is string
-            && resource.data.startRequestBy == resource.data.assignedDriverId
+            && resource.data.get("startRequestBy", "") == resource.data.assignedDriverId
             && resource.data.customerStartDecision == "pending"
             && request.resource.data.startRequestId == resource.data.startRequestId
             && request.resource.data.startRequestAt == resource.data.startRequestAt
-            && request.resource.data.startRequestBy == resource.data.startRequestBy
+            && request.resource.data.get("startRequestBy", "") == resource.data.get("startRequestBy", "")
             && request.resource.data.customerStartDecision in ["confirmed", "declined"]
             && request.resource.data.customerStartRespondedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["customerStartDecision", "customerStartRespondedAt"]))
-        // The assigned goods driver can mark arrival, but cannot complete the booking.
-        || (isDriver()
-            && resource.data.get("serviceType", "ride") == "goods"
-            && resource.data.assignedDriverId == request.auth.uid
-            && resource.data.status == "started"
-            && (!resource.data.keys().hasAny(["deliveryStatus"])
-                || resource.data.deliveryStatus == "not_started")
-            && request.resource.data.deliveryStatus == "awaiting_customer_confirmation"
-            && request.resource.data.deliveryMarkedBy == request.auth.uid
-            && request.resource.data.deliveryMarkedAt == request.time
-            && request.resource.data.updatedAt == request.time
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]))
         // Only the booking customer may confirm receipt and complete a goods booking.
         || (signedIn()
             && resource.data.get("serviceType", "ride") == "goods"
@@ -353,39 +422,7 @@ service cloud.firestore {
             && request.resource.data.status == "completed"
             && request.resource.data.updatedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]))
-        // GPS may be published only after the driver starts the trip.
-        || (isDriver()
-            && resource.data.assignedDriverId == request.auth.uid
-            && resource.data.status == "started"
-            && request.resource.data.status == resource.data.status
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
-            && request.resource.data.driverLocation.lat is number
-            && request.resource.data.driverLocation.lng is number
-            && request.resource.data.driverLocationUpdatedAt is timestamp)
-        // The assigned driver can start only after the customer confirms this request.
-        || (isDriver()
-            && resource.data.assignedDriverId == request.auth.uid
-            && resource.data.status == "accepted"
-            && resource.data.startRequestBy == request.auth.uid
-            && resource.data.startRequestId is string
-            && resource.data.customerStartDecision == "confirmed"
-            && request.resource.data.status == "started"
-            && request.resource.data.startRequestId == resource.data.startRequestId
-            && request.resource.data.customerStartDecision == "confirmed"
-            && request.resource.data.startedAt == request.time
-            && request.resource.data.updatedAt == request.time
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["status", "startedAt", "updatedAt"]))
-        || (isDriver()
-            && resource.data.assignedDriverId == request.auth.uid
-            && resource.data.status == "started"
-            && resource.data.get("serviceType", "ride") != "goods"
-            && request.resource.data.status == "completed"
-            && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["status", "updatedAt"])
-            && request.resource.data.updatedAt == request.time);
+              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"])));
 
       allow delete: if isAdmin();
     }
