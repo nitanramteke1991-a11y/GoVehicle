@@ -7,7 +7,7 @@ test('Worker checkout creates booking, verifies route, then creates order in str
   const calls = [];
   const api = {
     createBooking: async body => { calls.push(['createBooking', body]); return { bookingId: 'b-1' }; },
-    verifyBookingRoute: async id => { calls.push(['verifyRoute', id]); return { route: { distanceKm: 42.75, durationSeconds: 3600 } }; },
+    verifyBookingRoute: async id => { calls.push(['verifyRoute', id]); return { route: { distanceKm: 42.75, durationSeconds: 3600 }, booking: { route_distance_verified: 1 } }; },
     createPaymentOrder: async id => { calls.push(['createOrder', id]); return { orderId: 'order-1', amount: 510000, currency: 'INR', keyId: 'rzp_test_key' }; }
   };
   const result = await prepareWorkerCheckout({
