@@ -244,3 +244,15 @@ Implemented on the same draft branch:
 - Goods delivery arrival is a Driver action; receipt confirmation and completion are customer-only.
 
 Important limitations remain: GPS backend APIs do not themselves create Android background tracking, map rendering, polling/realtime updates or location history. Vehicle document/photo verification is not included. New bookings remain route-unverified and unpaid; Razorpay order creation and paid-only Driver feed remain blocked until a trusted server-side route-distance provider is implemented. No D1 database, secrets, deployment, portal rewiring, Firestore import or data deletion has occurred.
+
+
+## Admin fare settings and reports integration
+
+Implemented on the separate draft branch:
+- Admin fare settings UI now uses Worker `GET /api/fare-settings` and `PUT /api/admin/fare-settings` when Worker mode is enabled; Worker-side validation and version metadata remain authoritative. Firestore is used only while Worker mode is disabled.
+- Added Admin-only `GET /api/admin/reports` and D1 aggregate query for all-time booking states, captured payment totals, commission, owner payable estimate, Goods booking/completion/weight and approved/online Driver counts.
+- Admin reports UI distinguishes actual captured/paid amounts from unpaid bookings and explicitly notes that owner payable is not proof of payout.
+- Admin dashboard's Worker-enabled branch no longer depends on Firestore reads for its bookings, Driver applications, Drivers, fare settings or report summary. Existing Firestore fallback remains while Worker config is disabled.
+- Added API, repository, route-method, authorization and adapter tests.
+
+Not yet verified on a real D1 database. Date filters, CSV export, route analytics and actual owner payouts are outside this step. Worker config remains disabled and no live deployment or merge was performed.
