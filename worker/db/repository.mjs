@@ -270,6 +270,35 @@ export function createRepository(binding) {
     },
 
 
+    async createSosAlert({ alertId, ownerUid, userRole, accountName, accountEmail, contactName, contactPhone, location, now }) {
+      await db.prepare(
+        "INSERT INTO sos_alerts (alert_id, owner_uid, user_role, account_name, account_email, contact_name, contact_phone, latitude, longitude, accuracy_m, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'open', ?11)"
+      ).bind(alertId, ownerUid, userRole, accountName, accountEmail, contactName, contactPhone,
+        location ? location.lat : null, location ? location.lng : null, location ? location.accuracyMeters : null, now).run();
+      return { alertId, status: 'open', createdAt: now };
+    },
+
+    async listSosAlerts(limit = 50) {
+      const result = await db.prepare(
+        "SELECT alert_id, owner_uid, user_role, account_name, account_email, contact_name, contact_phone, latitude, longitude, accuracy_m, status, created_at, resolved_at FROM sos_alerts ORDER BY created_at DESC LIMIT ?1"
+      ).bind(Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({
+        id: row.alert_id, ownerUid: row.owner_uid, userRole: row.user_role,
+        accountName: row.account_name, accountEmail: row.account_email,
+        contactName: row.contact_name, contactPhone: row.contact_phone,
+        location: row.latitude == null || row.longitude == null ? null : { lat: row.latitude, lng: row.longitude, accuracyMeters: row.accuracy_m },
+        status: row.status, createdAt: row.created_at, resolvedAt: row.resolved_at
+      }));
+    },
+
+    async updateSosAlertStatus({ alertId, status, now }) {
+      const result = await db.prepare(
+        "UPDATE sos_alerts SET status = ?1, resolved_at = CASE WHEN ?1 = 'resolved' THEN ?2 ELSE resolved_at END WHERE alert_id = ?3 AND status IN ('open', 'acknowledged')"
+      ).bind(status, now, alertId).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('SOS अलर्ट सापडला नाही किंवा आधीच पूर्ण झाला आहे.'), { status: 409 });
+      return { alertId, status, updatedAt: now };
+    },
+
     async getAvailableGoodsVehicle(vehicleId) {
       const row = await db.prepare(
         `SELECT gv.vehicle_id, gv.owner_uid, gv.registration, gv.vehicle_type, gv.capacity_kg, gv.vehicle_json, gv.availability
