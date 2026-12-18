@@ -1,4 +1,4 @@
-import { handleRequest } from './http.js';
+import { handleRequest } from './http.mjs';
 
 export default {
   fetch(request, env, ctx) {
