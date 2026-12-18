@@ -1,6 +1,6 @@
 'use strict';
 
-const { json, getAdmin, authenticate, getRazorpayCredentials, verifyCheckoutSignature } = require('../_lib/razorpay');
+const { json, getAdmin, authenticate, getRazorpayCredentials, fetchCapturedPayment, verifyCheckoutSignature } = require('../_lib/razorpay');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
@@ -15,6 +15,12 @@ module.exports = async function handler(req, res) {
       return json(res, 400, { error: 'Payment signature verification failed.' });
     }
     const admin = getAdmin(), db = admin.firestore(), ref = db.collection('bookings').doc(bookingId);
+    const before = await ref.get();
+    if (!before.exists) return json(res, 404, { error: 'Booking not found.' });
+    const beforeData = before.data();
+    if (beforeData.customerId !== user.uid) return json(res, 403, { error: 'You cannot verify this booking.' });
+    if (beforeData.razorpayOrderId !== orderId) return json(res, 409, { error: 'Payment order does not match this booking.' });
+    if (beforeData.paymentStatus !== 'paid') await fetchCapturedPayment(paymentId, orderId, beforeData.paymentAmountPaise);
     await db.runTransaction(async transaction => {
       const snap = await transaction.get(ref);
       if (!snap.exists) throw Object.assign(new Error('Booking not found.'), { status: 404 });
