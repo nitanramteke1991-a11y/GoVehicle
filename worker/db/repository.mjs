@@ -63,7 +63,8 @@ export function createRepository(binding) {
           paid_at = ?2, updated_at = ?2
          WHERE id = ?3 AND customer_uid = ?4 AND razorpay_order_id = ?5
            AND payment_amount_paise = ?6 AND payment_currency = 'INR'
-           AND status = 'pending' AND payment_status = 'created'`
+           AND status = 'pending'
+           AND (payment_status = 'created' OR (payment_status = 'paid' AND razorpay_payment_id = ?1))`
       ).bind(paymentId, now, bookingId, customerUid, orderId, amountPaise).run();
       return Boolean(result.meta && result.meta.changes === 1);
     },
@@ -90,7 +91,7 @@ export function createRepository(binding) {
       ).bind(eventDigest, eventId, eventType, paymentId, orderId, now, amountPaise, currency);
       const settleBooking = db.prepare(
         `UPDATE bookings SET payment_status = 'paid', razorpay_payment_id = ?1,
-          updated_at = ?2
+          paid_at = COALESCE(paid_at, ?2), updated_at = ?2
          WHERE razorpay_order_id = ?3 AND payment_amount_paise = ?4
            AND payment_currency = ?5 AND status = 'pending'
            AND payment_status = 'created'
