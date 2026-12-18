@@ -38,19 +38,23 @@ service cloud.firestore {
       return /databases/$(database)/documents/goodsVehicles/$(vehicleId);
     }
 
-    function validGoodsVehicleBooking() {
+    function goodsVehicleMatchesBooking() {
       let vehicle = get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data;
+      return vehicle.ownerUid == request.resource.data.goodsVehicleOwnerUid
+        && vehicle.approvalStatus == "approved"
+        && vehicle.availability == "online"
+        && vehicle.capacityKg is number
+        && vehicle.capacityKg >= request.resource.data.goodsDetails.weightKg;
+    }
+
+    function validGoodsVehicleBooking() {
       return request.resource.data.goodsVehicleId is string
         && request.resource.data.goodsVehicleOwnerUid is string
         && request.resource.data.goodsDetails is map
         && request.resource.data.goodsDetails.weightKg is number
         && request.resource.data.goodsDetails.weightKg > 0
         && exists(goodsVehiclePath(request.resource.data.goodsVehicleId))
-        && vehicle.ownerUid == request.resource.data.goodsVehicleOwnerUid
-        && vehicle.approvalStatus == "approved"
-        && vehicle.availability == "online"
-        && vehicle.capacityKg is number
-        && vehicle.capacityKg >= request.resource.data.goodsDetails.weightKg;
+        && goodsVehicleMatchesBooking();
     }
 
 
