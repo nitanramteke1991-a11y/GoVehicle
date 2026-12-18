@@ -48,12 +48,14 @@ service cloud.firestore {
     }
 
     function validGoodsVehicleBooking() {
+      // A single get() is sufficient: reading fields from a missing document
+      // evaluates to an error and therefore denies the booking. Avoid a separate
+      // exists() lookup, which adds work to the already complex create rule.
       return request.resource.data.goodsVehicleId is string
         && request.resource.data.goodsVehicleOwnerUid is string
         && request.resource.data.goodsDetails is map
         && request.resource.data.goodsDetails.weightKg is number
         && request.resource.data.goodsDetails.weightKg > 0
-        && exists(goodsVehiclePath(request.resource.data.goodsVehicleId))
         && goodsVehicleMatchesBooking();
     }
 
