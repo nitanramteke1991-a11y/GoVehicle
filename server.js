@@ -61,7 +61,7 @@ function resolveStaticFile(pathname) {
   const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
   const segments = relative.split('/');
   if (segments.some(segment => !segment || segment.startsWith('.'))) return null;
-  if (['api', 'tests', 'node_modules'].includes(segments[0])) return null;
+  if (['api', 'tests', 'node_modules'].includes(segments[0]) || relative === 'server.js') return null;
   const extension = path.extname(relative).toLowerCase();
   if (!Object.prototype.hasOwnProperty.call(STATIC_TYPES, extension)) return null;
   const absolute = path.resolve(ROOT, relative);
