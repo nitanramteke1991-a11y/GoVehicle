@@ -124,3 +124,13 @@ Remaining before any cutover:
 - Multi-city checkout is blocked because the route verifier currently supports pickup-to-destination only; One Way and Round Trip are supported (Round Trip fare multiplier is calculated server-side).
 - Automated tests cover API call paths, strict create → verify route → create order ordering, missing/invalid route verification blocking payment, Customer script ordering, and disabled-by-default configuration. Latest CI status is being checked; do not treat tests as passing until the newest run completes.
 - Real D1/Worker deployment, routing provider configuration, and live app testing remain outstanding.
+
+
+### Goods fleet, SOS and Share Ride integration progress (2026-12-18)
+- Added 0007_goods_vehicle_availability.sql, 0008_sos_alerts.sql, and 0009_share_ride.sql; canonical D1 schema now includes goods vehicle availability, SOS alerts, ride offers and seat bookings.
+- Goods availability can be changed only by the approved Online Driver who owns the approved vehicle. Customer results filter on both vehicle Online and owner Driver Online.
+- Driver/Admin goods fleet forms and review use Worker APIs when enabled; Firestore fallback remains.
+- SOS create reads the user's saved Emergency Contact from their own profile and stores optional validated GPS coordinates. Admin-only list/status endpoints and explicit refresh are implemented. Browser notifications are detected on refresh; there is no automatic SMS/WhatsApp or emergency-service call.
+- Share Ride offers are server-validated and restricted to approved Online Drivers. Customer search filters future open offers and forward route segments. Seat reservation uses a D1 batch to decrement seats and create a pending request; Driver acceptance is UID-scoped. No Share Ride seat payment, cancellation/refund or payout is implemented.
+- The new SQLite smoke test expects nine ordered migrations and checks schema parity plus the new goods/SOS/Share Ride tables. Two assertions in the first new Worker test run were incorrect about SQL parameter positions; those assertions were fixed on the current branch. Current CI is pending and must pass before treating this increment as verified.
+- No Cloudflare Worker or D1 resource has been provisioned or deployed; worker-api-config.js remains disabled. No paid services, live payments, DNS changes, Firestore data deletion or merge.
