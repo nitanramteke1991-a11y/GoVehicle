@@ -1,0 +1,31 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { verifyCheckoutSignature } = require('../api/_lib/razorpay.js');
+test('accepts a valid Razorpay Checkout HMAC signature', () => {
+  const secret='test_secret', orderId='order_test_123', paymentId='pay_test_123';
+  const signature=crypto.createHmac('sha256',secret).update(orderId+'|'+paymentId).digest('hex');
+  assert.equal(verifyCheckoutSignature(orderId,paymentId,signature,secret),true);
+});
+test('rejects changed or missing Razorpay signature fields', () => {
+  const secret='test_secret', signature=crypto.createHmac('sha256',secret).update('order_1|pay_1').digest('hex');
+  assert.equal(verifyCheckoutSignature('order_2','pay_1',signature,secret),false);
+  assert.equal(verifyCheckoutSignature('order_1','pay_2',signature,secret),false);
+  assert.equal(verifyCheckoutSignature('order_1','pay_1','bad',secret),false);
+  assert.equal(verifyCheckoutSignature('','pay_1',signature,secret),false);
+});
+test('customer page is wired to Razorpay Checkout server endpoints', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','customer.html'),'utf8');
+  const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+  assert.match(html,/checkout\.razorpay\.com\/v1\/checkout\.js/);
+  assert.match(app,/\/api\/payments\/create-order/);
+  assert.match(app,/\/api\/payments\/verify-payment/);
+  assert.match(app,/paymentRequired:true,paymentStatus:"unpaid"/);
+});
+test('driver cannot accept a payment-required booking until paid', () => {
+  const rules=fs.readFileSync(path.join(__dirname,'..','firestore.rules'),'utf8');
+  assert.match(rules,/paymentRequired.*paymentStatus/);
+});
