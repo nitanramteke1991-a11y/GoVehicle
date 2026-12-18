@@ -19,7 +19,7 @@ test('formats remaining road distance and ETA for customer display',()=>{
 test('customer page loads live route helper and has ETA details area',()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','customer.html'),'utf8');
  const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
- assert.ok(html.indexOf('live-tracking.js')<html.indexOf('app.js?v=20261217-smart-features-v1'));
+ assert.ok(html.indexOf('live-tracking.js')<html.indexOf('app.js?v=20261218-worker-checkout-v1'));
  assert.match(html,/id="liveTrackingDetails"/);
  assert.match(app,/router\.project-osrm\.org\/route\/v1\/driving/);
  assert.match(app,/shouldRefreshRoute/);
