@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 let fleet;
 try { fleet = require('../goods-fleet.js'); } catch { fleet = null; }
@@ -66,4 +68,16 @@ test('fleet cards escape untrusted vehicle and owner data', () => {
   assert.doesNotMatch(adminMarkup, /<script>/);
   assert.match(adminMarkup, /data-goods-review="approve"/);
   assert.match(adminMarkup, /data-goods-review="reject"/);
+});
+
+test('Driver and Admin portals expose the goods fleet workflow and load its scripts', () => {
+  const driver = fs.readFileSync(path.join(__dirname, '..', 'driver.html'), 'utf8');
+  const admin = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+  assert.match(driver, /id="goodsVehicleForm"/);
+  assert.match(driver, /id="goodsOwnerFleet"/);
+  assert.match(admin, /id="adminGoodsVehicles"/);
+  for (const page of [driver, admin]) {
+    assert.ok(page.indexOf('goods-vehicle-model.js') < page.indexOf('goods-fleet-app.js'));
+    assert.match(page, /goods-fleet-app\.js/);
+  }
 });
