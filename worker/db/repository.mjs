@@ -24,6 +24,23 @@ export function createRepository(binding) {
       return row ? { ...row, booking: parseJson(row.booking_json, {}) } : null;
     },
 
+    async saveVerifiedBookingRoute({ bookingId, customerUid, distanceKm, durationSeconds, provider, now }) {
+      const result = await db.prepare(
+        `UPDATE bookings SET route_distance_verified = 1,
+          booking_json = json_set(booking_json,
+            '$.distanceKm', ?1, '$.routeDistanceVerified', true,
+            '$.routeVerifiedAt', ?2, '$.routeProvider', ?3,
+            '$.estimatedDurationMin', ?4),
+          updated_at = ?2
+        WHERE id = ?5 AND customer_uid = ?6 AND status = 'pending'
+          AND payment_status IN ('unpaid', 'failed')`
+      ).bind(distanceKm, now, provider, Math.max(1, Math.round(durationSeconds / 60)), bookingId, customerUid).run();
+      if (!result.meta || result.meta.changes !== 1) {
+        throw Object.assign(new Error('Booking is not eligible for route verification.'), { status: 409 });
+      }
+      return this.getBooking(bookingId);
+    },
+
     async getAdminBookingDetails(bookingId) {
       const record = await this.getBooking(bookingId);
       if (!record) return null;
