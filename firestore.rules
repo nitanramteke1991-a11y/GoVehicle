@@ -348,7 +348,7 @@ service cloud.firestore {
               && (!resource.data.keys().hasAny(["startRequestId"])
                   || request.resource.data.startRequestId != resource.data.startRequestId)
               && request.resource.data.startRequestAt == request.time
-              && request.resource.data.startRequestBy == request.auth.uid
+              && request.resource.data.get("startRequestBy", "") == request.auth.uid
               && request.resource.data.customerStartDecision == "pending"
               && request.resource.data.get("customerStartRespondedAt", null) == null
               && request.resource.data.diff(resource.data).affectedKeys()
@@ -377,7 +377,7 @@ service cloud.firestore {
             // The assigned driver can start only after the customer confirms this request.
             || (resource.data.assignedDriverId == request.auth.uid
               && resource.data.status == "accepted"
-              && resource.data.startRequestBy == request.auth.uid
+              && resource.data.get("startRequestBy", "") == request.auth.uid
               && resource.data.startRequestId is string
               && resource.data.customerStartDecision == "confirmed"
               && request.resource.data.status == "started"
@@ -399,11 +399,11 @@ service cloud.firestore {
             && resource.data.customerId == request.auth.uid
             && resource.data.status == "accepted"
             && resource.data.startRequestId is string
-            && resource.data.startRequestBy == resource.data.assignedDriverId
+            && resource.data.get("startRequestBy", "") == resource.data.assignedDriverId
             && resource.data.customerStartDecision == "pending"
             && request.resource.data.startRequestId == resource.data.startRequestId
             && request.resource.data.startRequestAt == resource.data.startRequestAt
-            && request.resource.data.startRequestBy == resource.data.startRequestBy
+            && request.resource.data.get("startRequestBy", "") == resource.data.get("startRequestBy", "")
             && request.resource.data.customerStartDecision in ["confirmed", "declined"]
             && request.resource.data.customerStartRespondedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
