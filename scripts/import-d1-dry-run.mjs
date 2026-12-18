@@ -116,15 +116,15 @@ export function buildDryRunReport(exportData) {
   for (const [collection, config] of Object.entries(COLLECTIONS)) {
     const docs = exportData.collections[collection] ?? [];
     if (!Array.isArray(docs)) throw new Error(`Collection ${collection} must be an array`);
-    const seen = new Set();
+    const ids = docs.filter(doc => doc && typeof doc.id === 'string').map(doc => doc.id);
+    const duplicateIds = new Set(ids.filter((id, index) => ids.indexOf(id) !== index));
     let ready = 0;
     let blocked = 0;
     for (const doc of docs) {
       report.totalSource += 1;
       const validEnvelope = doc && typeof doc.id === 'string' && doc.id.length > 0 &&
         doc.data && typeof doc.data === 'object' && !Array.isArray(doc.data);
-      const duplicate = validEnvelope && seen.has(doc.id);
-      if (validEnvelope) seen.add(doc.id);
+      const duplicate = validEnvelope && duplicateIds.has(doc.id);
       const row = validEnvelope ? projectRecord(collection, doc) : {};
       const invalidRole = collection === 'users' && !['customer', 'driver'].includes(row.role);
       const invalidStatus = collection === 'goodsVehicles' && !['pending', 'approved', 'rejected'].includes(row.status);
