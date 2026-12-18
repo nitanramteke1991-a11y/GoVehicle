@@ -157,7 +157,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
 
   if (url.pathname === '/api/admin/fare-settings' && method === 'PUT') {
     if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
-    const input = await request.json();
+    const input = body;
     const settings = validateFareSettings(input);
     const saved = await repo.saveFareSettings(settings, uid, now.toISOString());
     return { settings: saved };
@@ -166,7 +166,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
   if (url.pathname === '/api/bookings' && method === 'POST') {
     const profile = await repo.getUserProfile(uid);
     if (!profile || profile.role !== 'customer') fail(403, 'ग्राहक खात्यातूनच बुकिंग करता येईल.');
-    const input = await request.json();
+    const input = body;
     const booking = validateBooking(input, profile, claims, now);
     const bookingId = crypto.randomUUID();
     await repo.createBooking({ bookingId, customerUid: uid, booking, now: now.toISOString() });
