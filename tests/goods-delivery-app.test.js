@@ -88,6 +88,6 @@ test('Worker Admin goods report reads Admin-scoped bookings API without Firestor
   const app=bootPortal('adminGoodsReport',[booking]);
   await app.ready();
   assert.equal(app.elements.get('adminGoodsTotal').textContent,1);
-  assert.equal(app.elements.get('adminGoodsPending').textContent,'1');
+  assert.equal(app.elements.get('adminGoodsPending').textContent,1);
   assert.ok(app.calls.some(x=>x.path==='/api/admin/bookings'));
 });
