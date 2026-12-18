@@ -46,7 +46,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 - Do not delete or mutate Firestore records.
 
 ### Gate 1 — complete and test backend contracts
-- Run all D1 migrations against a local D1-compatible SQLite/Wrangler environment.
+- Run all six ordered migration files against SQLite in CI; this validates the schema and production report SQL but does not replace an actual Cloudflare D1 deployment test.
 - Add trusted server-side route distance verification before payment.
 - Validate all SQL against actual SQLite/D1, not only hand-written test doubles.
 - Add API tests for duplicate requests, state transitions, stale GPS, and ownership boundaries.
@@ -74,7 +74,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 
 ## Release acceptance checklist
 
-- [ ] All migrations execute on a real local D1-compatible engine.
+- [x] All six migrations execute in the automated SQLite smoke test and match the canonical schema; [ ] actual Cloudflare D1 apply/verification remains pending.
 - [ ] Backend tests and all existing Firestore rules tests pass.
 - [ ] No user can read or mutate another user's profile, booking, trip, GPS, or goods vehicle.
 - [ ] Admin access comes only from verified Firebase custom claim `admin: true`.
@@ -97,7 +97,7 @@ Status: planning and contract-alignment only. The three GitHub Pages portals rem
 - Firestore fallback intentionally displays dashes for paid/commission/owner-payable totals rather than presenting unverified figures.
 
 Remaining before any cutover:
-- Apply and validate migrations against a real D1 database; the aggregate SQL has not yet been exercised against an actual D1 instance.
+- All six migration files now pass an automated SQLite smoke test in GitHub Actions: schema/table/index parity, the route-distance boolean constraint, the production Admin report SQL, IST date boundaries, and the unique pending-driver-application index. Actual Cloudflare D1 migration application remains pending because no remote D1 database/account binding has been provisioned.
 - Add server-side route distance verification; new bookings remain route-unverified and Razorpay order creation remains blocked.
 - Admin reports now support all-time, daily, monthly, yearly and custom IST date ranges through the Worker API. Booking/status/Goods/payment aggregates are filtered by booking creation time; current approved/online Driver counts remain current snapshots.
 - Admin can export the selected aggregate summary as UTF-8 BOM CSV compatible with spreadsheet applications. This is a summary export, not a row-level booking ledger.
