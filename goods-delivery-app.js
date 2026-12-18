@@ -2,7 +2,7 @@
   'use strict';
   const byId = id => document.getElementById(id);
   const put = (id, value) => { const el = byId(id); if (el) el.textContent = value; };
-  const esc = value => window.GoVehicleGoodsDelivery.escapeHtml(value);
+  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   if (!window.firebase || !window.GV_FIREBASE_READY || !window.GoVehicleGoodsDelivery) return;
   let auth, db, currentUser = null, unsubscribe = null, workerApi = null;
   try { if (!firebase.apps.length) firebase.initializeApp(window.GV_FIREBASE_CONFIG); auth = firebase.auth(); db = firebase.firestore(); }
