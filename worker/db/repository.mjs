@@ -270,6 +270,67 @@ export function createRepository(binding) {
     },
 
 
+    async getRideOffer(offerId) {
+      const row = await db.prepare("SELECT offer_id, driver_uid, status, offer_json, departure_at FROM ride_offers WHERE offer_id = ?1").bind(offerId).first();
+      return row ? { id: row.offer_id, driverUid: row.driver_uid, status: row.status, ...parseJson(row.offer_json, {}), departureAt: row.departure_at } : null;
+    },
+
+    async createRideOffer({ offerId, driverUid, offer, now }) {
+      await db.prepare("INSERT INTO ride_offers (offer_id, driver_uid, status, offer_json, departure_at, created_at, updated_at) VALUES (?1, ?2, 'open', ?3, ?4, ?5, ?5)")
+        .bind(offerId, driverUid, JSON.stringify(offer), offer.departureAt, now).run();
+      return { id: offerId, driverUid, status: 'open', ...offer, createdAt: now };
+    },
+
+    async listRideOffers(limit = 100) {
+      const result = await db.prepare("SELECT offer_id, driver_uid, status, offer_json, departure_at FROM ride_offers WHERE status = 'open' ORDER BY departure_at ASC LIMIT ?1").bind(Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({ id: row.offer_id, driverUid: row.driver_uid, status: row.status, ...parseJson(row.offer_json, {}), departureAt: row.departure_at }));
+    },
+
+    async listDriverRideOffers(driverUid, limit = 100) {
+      const result = await db.prepare("SELECT offer_id, driver_uid, status, offer_json, departure_at FROM ride_offers WHERE driver_uid = ?1 ORDER BY departure_at DESC LIMIT ?2").bind(driverUid, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({ id: row.offer_id, driverUid: row.driver_uid, status: row.status, ...parseJson(row.offer_json, {}), departureAt: row.departure_at }));
+    },
+
+    async createSeatBooking({ bookingId, offerId, customerUid, driverUid, booking, seatCount, now }) {
+      if (typeof db.batch !== 'function') throw new TypeError('D1 batch transactions are required.');
+      const reserve = db.prepare(
+        "UPDATE ride_offers SET offer_json = json_set(offer_json, '$.availableSeats', CAST(json_extract(offer_json, '$.availableSeats') AS INTEGER) - ?1, '$.reservedSeats', CAST(json_extract(offer_json, '$.reservedSeats') AS INTEGER) + ?1, '$.lastSeatBookingId', ?2), status = CASE WHEN CAST(json_extract(offer_json, '$.availableSeats') AS INTEGER) - ?1 = 0 THEN 'full' ELSE 'open' END, updated_at = ?3 WHERE offer_id = ?4 AND status = 'open' AND departure_at > ?3 AND CAST(json_extract(offer_json, '$.availableSeats') AS INTEGER) >= ?1"
+      ).bind(seatCount, bookingId, now, offerId);
+      const insert = db.prepare(
+        "INSERT INTO seat_bookings (seat_booking_id, offer_id, customer_uid, driver_uid, status, booking_json, created_at, updated_at) SELECT ?1, ?2, ?3, ?4, 'pending', ?5, ?6, ?6 FROM ride_offers WHERE offer_id = ?2 AND json_extract(offer_json, '$.lastSeatBookingId') = ?1"
+      ).bind(bookingId, offerId, customerUid, driverUid, JSON.stringify(booking), now);
+      const results = await db.batch([reserve, insert]);
+      if ((results?.[0]?.meta?.changes || 0) !== 1 || (results?.[1]?.meta?.changes || 0) !== 1) {
+        throw Object.assign(new Error('आवश्यक सीट्स आता उपलब्ध नाहीत.'), { status: 409 });
+      }
+      return { id: bookingId, offerId, driverUid, status: 'pending', ...booking, createdAt: now };
+    },
+
+    async listSeatBookings({ field, uid, limit = 100 }) {
+      const allowed = { customer: 'customer_uid', driver: 'driver_uid' };
+      const column = allowed[field];
+      if (!column) throw new TypeError('Invalid seat booking scope.');
+      const result = await db.prepare("SELECT seat_booking_id, offer_id, customer_uid, driver_uid, status, booking_json, created_at FROM seat_bookings WHERE " + column + " = ?1 ORDER BY created_at DESC LIMIT ?2").bind(uid, Math.max(1, Math.min(100, limit))).all();
+      return (result.results || []).map(row => ({ id: row.seat_booking_id, offerId: row.offer_id, customerUid: row.customer_uid, driverUid: row.driver_uid, status: row.status, ...parseJson(row.booking_json, {}), createdAt: row.created_at }));
+    },
+
+    async listAdminRideShare(limit = 100) {
+      const [offers, bookings] = await Promise.all([
+        db.prepare("SELECT offer_id, driver_uid, status, offer_json, departure_at FROM ride_offers ORDER BY departure_at DESC LIMIT ?1").bind(limit).all(),
+        db.prepare("SELECT seat_booking_id, offer_id, customer_uid, driver_uid, status, booking_json, created_at FROM seat_bookings ORDER BY created_at DESC LIMIT ?1").bind(limit).all()
+      ]);
+      return {
+        offers: (offers.results || []).map(row => ({ id: row.offer_id, driverUid: row.driver_uid, status: row.status, ...parseJson(row.offer_json, {}), departureAt: row.departure_at })),
+        bookings: (bookings.results || []).map(row => ({ id: row.seat_booking_id, offerId: row.offer_id, customerUid: row.customer_uid, driverUid: row.driver_uid, status: row.status, ...parseJson(row.booking_json, {}), createdAt: row.created_at }))
+      };
+    },
+
+    async acceptSeatBooking({ bookingId, driverUid, now }) {
+      const result = await db.prepare("UPDATE seat_bookings SET status = 'accepted', updated_at = ?1 WHERE seat_booking_id = ?2 AND driver_uid = ?3 AND status = 'pending'").bind(now, bookingId, driverUid).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('सीट बुकिंग उपलब्ध नाही किंवा आधीच स्वीकारले आहे.'), { status: 409 });
+      return { id: bookingId, status: 'accepted', updatedAt: now };
+    },
+
     async createSosAlert({ alertId, ownerUid, userRole, accountName, accountEmail, contactName, contactPhone, location, now }) {
       await db.prepare(
         "INSERT INTO sos_alerts (alert_id, owner_uid, user_role, account_name, account_email, contact_name, contact_phone, latitude, longitude, accuracy_m, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'open', ?11)"
