@@ -106,3 +106,39 @@ test('Checkout capture update accepts a retry only for the same already-paid pay
   assert.equal(result, true);
   assert.match(db.calls[0].sql, /payment_status = 'paid' AND razorpay_payment_id = \?1/);
 });
+
+
+test('admin booking detail loads the booking and returns a limited customer profile summary', async () => {
+  const calls = [];
+  const bookingRow = {
+    id: 'b-detail', customer_uid: 'customer-1', owner_uid: null,
+    status: 'pending', payment_status: 'unpaid',
+    booking_json: JSON.stringify({ pickup: 'A', drop: 'B', customerPhone: '9999999999' }),
+    created_at: '2026-12-18T03:00:00.000Z', updated_at: '2026-12-18T03:00:00.000Z'
+  };
+  const customerProfile = {
+    uid: 'customer-1', name: 'Customer', email: 'customer@example.test',
+    phone: '9999999999', role: 'customer', secretField: 'must-not-leak'
+  };
+  const db = {
+    prepare(sql) {
+      const statement = { sql, values: [], bind(...values) { this.values = values; return this; } };
+      statement.first = async () => {
+        calls.push({ sql, values: statement.values });
+        if (sql.includes('FROM bookings')) return bookingRow;
+        if (sql.includes('FROM users')) return { profile_json: JSON.stringify(customerProfile) };
+        return null;
+      };
+      return statement;
+    }
+  };
+  const detail = await createRepository(db).getAdminBookingDetails('b-detail');
+  assert.equal(detail.booking.id, 'b-detail');
+  assert.equal(detail.booking.customerUid, 'customer-1');
+  assert.equal(detail.customer.name, 'Customer');
+  assert.equal(detail.customer.secretField, undefined);
+  assert.equal(detail.driver, null);
+  assert.equal(detail.driverApplication, null);
+  assert.deepEqual(calls[0].values, ['b-detail']);
+  assert.deepEqual(calls[1].values, ['customer-1']);
+});
