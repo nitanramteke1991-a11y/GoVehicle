@@ -85,6 +85,27 @@ test('customer can create a booking only for their own account', async () => {
   }));
 });
 
+test('customer cannot bypass payment on new service bookings or forge payment records', async () => {
+  const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(db, 'bookings', 'goods-unpaid'), goodsBookingRecord({
+    paymentRequired: true,
+    paymentStatus: 'unpaid',
+  })));
+  await assertFails(setDoc(doc(db, 'bookings', 'goods-forged-paid'), goodsBookingRecord({
+    paymentRequired: true,
+    paymentStatus: 'paid',
+  })));
+  await assertFails(setDoc(doc(db, 'bookings', 'goods-payment-disabled'), goodsBookingRecord({
+    paymentRequired: false,
+    paymentStatus: 'unpaid',
+  })));
+  await assertFails(setDoc(doc(db, 'bookings', 'goods-forged-order'), goodsBookingRecord({
+    paymentRequired: true,
+    paymentStatus: 'unpaid',
+    razorpayOrderId: 'order_forged',
+  })));
+});
+
 test('customer cannot forge driver-owned fields in a new booking', async () => {
   const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   await assertFails(setDoc(doc(db, 'bookings', 'forged-booking'), {
