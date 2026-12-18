@@ -201,3 +201,26 @@ test('Admin reports require the verified admin claim and return all-time booking
   assert.equal(result.summary.goodsWeightKg, 750);
   assert.equal(result.summary.onlineDrivers, 2);
 });
+
+test('Admin reports filter booking creation dates using inclusive IST calendar dates', async () => {
+  const db = memoryD1();
+  const result = await call(db, '/api/admin/reports?from=2026-12-01&to=2026-12-18', 'GET', null, { ...claims, admin: true });
+  assert.equal(result.scope, 'date_range');
+  assert.deepEqual(result.range, { from: '2026-12-01', to: '2026-12-18', timezone: 'Asia/Kolkata' });
+  assert.equal(result.summary.totalBookings, 12);
+  const query = db.calls.find(x => x.kind === 'first' && x.sql.includes('AS totalBookings'));
+  assert.match(query.sql, /created_at >= \\?1 AND created_at < \\?2/);
+  assert.deepEqual(query.values, ['2026-11-30T18:30:00.000Z', '2026-12-18T18:30:00.000Z']);
+});
+
+test('Admin reports reject invalid, reversed, or incomplete date ranges', async () => {
+  const db = memoryD1();
+  for (const path of [
+    '/api/admin/reports?from=2026-02-30&to=2026-03-01',
+    '/api/admin/reports?from=2026-12-19&to=2026-12-18',
+    '/api/admin/reports?from=2026-12-01'
+  ]) {
+    await assert.rejects(call(db, path, 'GET', null, { ...claims, admin: true }), { status: 400 });
+  }
+});
+
