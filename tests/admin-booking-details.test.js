@@ -88,3 +88,25 @@ test("Admin booking details show trip start request decision and timestamps", ()
   assert.match(html, /confirmed|मंजुरी/);
   assert.match(html, /17\/12\/2026, 10:00/);
 });
+
+
+test("Worker API response maps customer, driver, and payment into the Admin detail model", () => {
+  const input = details.buildWorkerDetailsInput({
+    booking: { id: "worker-b-1", pickup: "Gondpipari", drop: "Chandrapur", status: "accepted", serviceType: "ride", createdAt: "2026-12-18T10:00:00.000Z" },
+    customer: { uid: "c1", name: "Worker Customer", phone: "9876543210", email: "customer@example.test" },
+    driver: { uid: "d1", name: "Worker Driver", phone: "9123456780", email: "driver@example.test" },
+    driverApplication: { registration: "MH34AB1234" },
+    payment: { provider: "razorpay", orderId: "order_test", paymentId: "pay_test", amountPaise: 12500, commissionPaise: 1250, ownerPayablePaise: 11250, paidAt: "2026-12-18T10:05:00.000Z", routeDistanceVerified: true }
+  });
+  const model = details.buildDetailsModel(input);
+  const html = details.renderDetailsMarkup(model);
+  assert.equal(model.bookingId, "worker-b-1");
+  assert.equal(model.customer.name, "Worker Customer");
+  assert.equal(model.driver.name, "Worker Driver");
+  assert.equal(model.payment.amount, "₹125.00");
+  assert.equal(model.payment.commission, "₹12.50");
+  assert.equal(model.payment.ownerPayable, "₹112.50");
+  assert.match(html, /order_test/);
+  assert.match(html, /pay_test/);
+  assert.match(html, /मार्ग अंतर पडताळले/);
+});
