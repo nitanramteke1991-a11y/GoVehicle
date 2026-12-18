@@ -73,6 +73,7 @@ export async function createRazorpayOrder({ bookingId, customerUid, env, db, fet
   if (!row) throw httpError(404, 'Booking not found.');
   if (row.customer_uid !== customerUid) throw httpError(403, 'You cannot pay for this booking.');
   if (row.status !== 'pending') throw httpError(409, 'Only pending bookings can be paid.');
+  if (row.route_distance_verified !== 1) throw httpError(409, 'Route distance must be verified by the server before payment.');
   if (row.payment_status === 'paid') throw httpError(409, 'This booking is already paid.');
   const settings = await repo.getFareSettings('default');
   if (!settings) throw httpError(503, 'Fare settings are not configured yet.');
