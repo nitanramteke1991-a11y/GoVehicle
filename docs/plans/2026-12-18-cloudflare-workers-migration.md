@@ -1,0 +1,206 @@
+# GoVehicle Cloudflare Workers Migration Implementation Plan
+
+> **For agentic workers:** Use the host's available task-by-task implementation workflow. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Move GoVehicle's backend away from billable Google Cloud Run to a Cloudflare Workers + D1 architecture while preserving the existing GitHub Pages portals, Google sign-in, and secure Razorpay Test Mode payments.
+
+**Architecture:** GitHub Pages continues to host the existing customer, driver, and admin portals. A Cloudflare Worker provides the API; D1 becomes the canonical store for backend-managed bookings, fare settings, payment state, and webhook idempotency. Firebase Authentication remains the identity provider, with Firebase ID tokens verified by the Worker using Google's published signing keys and Web Crypto. The existing Firebase/Firestore integration must not be removed until all portal reads/writes and migration checks are accounted for.
+
+**Tech Stack:** JavaScript ES modules, Cloudflare Workers, Cloudflare D1, Wrangler, Web Crypto API, Firebase Authentication, Razorpay REST API and webhooks, existing Node.js test suite.
+
+## Global Constraints
+
+- Keep the current `main` branch and working GitHub Pages site unchanged during development.
+- Do not link Google Cloud Billing, create paid resources, or deploy to production as part of this plan.
+- Use Cloudflare Free capabilities only; check current quotas before setup and monitor usage. Free-tier availability and quotas can change.
+- Keep Razorpay in Test Mode. Razorpay processing fees, if/when live transactions are enabled, are separate from hosting costs.
+- Never commit Firebase service-account JSON, Razorpay secrets, webhook secrets, access tokens, or private keys.
+- Keep all payment calculations and payment-state transitions on the server. Never trust a fare, commission, owner payable amount, or paid status supplied by a browser.
+- Preserve existing customer, driver, and admin portal behavior while moving data access behind authenticated APIs.
+- Do not delete or modify production Firestore data during migration. Migration must be export/import, repeatable, and verified before any cutover.
+- Work on this branch only. No merge to `main`, custom-domain change, or production deployment without separate explicit approval.
+- Automatic vehicle-owner payouts are out of scope; this migration records owner payable amounts only.
+- Existing observed files include `server.js`, `api/_lib/razorpay.js`, `api/payments/create-order.js`, `api/payments/verify-payment.js`, `api/webhooks/razorpay.js`, `fare-pricing.js`, `app.js`, `customer.html`, `driver.html`, `admin.html`, `firebase-config.js`, and the `tests/` suite. New Worker paths below are proposed.
+
+---
+
+## Repository Findings and Migration Decisions
+
+- The current Node server uses `node:http`, `node:fs`, and `node:path`; it cannot be deployed unchanged as a Cloudflare Worker.
+- The current payment library uses `firebase-admin`, Node crypto, and Firestore Admin transactions. These APIs must be replaced with Worker-compatible implementations.
+- Current API routes are `POST /api/payments/create-order`, `POST /api/payments/verify-payment`, `POST /api/webhooks/razorpay`, and `GET /healthz`.
+- Current payment flow checks Firebase identity, booking ownership, pending status, server-calculated fare, commission, Razorpay order, checkout signature, captured payment state, and idempotent webhook event processing. Preserve these controls.
+- The current static portals are hosted separately on GitHub Pages. The Worker should expose API routes only; do not move static hosting into the Worker.
+- The existing browser code uses Firebase/Firestore in several places. Therefore D1 cutover is not safe until each relevant browser read/write is identified and migrated to a Worker API, and a verified data migration path exists.
+
+## Task 1: Worker scaffold and API compatibility layer
+
+**Files:**
+- Create: `wrangler.toml`
+- Create: `worker/index.js`
+- Create: `worker/http.js`
+- Create: `tests/worker-http.test.js`
+- Modify: `package.json` only to add Worker scripts and Wrangler as a development dependency, retaining existing Node tests and server.
+- Modify: `.gitignore` if needed to exclude local Wrangler state and secret files.
+
+**Interfaces:**
+- Consumes: standard Fetch `Request`, Worker `env`, and existing API route names.
+- Produces: Worker `fetch(request, env, ctx)` default export; JSON response helpers; exact route dispatch for `/healthz` and the three existing payment paths.
+
+- [ ] **Step 1: Add focused failing tests**
+
+Test GET `/healthz` returns HTTP 200 and `ok`; unknown `/api/*` returns JSON 404; unsupported method returns 405 with `Allow: POST`; malformed JSON returns 400; unsupported content type returns 415; request body above the documented 1 MiB limit returns 413; API responses include `Cache-Control: no-store`; allowed GitHub Pages origin receives CORS headers and an unapproved origin does not.
+
+- [ ] **Step 2: Verify the relevant failure**
+
+Run: `npm test -- --test-name-pattern="worker"`
+Expected: the Worker HTTP test file or Worker entry point is missing and the focused test cannot pass.
+
+- [ ] **Step 3: Implement the minimum Worker router**
+
+Use Fetch APIs only; do not import `node:http`, `node:fs`, `node:path`, `Buffer`, or `firebase-admin` in Worker runtime code. Add explicit route and method dispatch, bounded body reading, JSON parsing, no-store API headers, and a strict CORS allowlist for the exact GitHub Pages origin. Handle OPTIONS preflight only for allowed origins. Keep webhook raw request bytes available for signature verification.
+
+- [ ] **Step 4: Verify the focused pass**
+
+Run: `npx vitest run tests/worker-http.test.js` (or the selected Worker test runner configured in this task).
+Expected: every route, method, body-size, JSON, CORS, and cache-control assertion passes.
+
+- [ ] **Step 5: Run affected integration checks**
+
+Run: `npm test`.
+Expected: all pre-existing Node tests continue to pass; the legacy server remains usable during migration.
+
+- [ ] **Step 6: Commit the passing deliverable**
+
+Commit only the Worker scaffold, its focused tests, package scripts/dependency, and ignore-file change.
+
+## Task 2: Firebase ID-token verification and D1 data layer
+
+**Files:**
+- Create: `worker/auth/firebase-token.js`
+- Create: `worker/db/schema.sql`
+- Create: `worker/db/repository.js`
+- Create: `worker/db/migrations/0001_initial.sql`
+- Create: `tests/firebase-token.test.js`
+- Create: `tests/d1-repository.test.js`
+- Proposed: `scripts/migrate-firestore-to-d1.js` and `tests/firestore-d1-migration.test.js`.
+
+**Interfaces:**
+- Consumes: `Authorization: Bearer <Firebase ID token>`, Worker secret/public-key cache, D1 binding `env.DB`.
+- Produces: `verifyFirebaseIdToken(token, projectId, fetcher, now)` returning verified claims or a typed 401 error; repository methods for booking lookup/update, fare settings, and webhook-event idempotency.
+
+- [ ] **Step 1: Add focused failing tests**
+
+Cover missing/malformed bearer token, invalid signature, unknown key ID, wrong issuer, wrong audience/project ID, expired token, future-issued token, missing subject, and a valid token. For D1, cover booking lookup by ID, customer ownership, pending/unpaid state, fare-settings default and override, unique webhook event insertion, duplicate event detection, and transaction rollback on amount mismatch.
+
+- [ ] **Step 2: Verify the relevant failure**
+
+Run: `node --test tests/firebase-token.test.js tests/d1-repository.test.js`.
+Expected: imports or methods are absent and focused tests fail before implementation.
+
+- [ ] **Step 3: Implement token verification and schema**
+
+Verify Firebase ID-token signature with Google's published Secure Token public certificates using Web Crypto; validate `kid`, `alg`, `aud`, `iss`, `sub`, `iat`, `exp`, and `auth_time`. Respect key-cache headers and fail closed when signature verification cannot be established. Never accept client-supplied UID as identity. Create D1 tables with primary keys, foreign keys where suitable, indexes for booking status/customer and Razorpay order ID, plus a unique webhook event ID digest. Store money as integer paise or integer minor units; document conversion boundaries. Do not store credentials in D1.
+
+- [ ] **Step 4: Verify the focused pass**
+
+Run: `node --test tests/firebase-token.test.js tests/d1-repository.test.js`.
+Expected: valid signed tokens are accepted, invalid claims/signatures are rejected, and D1 repository tests prove ownership and idempotency behavior.
+
+- [ ] **Step 5: Run affected integration checks**
+
+Run: `npm test` and the D1 local migration test command configured with Wrangler.
+Expected: existing tests pass and schema initializes cleanly in a local D1 database.
+
+- [ ] **Step 6: Commit the passing deliverable**
+
+Commit the token verifier, schema, repository, migration test, and any test-runner configuration required for these focused tests.
+
+## Task 3: Razorpay Worker payment lifecycle
+
+**Files:**
+- Create: `worker/payments/razorpay.js`
+- Create: `worker/routes/create-order.js`
+- Create: `worker/routes/verify-payment.js`
+- Create: `worker/routes/razorpay-webhook.js`
+- Create: `tests/worker-razorpay.test.js`
+- Modify: `fare-pricing.js` only if a small Worker-compatible export is needed; retain its existing Node behavior.
+
+**Interfaces:**
+- Consumes: authenticated Firebase claims, D1 repository, `env.RAZORPAY_KEY_ID`, `env.RAZORPAY_KEY_SECRET`, `env.RAZORPAY_WEBHOOK_SECRET`, and the existing fare calculation inputs.
+- Produces: the existing create-order and verify-payment JSON response shapes; webhook acknowledgement; D1 booking payment-state updates and event ledger.
+
+- [ ] **Step 1: Add focused failing tests**
+
+Test that a customer can create an order only for their own pending unpaid booking; unknown booking returns 404; other customer's booking returns 403; non-pending/already-paid booking returns 409; fare is recalculated server-side; invalid fare or commission configuration is rejected; Razorpay non-2xx response does not mark payment as created; valid checkout signature plus captured Razorpay payment marks the booking paid; invalid signature, wrong order, wrong amount/currency, or non-captured payment is rejected; webhook raw-body signature is checked; unsupported webhook event is acknowledged without state change; duplicate event delivery is idempotent; a different payment cannot replace an already-recorded payment.
+
+- [ ] **Step 2: Verify the relevant failure**
+
+Run: `node --test tests/worker-razorpay.test.js`.
+Expected: Worker payment handlers are absent and focused tests fail.
+
+- [ ] **Step 3: Implement payment routes**
+
+Use Web Crypto HMAC-SHA256 and constant-time comparison for checkout and webhook signatures. Use Fetch for Razorpay API calls and Worker secrets for credentials. Recalculate fare from authoritative booking fields and D1 fare settings; compute commission on the server. Persist order ID, amount, currency, quote, commission, and owner payable amount atomically with a valid order response. Verify captured payment with Razorpay and re-check booking ownership/order/payment state inside a D1 transaction before marking paid. Verify webhook signature against exact raw bytes; validate event ID, order, amount, currency, and captured status; use a unique event ledger for idempotency. Return non-sensitive error messages and never log secrets, raw tokens, or payment credentials.
+
+- [ ] **Step 4: Verify the focused pass**
+
+Run: `node --test tests/worker-razorpay.test.js`.
+Expected: all authorization, fare, order, signature, amount, captured-state, replay, and idempotency tests pass using mocked Razorpay HTTP responses.
+
+- [ ] **Step 5: Run affected integration checks**
+
+Run: `npm test`.
+Expected: existing Node payment tests still pass and new Worker payment tests pass.
+
+- [ ] **Step 6: Commit the passing deliverable**
+
+Commit Worker payment routes, crypto helpers, and focused tests only.
+
+## Task 4: Portal migration, data migration, and release gate
+
+**Files:**
+- Modify as needed after call-site inventory: `app.js`, `customer.html`, `driver.html`, `admin.html`, `firebase-config.js`.
+- Create: `worker/routes/bookings.js`, `worker/routes/vehicles.js`, `worker/routes/admin.js` only for confirmed browser operations that must move behind the API.
+- Create: `scripts/export-firestore-for-d1.js`, `scripts/import-d1.js`, `tests/portal-api-contract.test.js`, `docs/CLOUDFLARE_WORKERS_SETUP.md`.
+- Modify: `package.json` and CI workflow only for verified Worker build/test commands.
+
+**Interfaces:**
+- Consumes: existing portal Firebase Auth session and ID token; Worker booking/vehicle/admin API contracts; a read-only Firestore export.
+- Produces: portal API client methods, repeatable D1 import report, deployment/setup instructions, and a release checklist.
+
+- [ ] **Step 1: Inventory portal Firestore operations and add contract tests**
+
+Enumerate every Firestore collection and operation used by customer, driver, and admin portals. For each operation, define the Worker route, HTTP method, request/response fields, role/ownership check, and error status. Add contract tests before changing any portal. Do not assume only the payment routes use Firestore.
+
+- [ ] **Step 2: Verify the relevant failure**
+
+Run: `npm test` plus the new portal contract test.
+Expected: contract tests fail for API methods not yet implemented; baseline existing suite remains green.
+
+- [ ] **Step 3: Implement API coverage and migration scripts**
+
+Implement only the routes required by the inventory. Use explicit customer/driver/admin authorization and server-side role checks. Create a dry-run export/import flow that preserves document IDs, Firebase UIDs, timestamps, fare settings, and payment references; report counts and per-record failures. Import must be repeatable without duplicating rows. Do not delete Firestore records. Update each portal to use Worker APIs for migrated records while continuing Firebase Authentication for sign-in. Keep any Firestore collection not yet migrated on its existing path and document it as such.
+
+- [ ] **Step 4: Verify portal and migration behavior**
+
+Run: `npm test`, the portal contract suite, local D1 migration tests, and a dry-run against a non-production/export fixture.
+Expected: all three portals can authenticate and complete their covered flows; import counts reconcile; a second import creates no duplicates; failed records are reported without deleting source data.
+
+- [ ] **Step 5: Run release-readiness checks**
+
+Run: `npx wrangler deploy --dry-run` and all repository tests.
+Expected: Worker bundle builds without Node-only runtime imports; no secret values are embedded; GitHub Pages continues to serve existing portal files. Do not run a production deploy as part of this task.
+
+- [ ] **Step 6: Commit the passing deliverable**
+
+Commit portal API integration, migration scripts, contract tests, and setup documentation on this branch. Do not merge or deploy.
+
+## Unresolved Product and Operational Decisions
+
+1. **Custom API hostname:** use the default `workers.dev` hostname initially, or later configure a custom subdomain under a domain the owner controls. The initial recommendation is `workers.dev` to avoid DNS changes and additional services.
+2. **Live location storage:** determine whether driver location updates need durable history in D1 or only current/latest coordinates with short retention. This changes write volume and privacy exposure.
+3. **Firestore migration cutover:** choose a maintenance window and final data-freeze/copy strategy only after a successful rehearsal on a non-production export.
+4. **Admin authorization source:** confirm the authoritative existing admin/driver role field and approval workflow before enforcing API role checks. Do not infer admin rights from email addresses.
+5. **Maps provider:** choose a tile/geocoding/routing provider after checking current free-tier terms, attribution requirements, request limits, and whether a server-side API key is required.
+6. **Free-tier quota behavior:** decide the user-facing behavior when Cloudflare Worker or D1 quotas are exhausted (temporary service-unavailable response, retry guidance, and operator alerting); never silently upgrade to a paid plan.
