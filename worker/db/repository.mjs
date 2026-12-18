@@ -282,7 +282,7 @@ export function createRepository(binding) {
     },
 
     async listRideOffers(limit = 100) {
-      const result = await db.prepare("SELECT offer_id, driver_uid, status, offer_json, departure_at FROM ride_offers WHERE status = 'open' ORDER BY departure_at ASC LIMIT ?1").bind(Math.max(1, Math.min(100, limit))).all();
+      const result = await db.prepare("SELECT ro.offer_id, ro.driver_uid, ro.status, ro.offer_json, ro.departure_at FROM ride_offers ro JOIN users u ON u.uid = ro.driver_uid WHERE ro.status = 'open' AND u.role = 'driver' AND u.driver_approved = 1 AND u.is_online = 1 ORDER BY ro.departure_at ASC LIMIT ?1").bind(Math.max(1, Math.min(100, limit))).all();
       return (result.results || []).map(row => ({ ...parseJson(row.offer_json, {}), id: row.offer_id, driverUid: row.driver_uid, status: row.status, departureAt: row.departure_at }));
     },
 
