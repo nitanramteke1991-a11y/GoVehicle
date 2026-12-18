@@ -13,6 +13,27 @@ function cleanString(value, max, label, required = false) {
   if (result.length > max || (required && !result)) fail(400, label + ' योग्य भरा.');
   return result;
 }
+
+async function requireProfileRole(repo, uid, roles) {
+  const profile = await repo.getUserProfile(uid);
+  if (!profile || !roles.includes(profile.role)) fail(403, 'या सुविधेसाठी योग्य खाते आवश्यक आहे.');
+  return profile;
+}
+function validateApplication(input, profile, claims) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) fail(400, 'Driver अर्ज तपशील आवश्यक आहेत.');
+  const name = cleanString(input.name || profile.name, 100, 'पूर्ण नाव', true);
+  const phone = cleanString(input.phone || profile.phone, 10, 'मोबाईल नंबर', true);
+  const registration = cleanString(input.registration, 20, 'वाहन क्रमांक', true).toUpperCase();
+  const vehicleType = cleanString(input.vehicleType, 40, 'वाहन प्रकार', true);
+  const capacity = cleanString(String(input.capacity ?? ''), 40, 'वाहन क्षमता', true);
+  if (!/^\\d{10}$/.test(phone)) fail(400, 'मोबाईल नंबर 10 अंकी असावा.');
+  if (!/^[A-Z0-9 -]{5,20}$/.test(registration)) fail(400, 'वाहन क्रमांक योग्य भरा.');
+  if (!['Auto', 'Hatchback', 'Sedan', 'SUV', 'Premium', 'Pickup', 'Mini Truck', 'Truck'].includes(vehicleType)) fail(400, 'वाहन प्रकार योग्य निवडा.');
+  if (!/^[0-9]+(?:\\.[0-9]+)?(?:\\s?(?:kg|ton|seats?))?$/i.test(capacity)) fail(400, 'वाहन क्षमता योग्य भरा.');
+  return { ownerUid: claims.sub, applicantEmail: cleanString(claims.email || '', 254, 'Email', true),
+    name, phone, registration, vehicleType, capacity };
+}
+
 function validateFareSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || value.currency !== 'INR' ||
       !value.rates || typeof value.rates !== 'object' || !value.rates.ride || !value.rates.goods ||
@@ -122,6 +143,88 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
   const repo = createRepository(db);
   const uid = claims.sub;
   const method = request.method;
+
+
+  if (url.pathname === '/api/driver/application' && method === 'GET') {
+    const profile = await requireProfileRole(repo, uid, ['customer', 'driver']);
+    return { application: await repo.getLatestDriverApplication(uid), driverApproved: profile.driverApproved === true };
+  }
+
+  if (url.pathname === '/api/driver/application' && method === 'POST') {
+    const profile = await requireProfileRole(repo, uid, ['customer', 'driver']);
+    if (profile.driverApproved === true) fail(409, 'तुमचे Driver खाते आधीच मंजूर आहे.');
+    const application = validateApplication(body, profile, claims);
+    const created = await repo.createDriverApplication({
+      applicationId: crypto.randomUUID(), ownerUid: uid, application, now: now.toISOString()
+    });
+    return { application: created };
+  }
+
+  if (url.pathname === '/api/admin/driver-applications' && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    const status = url.searchParams.get('status') || 'pending';
+    if (!['pending', 'approved', 'rejected', 'all'].includes(status)) fail(400, 'अर्जाची स्थिती योग्य नाही.');
+    return { applications: await repo.listDriverApplications(status === 'all' ? null : status, 100) };
+  }
+
+  const reviewMatch = url.pathname.match(/^\\/api\\/admin\\/driver-applications\\/([A-Za-z0-9_-]{1,128})\\/review$/);
+  if (reviewMatch && method === 'POST') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    const decision = body?.decision;
+    if (!['approved', 'rejected'].includes(decision)) fail(400, 'Approve किंवा Reject निवडा.');
+    const reason = cleanString(body?.reason || '', 500, 'Reject कारण');
+    const result = await repo.reviewDriverApplication({
+      applicationId: reviewMatch[1], reviewerUid: uid, decision, reason, now: now.toISOString()
+    });
+    return result;
+  }
+
+  if (url.pathname === '/api/driver/availability' && method === 'PATCH') {
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true) fail(403, 'Admin मंजुरीनंतरच Online होता येईल.');
+    if (typeof body?.isOnline !== 'boolean') fail(400, 'Online किंवा Offline स्थिती निवडा.');
+    return repo.setDriverAvailability(uid, body.isOnline, now.toISOString());
+  }
+
+  if (url.pathname === '/api/bookings/available' && method === 'GET') {
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true || profile.isOnline !== true) fail(403, 'मंजूर आणि Online Driver असणे आवश्यक आहे.');
+    return { bookings: await repo.listAvailableBookings(uid, 100) };
+  }
+
+  if (url.pathname === '/api/bookings/assigned' && method === 'GET') {
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true) fail(403, 'मंजूर Driver खाते आवश्यक आहे.');
+    return { bookings: await repo.listAssignedBookings(uid, 100) };
+  }
+
+  const bookingAction = url.pathname.match(/^\\/api\\/bookings\\/([A-Za-z0-9_-]{1,128})\\/(accept|start-request|start-decision|start|status)$/);
+  if (bookingAction && method === 'POST' || bookingAction && method === 'PATCH') {
+    const [, bookingId, action] = bookingAction;
+    if (action === 'start-decision') {
+      const result = await repo.decideStartRequest({
+        bookingId, customerUid: uid, requestId: cleanString(body?.requestId, 64, 'Start Request ID', true),
+        decision: body?.decision, now: now.toISOString()
+      });
+      return { booking: result };
+    }
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true) fail(403, 'मंजूर Driver खाते आवश्यक आहे.');
+    if (action === 'accept') {
+      if (profile.isOnline !== true) fail(403, 'बुकिंग स्वीकारण्यासाठी Online व्हा.');
+      return { booking: await repo.acceptBooking({ bookingId, driverUid: uid, driverEmail: claims.email || '', now: now.toISOString() }) };
+    }
+    if (action === 'start-request') {
+      return { booking: await repo.updateAssignedBooking({ bookingId, driverUid: uid, action, now: now.toISOString() }) };
+    }
+    if (action === 'start') {
+      return { booking: await repo.updateAssignedBooking({ bookingId, driverUid: uid, action, now: now.toISOString() }) };
+    }
+    if (action === 'status') {
+      if (body?.status !== 'completed') fail(400, 'फक्त Trip Complete स्थिती परवानगी आहे.');
+      return { booking: await repo.updateAssignedBooking({ bookingId, driverUid: uid, action: 'complete', now: now.toISOString() }) };
+    }
+  }
 
   if (url.pathname === '/api/profile' && method === 'GET') {
     let profile = await repo.getUserProfile(uid);
