@@ -368,12 +368,12 @@ export function createRepository(binding) {
            AND u.role = 'driver' AND u.driver_approved = 1 AND u.is_online = 1`
       ).bind(vehicleId).first();
       return row ? { id: row.vehicle_id, ownerUid: row.owner_uid, registration: row.registration,
-        vehicleType: row.vehicle_type, capacityKg: row.capacity_kg, ...parseJson(row.vehicle_json, {}) } : null;
+        vehicleType: row.vehicle_type, capacityKg: row.capacity_kg, availability: row.availability, ...parseJson(row.vehicle_json, {}) } : null;
     },
 
     async listAvailableGoodsVehicles({ vehicleType = null, minCapacityKg = 0, limit = 100 } = {}) {
       const result = await db.prepare(
-        `SELECT gv.vehicle_id, gv.owner_uid, gv.registration, gv.vehicle_type, gv.capacity_kg, gv.vehicle_json
+        `SELECT gv.vehicle_id, gv.owner_uid, gv.registration, gv.vehicle_type, gv.capacity_kg, gv.vehicle_json, gv.availability
          FROM goods_vehicles gv JOIN users u ON u.uid = gv.owner_uid
          WHERE gv.status = 'approved' AND gv.availability = 'online' AND u.role = 'driver' AND u.driver_approved = 1 AND u.is_online = 1
            AND (?1 IS NULL OR gv.vehicle_type = ?1) AND gv.capacity_kg >= ?2
