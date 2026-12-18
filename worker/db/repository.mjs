@@ -272,9 +272,9 @@ export function createRepository(binding) {
 
     async getAvailableGoodsVehicle(vehicleId) {
       const row = await db.prepare(
-        `SELECT gv.vehicle_id, gv.owner_uid, gv.registration, gv.vehicle_type, gv.capacity_kg, gv.vehicle_json
+        `SELECT gv.vehicle_id, gv.owner_uid, gv.registration, gv.vehicle_type, gv.capacity_kg, gv.vehicle_json, gv.availability
          FROM goods_vehicles gv JOIN users u ON u.uid = gv.owner_uid
-         WHERE gv.vehicle_id = ?1 AND gv.status = 'approved'
+         WHERE gv.vehicle_id = ?1 AND gv.status = 'approved' AND gv.availability = 'online'
            AND u.role = 'driver' AND u.driver_approved = 1 AND u.is_online = 1`
       ).bind(vehicleId).first();
       return row ? { id: row.vehicle_id, ownerUid: row.owner_uid, registration: row.registration,
@@ -285,7 +285,7 @@ export function createRepository(binding) {
       const result = await db.prepare(
         `SELECT gv.vehicle_id, gv.owner_uid, gv.registration, gv.vehicle_type, gv.capacity_kg, gv.vehicle_json
          FROM goods_vehicles gv JOIN users u ON u.uid = gv.owner_uid
-         WHERE gv.status = 'approved' AND u.role = 'driver' AND u.driver_approved = 1 AND u.is_online = 1
+         WHERE gv.status = 'approved' AND gv.availability = 'online' AND u.role = 'driver' AND u.driver_approved = 1 AND u.is_online = 1
            AND (?1 IS NULL OR gv.vehicle_type = ?1) AND gv.capacity_kg >= ?2
          ORDER BY gv.capacity_kg ASC LIMIT ?3`
       ).bind(vehicleType, minCapacityKg, Math.max(1, Math.min(100, limit))).all();
@@ -294,9 +294,17 @@ export function createRepository(binding) {
         ...parseJson(row.vehicle_json, {}) }));
     },
 
+    async setOwnerGoodsVehicleAvailability({ vehicleId, ownerUid, availability, now }) {
+      const result = await db.prepare(
+        "UPDATE goods_vehicles SET availability = ?1, updated_at = ?2 WHERE vehicle_id = ?3 AND owner_uid = ?4 AND status = 'approved' AND EXISTS (SELECT 1 FROM users WHERE uid = ?4 AND role = 'driver' AND driver_approved = 1 AND is_online = 1)"
+      ).bind(availability, now, vehicleId, ownerUid).run();
+      if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('मंजूर Online Driver चे स्वतःचे वाहनच बदलता येईल.'), { status: 409 });
+      return { id: vehicleId, availability, updatedAt: now };
+    },
+
     async listOwnerGoodsVehicles(ownerUid, limit = 100) {
       const result = await db.prepare(
-        'SELECT vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, vehicle_json, created_at, updated_at, reviewed_at, rejection_reason FROM goods_vehicles WHERE owner_uid = ?1 ORDER BY created_at DESC LIMIT ?2'
+        'SELECT vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, availability, vehicle_json, created_at, updated_at, reviewed_at, rejection_reason FROM goods_vehicles WHERE owner_uid = ?1 ORDER BY created_at DESC LIMIT ?2'
       ).bind(ownerUid, Math.max(1, Math.min(100, limit))).all();
       return (result.results || []).map(row => ({ id: row.vehicle_id, ownerUid: row.owner_uid,
         registration: row.registration, vehicleType: row.vehicle_type, capacityKg: row.capacity_kg,
@@ -342,7 +350,7 @@ export function createRepository(binding) {
 
     async listAdminGoodsVehicles(status = 'pending', limit = 100) {
       const result = await db.prepare(
-        'SELECT vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, vehicle_json, created_at, updated_at, reviewed_by, reviewed_at, rejection_reason FROM goods_vehicles WHERE (?1 IS NULL OR status = ?1) ORDER BY created_at DESC LIMIT ?2'
+        'SELECT vehicle_id, owner_uid, registration, vehicle_type, capacity_kg, status, availability, vehicle_json, created_at, updated_at, reviewed_by, reviewed_at, rejection_reason FROM goods_vehicles WHERE (?1 IS NULL OR status = ?1) ORDER BY created_at DESC LIMIT ?2'
       ).bind(status, Math.max(1, Math.min(100, limit))).all();
       return (result.results || []).map(row => ({ id: row.vehicle_id, ownerUid: row.owner_uid,
         registration: row.registration, vehicleType: row.vehicle_type, capacityKg: row.capacity_kg,
