@@ -388,6 +388,27 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
  async function loadAdmin(){
   if(!adminMode)return;
   try{
+   const workerAdmin=getWorkerAdminAdapter();
+   if(workerAdmin){
+    await loadFareSettings();
+    const [workerBookings,applicationResult,driverResult,reportResult]=await Promise.all([
+     workerAdmin.getBookings(),workerAdmin.getDriverApplications("pending"),workerAdmin.getDrivers(),workerAdmin.getReports()
+    ]);
+    const bookings=Array.isArray(workerBookings)?workerBookings:[];
+    const drivers=Array.isArray(driverResult.drivers)?driverResult.drivers:[];
+    const applications=Array.isArray(applicationResult.applications)?applicationResult.applications:[];
+    const approvedDrivers=drivers.filter(driver=>driver.driverApproved===true);
+    put("totalBookings",bookings.length);
+    put("pendingBookings",bookings.filter(booking=>booking.status==="pending").length);
+    put("activeTrips",bookings.filter(booking=>booking.status==="started"||booking.status==="accepted").length);
+    renderAdminBookingCards(bookings);
+    byId("driverApplications").innerHTML=window.GoVehicleAdminDriverManagement.renderApplications(applications,fmt);
+    byId("allDrivers").innerHTML=window.GoVehicleAdminDriverManagement.renderDrivers(drivers);
+    renderAdminReports(reportResult.summary||{});
+    const insightBox=byId("adminSmartInsights");
+    if(insightBox)insightBox.textContent="Worker API अहवाल सक्रिय आहे. मार्गनिहाय विश्लेषण पुढील टप्प्यात जोडले जाईल.";
+    return;
+   }
    const [bs,ds,as]=await Promise.all([
     db.collection("bookings").get(),
     db.collection("users").where("role","==","driver").get(),
@@ -400,12 +421,14 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
    put("activeTrips",docs.filter(d=>d.data().status==="started"||d.data().status==="accepted").length);
    put("totalDrivers",approved.length);
    put("reportCompleted",docs.filter(d=>d.data().status==="completed").length);
-   put("reportAccepted",docs.filter(d=>d.data().status==="accepted").length);
+   put("reportAccepted",docs.filter(d=>d.data().status==="accepted"||d.data().status==="started").length);
    put("reportCancelled",docs.filter(d=>d.data().status==="cancelled").length);
    put("reportOnline",approved.filter(d=>d.data().isOnline===true).length);
-     put("reportTotalBookings",docs.length);put("reportPaidAmount","—");put("reportCommission","—");put("reportOwnerPayable","—");
-     put("reportGoodsBookings",docs.filter(d=>(d.data().serviceType||d.data().service)==="goods").length);put("reportGoodsCompleted","—");put("reportGoodsWeight","—");
-     put("adminReportStatus","Firestore मोड: बुकिंग मोजणी उपलब्ध. प्रत्यक्ष जमा पेमेंट व कमिशनचे एकत्रित आकडे Worker API सुरू झाल्यावर उपलब्ध होतील.");
+   put("reportTotalBookings",docs.length);
+   put("reportPaidAmount","—");put("reportCommission","—");put("reportOwnerPayable","—");
+   put("reportGoodsBookings",docs.filter(d=>(d.data().serviceType||d.data().service)==="goods").length);
+   put("reportGoodsCompleted","—");put("reportGoodsWeight","—");
+   put("adminReportStatus","Firestore मोड: बुकिंग मोजणी उपलब्ध. प्रत्यक्ष जमा पेमेंट व कमिशनचे एकत्रित आकडे Worker API सुरू झाल्यावर उपलब्ध होतील.");
    const insights=window.GoVehicleSmartRecommendations?window.GoVehicleSmartRecommendations.buildAdminAnalytics(docs.map(d=>d.data()),approved.map(d=>d.data())):null;
    const insightBox=byId("adminSmartInsights");
    if(insightBox&&insights){
@@ -415,39 +438,16 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
     insightBox.innerHTML='<div class="stat-grid"><div class="stat"><strong>'+esc(insights.onlineDrivers)+'</strong><span>'+esc(languageText("onlineDrivers"))+'</span></div><div class="stat"><strong>₹'+esc(insights.estimatedBookingValue.toLocaleString("en-IN"))+'</strong><span>'+esc(languageText("estimatedValue"))+' · '+esc(languageText("notActualRevenue"))+'</span></div></div><h3 style="margin-top:14px">'+esc(languageText("popularRoutes"))+'</h3>'+routes+'<p><strong>'+esc(languageText("vehicleTypes"))+'</strong>: '+vehicles+'</p><p><strong>'+esc(languageText("serviceTypes"))+'</strong>: '+services+'</p>';
    }
    renderAdminBookingCards(docs.map(d=>({...d.data(),id:d.id})));
-   const workerAdmin=getWorkerAdminAdapter();
-   if(workerAdmin){
-    try{
-     const [workerBookings,applicationResult,driverResult,reportResult]=await Promise.all([
-      workerAdmin.getBookings(),workerAdmin.getDriverApplications("pending"),workerAdmin.getDrivers(),workerAdmin.getReports()
-     ]);
-     const workerDrivers=Array.isArray(driverResult.drivers)?driverResult.drivers:[];
-     const workerApplications=Array.isArray(applicationResult.applications)?applicationResult.applications:[];
-     renderAdminBookingCards(workerBookings);
-     byId("driverApplications").innerHTML=window.GoVehicleAdminDriverManagement.renderApplications(workerApplications,fmt);
-     byId("allDrivers").innerHTML=window.GoVehicleAdminDriverManagement.renderDrivers(workerDrivers);
-     const approvedWorkerDrivers=workerDrivers.filter(driver=>driver.driverApproved===true);
-     put("totalDrivers",approvedWorkerDrivers.length);
-     put("reportOnline",approvedWorkerDrivers.filter(driver=>driver.isOnline===true).length);
-     renderAdminReports(reportResult.summary||{});
-    }catch(workerError){
-     const message="Worker API मधून Driver माहिती मिळाली नाही: "+workerError.message;
-     byId("driverApplications").textContent=message;
-     byId("allDrivers").textContent=message;
-     byId("allBookings").textContent="Worker API मधून बुकिंग यादी मिळाली नाही: "+workerError.message;
-    }
-   }else{
-    byId("allDrivers").innerHTML=approved.length?approved.map(d=>{
-     const x=d.data();
-     return '<div class="item"><h3>'+esc(x.name||x.email)+'</h3><p>'+esc(x.registration||"वाहन तपशील बाकी")+' · '+esc(x.vehicleType||"")+' · '+(x.isOnline?"Online":"Offline")+'</p></div>';
-    }).join(""):"मंजूर वाहनमालक नाहीत.";
-    const pendingApps=as.docs.filter(d=>d.data().status==="pending");
-    byId("driverApplications").innerHTML=pendingApps.length?pendingApps.map(d=>{
-     const x=d.data();
-     return '<div class="item"><h3>'+esc(x.name)+' · '+esc(x.applicantEmail)+'</h3><p>'+esc(x.phone)+' · '+esc(x.registration)+' · '+esc(x.vehicleType)+' · '+esc(x.capacity)+'</p><p>अर्ज: '+esc(fmt(x.createdAt))+'</p><div class="toolbar"><button class="btn" data-review="'+esc(d.id)+'" data-decision="approved">Approve</button><button class="btn secondary" data-review="'+esc(d.id)+'" data-decision="rejected">Reject</button></div></div>';
-    }).join(""):"नवीन प्रलंबित अर्ज नाही.";
-    document.querySelectorAll("[data-review]").forEach(button=>button.onclick=()=>reviewDriverApplication(button.dataset.review,button.dataset.decision));
-   }
+   byId("allDrivers").innerHTML=approved.length?approved.map(d=>{
+    const x=d.data();
+    return '<div class="item"><h3>'+esc(x.name||x.email)+'</h3><p>'+esc(x.registration||"वाहन तपशील बाकी")+' · '+esc(x.vehicleType||"")+' · '+(x.isOnline?"Online":"Offline")+'</p></div>';
+   }).join(""):"मंजूर वाहनमालक नाहीत.";
+   const pendingApps=as.docs.filter(d=>d.data().status==="pending");
+   byId("driverApplications").innerHTML=pendingApps.length?pendingApps.map(d=>{
+    const x=d.data();
+    return '<div class="item"><h3>'+esc(x.name)+' · '+esc(x.applicantEmail)+'</h3><p>'+esc(x.phone)+' · '+esc(x.registration)+' · '+esc(x.vehicleType)+' · '+esc(x.capacity)+'</p><p>अर्ज: '+esc(fmt(x.createdAt))+'</p><div class="toolbar"><button class="btn" data-review="'+esc(d.id)+'" data-decision="approved">Approve</button><button class="btn secondary" data-review="'+esc(d.id)+'" data-decision="rejected">Reject</button></div></div>';
+   }).join(""):"नवीन प्रलंबित अर्ज नाही.";
+   document.querySelectorAll("[data-review]").forEach(button=>button.onclick=()=>reviewDriverApplication(button.dataset.review,button.dataset.decision));
   }catch(error){status("authStatus","Admin डेटा मिळाला नाही: "+error.message);}
  }
  if(has("driverApplications"))byId("driverApplications").addEventListener("click",async event=>{
