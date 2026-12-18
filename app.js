@@ -1,6 +1,6 @@
 (function(){
  const byId=id=>document.getElementById(id), has=id=>!!byId(id), put=(id,v)=>{if(has(id))byId(id).textContent=v}, val=id=>has(id)?byId(id).value.trim():"";
- let auth=null,db=null,user=null,map=null,marker=null,routeLine=null,trackingMap=null,trackingMarker=null,trackingRouteLine=null,trackingDestinationMarker=null,trackingRouteOrigin=null,trackingRouteUpdatedAt=0,trackingRouteRequest=0,customerUnsub=null,driverPendingUnsub=null,driverTripsUnsub=null,driverWatchId=null,driverProfileCache={},routeInfo=null,adminMode=false,goodsFleetCache=[],selectedGoodsVehicleId="";
+ let auth=null,db=null,user=null,map=null,marker=null,routeLine=null,trackingMap=null,trackingMarker=null,trackingRouteLine=null,trackingDestinationMarker=null,trackingRouteOrigin=null,trackingRouteUpdatedAt=0,trackingRouteRequest=0,customerUnsub=null,driverPendingUnsub=null,driverTripsUnsub=null,driverWatchId=null,driverProfileCache={},routeInfo=null,adminMode=false,goodsFleetCache=[],selectedGoodsVehicleId="",lastAdminReportSummary=null,lastAdminReportRange=null;
  const testMode=window.GV_ENVIRONMENT==="test";
  const ready=window.GV_FIREBASE_READY&&window.firebase;
  const envBanner=byId("environmentBanner");
@@ -379,15 +379,22 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
  }
  if(has("closeAdminBookingDetails"))byId("closeAdminBookingDetails").onclick=()=>{if(adminDetailsMap){adminDetailsMap.remove();adminDetailsMap=null;}byId("adminBookingDetails").classList.add("hidden");};
  if(has("allBookings"))byId("allBookings").addEventListener("click",e=>{const button=e.target.closest("[data-booking-details]");if(button)openAdminBookingDetails(button.dataset.bookingDetails);});
- function renderAdminReports(summary){
+ function getSelectedReportRange(){
+  if(!window.GoVehicleAdminReporting)return null;
+  const period=val("reportPeriod")||"all_time";
+  return window.GoVehicleAdminReporting.getReportRange(period,val("reportDate"),val("reportFrom"),val("reportTo"));
+ }
+ function renderAdminReports(summary,range){
   const count=value=>Number.isFinite(Number(value))?Number(value):0;
   const money=paise=>"₹"+(count(paise)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  lastAdminReportSummary=summary||{};lastAdminReportRange=range||null;
   put("reportTotalBookings",count(summary.totalBookings));put("reportCompleted",count(summary.completedBookings));
   put("reportAccepted",count(summary.acceptedBookings)+count(summary.startedBookings));put("reportCancelled",count(summary.cancelledBookings));
   put("reportOnline",count(summary.onlineDrivers));put("totalDrivers",count(summary.approvedDrivers));
   put("reportPaidAmount",money(summary.paidAmountPaise));put("reportCommission",money(summary.commissionPaise));put("reportOwnerPayable",money(summary.ownerPayablePaise));
   put("reportGoodsBookings",count(summary.goodsBookings));put("reportGoodsCompleted",count(summary.goodsCompleted));put("reportGoodsWeight",count(summary.goodsWeightKg).toLocaleString("en-IN")+" kg");
-  put("adminReportStatus","Worker API · सर्वकालीन D1 अहवाल. जमा पेमेंट आणि कमिशनमध्ये फक्त captured/paid पेमेंट मोजले आहेत.");
+  const period=range?range.from+" ते "+range.to+" (IST)":"सर्वकालीन";
+  put("adminReportStatus","Worker API · "+period+" अहवाल. जमा पेमेंट/कमिशन हे या कालावधीत तयार झालेल्या बुकिंगवरील captured/paid व्यवहार आहेत. Online वाहनमालकांची संख्या सध्याची आहे.");
  }
  async function loadAdmin(){
   if(!adminMode)return;
@@ -395,8 +402,9 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
    const workerAdmin=getWorkerAdminAdapter();
    if(workerAdmin){
     await loadFareSettings();
+    const reportRange=getSelectedReportRange();
     const [workerBookings,applicationResult,driverResult,reportResult]=await Promise.all([
-     workerAdmin.getBookings(),workerAdmin.getDriverApplications("pending"),workerAdmin.getDrivers(),workerAdmin.getReports()
+     workerAdmin.getBookings(),workerAdmin.getDriverApplications("pending"),workerAdmin.getDrivers(),workerAdmin.getReports(reportRange)
     ]);
     const bookings=Array.isArray(workerBookings)?workerBookings:[];
     const drivers=Array.isArray(driverResult.drivers)?driverResult.drivers:[];
@@ -408,7 +416,7 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
     renderAdminBookingCards(bookings);
     byId("driverApplications").innerHTML=window.GoVehicleAdminDriverManagement.renderApplications(applications,fmt);
     byId("allDrivers").innerHTML=window.GoVehicleAdminDriverManagement.renderDrivers(drivers);
-    renderAdminReports(reportResult.summary||{});
+    renderAdminReports(reportResult.summary||{},reportRange);
     const insightBox=byId("adminSmartInsights");
     if(insightBox)insightBox.textContent="Worker API अहवाल सक्रिय आहे. मार्गनिहाय विश्लेषण पुढील टप्प्यात जोडले जाईल.";
     return;
@@ -479,6 +487,30 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
    button.disabled=false;
   }
  });
+ function syncReportRangeFields(){
+  const period=val("reportPeriod")||"all_time",custom=period==="custom";
+  if(has("reportCustomRange"))byId("reportCustomRange").hidden=!custom;
+  if(has("reportDateField"))byId("reportDateField").hidden=custom||period==="all_time";
+ }
+ if(has("reportDate")&&!val("reportDate")){
+  const d=new Date();byId("reportDate").value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+ }
+ if(has("reportPeriod"))byId("reportPeriod").addEventListener("change",syncReportRangeFields);
+ syncReportRangeFields();
+ if(has("refreshAdminReports"))byId("refreshAdminReports").onclick=()=>{
+  try{getSelectedReportRange();loadAdmin();}
+  catch(error){status("adminReportStatus",error.message);}
+ };
+ if(has("downloadAdminReportCsv"))byId("downloadAdminReportCsv").onclick=()=>{
+  if(!lastAdminReportSummary||!window.GoVehicleAdminReporting){status("adminReportStatus","CSV साठी Worker API अहवाल उपलब्ध नाही.");return;}
+  try{
+   const csv=window.GoVehicleAdminReporting.buildReportCsv(lastAdminReportSummary,lastAdminReportRange);
+   const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+   const url=URL.createObjectURL(blob),link=document.createElement("a");
+   link.href=url;link.download="govehicle-admin-report-"+(lastAdminReportRange?lastAdminReportRange.from+"-to-"+lastAdminReportRange.to:"all-time")+".csv";
+   document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  }catch(error){status("adminReportStatus","CSV तयार झाला नाही: "+error.message);}
+ };
  if(has("refreshAdmin"))byId("refreshAdmin").onclick=loadAdmin;
  if(!ready){["authStatus","vehicleStatus"].forEach(id=>{if(has(id))status(id,"Firebase कॉन्फिगरेशन जोडणे बाकी. Setup guide पहा.");});}
 })();
