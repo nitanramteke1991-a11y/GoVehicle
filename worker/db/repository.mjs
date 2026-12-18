@@ -137,6 +137,34 @@ export function createRepository(binding) {
       }));
     },
 
+    async getAdminReports() {
+      const row = await db.prepare(
+        `SELECT
+          COUNT(*) AS totalBookings,
+          COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pendingBookings,
+          COALESCE(SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END), 0) AS acceptedBookings,
+          COALESCE(SUM(CASE WHEN status = 'started' THEN 1 ELSE 0 END), 0) AS startedBookings,
+          COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completedBookings,
+          COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) AS cancelledBookings,
+          COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN COALESCE(fare_total_paise, 0) ELSE 0 END), 0) AS paidAmountPaise,
+          COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN COALESCE(commission_paise, 0) ELSE 0 END), 0) AS commissionPaise,
+          COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN COALESCE(owner_payable_paise, 0) ELSE 0 END), 0) AS ownerPayablePaise,
+          COALESCE(SUM(CASE WHEN json_extract(booking_json, '$.serviceType') = 'goods' THEN 1 ELSE 0 END), 0) AS goodsBookings,
+          COALESCE(SUM(CASE WHEN json_extract(booking_json, '$.serviceType') = 'goods' AND status = 'completed' THEN 1 ELSE 0 END), 0) AS goodsCompleted,
+          COALESCE(SUM(CASE WHEN json_extract(booking_json, '$.serviceType') = 'goods' THEN COALESCE(CAST(json_extract(booking_json, '$.goodsDetails.weightKg') AS REAL), 0) ELSE 0 END), 0) AS goodsWeightKg,
+          (SELECT COUNT(*) FROM users WHERE role = 'driver' AND driver_approved = 1) AS approvedDrivers,
+          (SELECT COUNT(*) FROM users WHERE role = 'driver' AND driver_approved = 1 AND is_online = 1) AS onlineDrivers
+         FROM bookings`
+      ).first();
+      const keys = [
+        'totalBookings', 'pendingBookings', 'acceptedBookings', 'startedBookings',
+        'completedBookings', 'cancelledBookings', 'paidAmountPaise', 'commissionPaise',
+        'ownerPayablePaise', 'goodsBookings', 'goodsCompleted', 'goodsWeightKg',
+        'approvedDrivers', 'onlineDrivers'
+      ];
+      return Object.fromEntries(keys.map(key => [key, Number(row?.[key] || 0)]));
+    },
+
     async listAdminBookings(limit = 100) {
       const result = await db.prepare(
         'SELECT id, customer_uid, owner_uid, status, payment_status, booking_json, created_at, updated_at FROM bookings ORDER BY created_at DESC LIMIT ?1'
