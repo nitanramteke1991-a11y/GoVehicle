@@ -42,3 +42,23 @@ test('invalid, zero, negative, and non-finite capacities or cargo weights are re
     assert.throws(() => goodsModel.normalizeCargoWeightKg(value, 'kg'));
   }
 });
+
+test('booking fields bind the selected approved vehicle and normalize cargo details', () => {
+  const fields = goodsModel.buildGoodsBookingFields({
+    id: 'goods-1', ownerUid: 'owner-1', vehicleType: 'Pickup',
+    capacityKg: 1500, approvalStatus: 'approved', availability: 'online',
+  }, {
+    category: 'Furniture', weight: 1, unit: 'tonne',
+    dimensions: '6x4x4 ft', loadingHelp: true, unloadingHelp: false,
+  });
+  assert.equal(fields.goodsVehicleId, 'goods-1');
+  assert.equal(fields.goodsVehicleOwnerUid, 'owner-1');
+  assert.equal(fields.goodsDetails.weightKg, 1000);
+  assert.equal(fields.goodsDetails.weight, '1000');
+  assert.equal(fields.goodsDetails.loadingHelp, true);
+  assert.equal(fields.goodsDetails.unloadingHelp, false);
+  assert.throws(() => goodsModel.buildGoodsBookingFields({
+    id: 'small', ownerUid: 'owner-1', vehicleType: 'Pickup',
+    capacityKg: 500, approvalStatus: 'approved', availability: 'online',
+  }, { weight: 1, unit: 'tonne' }));
+});
