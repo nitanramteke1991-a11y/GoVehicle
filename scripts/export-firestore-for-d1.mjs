@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { applicationDefault, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldPath, getFirestore } from "firebase-admin/firestore";
 
 export const COLLECTIONS = Object.freeze([
   "users", "bookings", "driverApplications", "fareSettings",
@@ -33,6 +33,7 @@ export async function exportFirestore({ db, outDir, collections = COLLECTIONS, p
   const allowed = new Set(COLLECTIONS);
   for (const name of collections) if (!allowed.has(name)) throw new Error(`Collection not allowlisted: ${name}`);
   fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
+  if (fs.existsSync(path.join(outDir, "manifest.json"))) throw new Error("Export manifest already exists; choose a new GOVEHICLE_EXPORT_DIR to avoid overwriting a prior snapshot.");
   const summary = { format: "govehicle-firestore-ndjson-v1", exportedAt: new Date().toISOString(), readOnly: true, collections: {} };
   for (const name of collections) {
     const file = path.join(outDir, `${name}.ndjson`);
@@ -41,7 +42,7 @@ export async function exportFirestore({ db, outDir, collections = COLLECTIONS, p
     let count = 0;
     try {
       while (true) {
-        let query = db.collection(name).orderBy("__name__").limit(pageSize);
+        let query = db.collection(name).orderBy(FieldPath.documentId()).limit(pageSize);
         if (last) query = query.startAfter(last);
         const page = await query.get();
         if (page.empty) break;
