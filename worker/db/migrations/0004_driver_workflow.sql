@@ -15,3 +15,6 @@ CREATE INDEX IF NOT EXISTS idx_driver_applications_owner_created
 
 CREATE INDEX IF NOT EXISTS idx_bookings_driver_status
   ON bookings(owner_uid, status, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_bookings_driver_status
+  ON bookings(owner_uid, status, created_at);
