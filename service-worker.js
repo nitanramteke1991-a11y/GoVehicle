@@ -1,5 +1,5 @@
 "use strict";
-const CACHE_NAME = "govehicle-shell-v3";
+const CACHE_NAME = "govehicle-shell-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -26,6 +26,8 @@ const APP_SHELL = [
   "./manifest-customer.webmanifest",
   "./manifest-driver.webmanifest",
   "./manifest-admin.webmanifest",
+  "./ui-translations.js?v=7",
+  "./language.js?v=10",
   "./pwa-register.js",
   "./icons/govehicle-icon.svg"
 ];
@@ -51,7 +53,7 @@ self.addEventListener("fetch", event => {
         caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
       }
       return response;
-    }).catch(async () => (await caches.match(request, {ignoreSearch:true})) || caches.match("./index.html")));
+    }).catch(async () => (await caches.match(request)) || caches.match("./index.html")));
     return;
   }
 
