@@ -88,7 +88,7 @@ function validateBooking(input, profile, claims, now) {
   const vehicle = cleanString(input.vehicle, 80, 'वाहन', true);
   const date = cleanString(input.date, 10, 'तारीख', true);
   const time = cleanString(input.time, 5, 'वेळ', true);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) fail(400, 'तारीख किंवा वेळ योग्य नाही.');
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date) || !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) fail(400, 'तारीख किंवा वेळ योग्य नाही.');
   const [year, month, day] = date.split('-').map(Number);
   const dateCheck = new Date(Date.UTC(year, month - 1, day));
   if (dateCheck.getUTCFullYear() !== year || dateCheck.getUTCMonth() !== month - 1 || dateCheck.getUTCDate() !== day) fail(400, 'तारीख अवैध आहे.');
