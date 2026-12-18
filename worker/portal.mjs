@@ -54,6 +54,7 @@ function validateBooking(input, profile, claims, now) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail(400, 'बुकिंग तपशील आवश्यक आहेत.');
   const serviceType = input.serviceType || input.service;
   if (!['ride', 'goods'].includes(serviceType)) fail(400, 'सेवा प्रकार निवडा.');
+  if (serviceType === 'goods') fail(409, 'Goods booking API मालवाहू वाहनाची मालकी व मंजुरी D1 मध्ये पडताळल्यानंतरच सुरू होईल.');
   const tripType = input.tripType || 'local';
   const bookingMode = input.bookingMode || 'now';
   const tripPlan = input.tripPlan || 'one_way';
