@@ -611,9 +611,11 @@ test('goods vehicle owner cannot change capacity or approval state; Admin can re
   await assertSucceeds(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { availability: 'offline' }));
   await assertFails(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { capacityKg: 5000 }));
   await assertFails(updateDoc(doc(owner, 'goodsVehicles', 'review-vehicle'), { approvalStatus: 'approved' }));
+  await assertFails(updateDoc(doc(admin, 'goodsVehicles', 'review-vehicle'), { capacityKg: 5000 }));
   await assertSucceeds(updateDoc(doc(admin, 'goodsVehicles', 'review-vehicle'), {
     approvalStatus: 'approved', reviewedBy: 'admin-1', reviewedAt: serverTimestamp(),
   }));
+  await assertFails(updateDoc(doc(admin, 'goodsVehicles', 'review-vehicle'), { capacityKg: 6000 }));
 });
 
 test('goods booking requires a selected approved online vehicle with sufficient capacity', async () => {
