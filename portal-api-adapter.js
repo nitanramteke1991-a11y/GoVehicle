@@ -57,7 +57,7 @@
     });
     const admin=Object.freeze({
       getBookings:async()=>{const r=await client.getAdminBookings();return (r.bookings||[]).map(normalizeBooking);},
-      getReports:client.getAdminReports,
+      getReports:range=>client.getAdminReports(range),
       getBookingDetails:async id=>{const r=await client.getAdminBookingDetails(id);return {...r,booking:normalizeBooking(r.booking)};},
       getDriverApplications:client.getAdminDriverApplications,reviewDriverApplication:client.reviewDriverApplication,
       getDrivers:client.getAdminDrivers,getGoodsVehicles:client.getAdminGoodsVehicles,
