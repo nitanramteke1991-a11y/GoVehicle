@@ -206,6 +206,15 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { vehicle: created };
   }
 
+  const goodsAvailabilityMatch = url.pathname.match(/^\/api\/driver\/goods-vehicles\/([A-Za-z0-9_-]{1,128})\/availability$/);
+  if (goodsAvailabilityMatch && method === 'PATCH') {
+    const profile = await requireProfileRole(repo, uid, ['driver']);
+    if (profile.driverApproved !== true || profile.isOnline !== true) fail(403, 'मंजूर आणि Online Driver खाते आवश्यक आहे.');
+    const availability = body?.availability;
+    if (!['online', 'offline'].includes(availability)) fail(400, 'उपलब्धता Online किंवा Offline निवडा.');
+    return { vehicle: await repo.setOwnerGoodsVehicleAvailability({ vehicleId: goodsAvailabilityMatch[1], ownerUid: uid, availability, now: now.toISOString() }) };
+  }
+
   const ownerVehicleMatch = url.pathname.match(/^\/api\/driver\/goods-vehicles\/([A-Za-z0-9_-]{1,128})$/);
   if (ownerVehicleMatch && method === 'PATCH') {
     const profile = await requireProfileRole(repo, uid, ['driver']);
