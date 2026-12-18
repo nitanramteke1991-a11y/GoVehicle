@@ -23,15 +23,21 @@ service cloud.firestore {
     }
 
     function isDriver() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && driverProfileIsApproved();
+      // The profile helper's get() denies access when the profile is missing;
+      // a separate exists() check would repeat the same document lookup.
+      return signedIn() && driverProfileIsApproved();
     }
 
     function isOnlineDriver() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && driverProfileIsOnlineAndApproved();
+      return signedIn() && driverProfileIsOnlineAndApproved();
+    }
+
+    function acceptedGoodsVehicleMatchesBooking() {
+      let vehicle = get(goodsVehiclePath(resource.data.goodsVehicleId)).data;
+      return vehicle.ownerUid == request.auth.uid
+        && vehicle.approvalStatus == "approved"
+        && vehicle.availability == "online"
+        && vehicle.capacityKg >= resource.data.goodsDetails.weightKg;
     }
 
     function goodsVehiclePath(vehicleId) {
@@ -326,11 +332,7 @@ service cloud.firestore {
             && request.resource.data.acceptedAt is timestamp
             && (resource.data.get("serviceType", "ride") != "goods"
                 || (resource.data.goodsVehicleOwnerUid == request.auth.uid
-                    && exists(goodsVehiclePath(resource.data.goodsVehicleId))
-                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.ownerUid == request.auth.uid
-                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.approvalStatus == "approved"
-                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.availability == "online"
-                    && get(goodsVehiclePath(resource.data.goodsVehicleId)).data.capacityKg >= resource.data.goodsDetails.weightKg))
+                    && acceptedGoodsVehicleMatchesBooking()))
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
         // Assigned approved driver creates a fresh, pending start request.
