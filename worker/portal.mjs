@@ -167,7 +167,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { applications: await repo.listDriverApplications(status === 'all' ? null : status, 100) };
   }
 
-  const reviewMatch = url.pathname.match(/^\\/api\\/admin\\/driver-applications\\/([A-Za-z0-9_-]{1,128})\\/review$/);
+  const reviewMatch = url.pathname.match(new RegExp('^/api/admin/driver-applications/([A-Za-z0-9_-]{1,128})/review$'));
   if (reviewMatch && method === 'POST') {
     if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
     const decision = body?.decision;
@@ -198,7 +198,7 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { bookings: await repo.listAssignedBookings(uid, 100) };
   }
 
-  const bookingAction = url.pathname.match(/^\\/api\\/bookings\\/([A-Za-z0-9_-]{1,128})\\/(accept|start-request|start-decision|start|status)$/);
+  const bookingAction = url.pathname.match(new RegExp('^/api/bookings/([A-Za-z0-9_-]{1,128})/(accept|start-request|start-decision|start|status)$'));
   if (bookingAction && method === 'POST' || bookingAction && method === 'PATCH') {
     const [, bookingId, action] = bookingAction;
     if (action === 'start-decision') {
