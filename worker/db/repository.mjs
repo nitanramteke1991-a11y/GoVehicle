@@ -24,6 +24,40 @@ export function createRepository(binding) {
       return row ? { ...row, booking: parseJson(row.booking_json, {}) } : null;
     },
 
+    async getAdminBookingDetails(bookingId) {
+      const record = await this.getBooking(bookingId);
+      if (!record) return null;
+      const customerProfile = await this.getUserProfile(record.customer_uid);
+      const driverProfile = record.owner_uid ? await this.getUserProfile(record.owner_uid) : null;
+      const driverApplication = record.owner_uid ? await this.getLatestDriverApplication(record.owner_uid) : null;
+      const profileSummary = profile => profile ? {
+        uid: profile.uid || '',
+        name: profile.name || '',
+        email: profile.email || '',
+        phone: profile.phone || '',
+        registration: profile.registration || '',
+        vehicleType: profile.vehicleType || '',
+        capacity: profile.capacity || '',
+        driverApproved: profile.driverApproved === true,
+        isOnline: profile.isOnline === true
+      } : null;
+      return {
+        booking: {
+          ...record.booking,
+          id: record.id,
+          customerUid: record.customer_uid,
+          ownerUid: record.owner_uid,
+          status: record.status,
+          paymentStatus: record.payment_status,
+          createdAt: record.created_at,
+          updatedAt: record.updated_at
+        },
+        customer: profileSummary(customerProfile),
+        driver: profileSummary(driverProfile),
+        driverApplication
+      };
+    },
+
     async getFareSettings(settingId = 'default') {
       const row = await db.prepare(
         'SELECT settings_json, version, updated_at FROM fare_settings WHERE setting_id = ?1'
