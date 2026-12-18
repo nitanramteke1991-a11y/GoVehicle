@@ -1,0 +1,27 @@
+# GoVehicle Razorpay setup (Test Mode first)
+
+## Vercel environment variables
+
+Configure these in the GoVehicle Vercel project. Never commit them or paste secrets into chat.
+
+- `RAZORPAY_KEY_ID`: Razorpay Test Mode Key ID
+- `RAZORPAY_KEY_SECRET`: Razorpay Test Mode Key Secret
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: the complete Firebase service-account JSON for the same GoVehicle Firebase project
+- `GOVEHICLE_COMMISSION_PERCENT`: optional platform commission percentage (defaults to 10; allowed range 0–30)
+
+Use Preview and Development environments first. Do not add Live Mode credentials until the test flow has been reviewed.
+
+## Payment endpoints
+
+- `POST /api/payments/create-order` — requires a Firebase ID token and a bookingId owned by the signed-in customer. The server recalculates the fare using the server-side fare-pricing module and stored fare settings, then creates a Razorpay order.
+- `POST /api/payments/verify-payment` — requires a Firebase ID token and verifies the Razorpay Checkout HMAC signature before marking the booking paid.
+
+The Key Secret and Firebase service account stay server-side. The Key ID is returned to the customer checkout client.
+
+## Important rollout notes
+
+- The payment endpoints are a backend foundation; connect the Customer checkout UI and test the complete browser flow before enabling customer payments.
+- New payment-required bookings must not be accepted by a driver until `paymentStatus` is `paid`. Enforce this in Firestore rules before production rollout.
+- Owner settlement is recorded as a payable amount only. Automatic split settlement requires Razorpay Route/linked-account approval and a separately designed payout workflow.
+- Add and verify Razorpay webhooks (with a separate webhook secret) before treating this as production-ready.
+- Do not switch to Live Mode until Test Mode order creation, successful payment, failed payment, duplicate callback, and signature rejection tests pass.
