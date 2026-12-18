@@ -403,5 +403,13 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
     return { bookings: await repo.listAdminBookings(100) };
   }
 
+  const adminBookingDetailMatch = url.pathname.match(/^\/api\/admin\/bookings\/([A-Za-z0-9_-]{1,128})$/);
+  if (adminBookingDetailMatch && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    const detail = await repo.getAdminBookingDetails(adminBookingDetailMatch[1]);
+    if (!detail) fail(404, 'बुकिंग सापडली नाही.');
+    return detail;
+  }
+
   fail(404, 'API मार्ग सापडला नाही.');
 }
