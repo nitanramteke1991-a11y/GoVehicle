@@ -175,14 +175,13 @@ Before any Cloudflare deployment, configure these as Worker secrets (never as `[
 - Consumes: existing portal Firebase Auth session and ID token; Worker booking/vehicle/admin API contracts; a read-only Firestore export.
 - Produces: portal API client methods, repeatable D1 import report, deployment/setup instructions, and a release checklist.
 
-- [ ] **Step 1: Inventory portal Firestore operations and add contract tests**
+- [x] **Step 1: Inventory portal Firestore operations and add contract tests**
 
-Enumerate every Firestore collection and operation used by customer, driver, and admin portals. For each operation, define the Worker route, HTTP method, request/response fields, role/ownership check, and error status. Add contract tests before changing any portal. Do not assume only the payment routes use Firestore.
+Completed source-level inventory in `docs/portal-firestore-inventory.md` and machine-readable target route matrix in `worker/contracts/portal-api.mjs`. The inventory covers users, bookings, driverApplications, fareSettings, goodsVehicles, rideOffers, seatBookings, and sosAlerts. `tests/portal-api-contract.test.mjs` validates unique method/path pairs and explicit role gates. These are target contracts; non-payment routes are not yet implemented. Portal request/response payload schemas and full state-machine integration tests remain part of subsequent API slices.
 
-- [ ] **Step 2: Verify the relevant failure**
+- [ ] **Step 2: Add endpoint parity tests before portal rewiring**
 
-Run: `npm test` plus the new portal contract test.
-Expected: contract tests fail for API methods not yet implemented; baseline existing suite remains green.
+Run: `npm test` and `npm run test:portal-contract`. The inventory/role-matrix tests should pass now. Add failing request-level tests for each not-yet-implemented route before implementing it; do not expect the inventory test to fail merely because a route is still a target contract.
 
 - [ ] **Step 3: Implement API coverage and migration scripts**
 
@@ -210,3 +209,12 @@ Commit portal API integration, migration scripts, contract tests, and setup docu
 4. **Admin authorization source:** confirm the authoritative existing admin/driver role field and approval workflow before enforcing API role checks. Do not infer admin rights from email addresses.
 5. **Maps provider:** choose a tile/geocoding/routing provider after checking current free-tier terms, attribution requirements, request limits, and whether a server-side API key is required.
 6. **Free-tier quota behavior:** decide the user-facing behavior when Cloudflare Worker or D1 quotas are exhausted (temporary service-unavailable response, retry guidance, and operator alerting); never silently upgrade to a paid plan.
+
+
+## Verified implementation status — 2026-12-18
+
+- Latest PR head `07bf527f501855bbd6d422b6c94662efe20bc568`: GitHub Actions passed the GoVehicle test suite, Customer booking tests, and Firestore rules emulator tests. The latest runs were `50251288460`, `50251288484`, and `50251288426`, each completed with conclusion `success`.
+- Worker HTTP scaffold, Firebase token verifier, D1 schema/repository, and Razorpay Test Mode service are present on this branch. The payment implementation has mocked test coverage; no live Razorpay credentials or D1 binding are configured.
+- Portal Firestore call-site inventory and target API contract matrix are now documented and included in the Node test suite.
+- Not yet done: portal API handlers other than the payment paths, portal Firestore-to-API rewiring, Firestore export/import scripts, D1 local migration rehearsal, Wrangler dry-run, Cloudflare account setup, or deployment.
+- The PR remains draft and unmerged. The `main` ref remains at `41602132109bab37f71bf8914d970f9321f04f6f`. No production deployment or Firestore data change occurred.
