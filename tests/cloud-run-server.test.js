@@ -68,3 +68,23 @@ test('Cloud Run server rejects malformed JSON with a client error', async () => 
     assert.equal(response.status, 400);
   });
 });
+
+test('Cloud Run server preserves raw webhook body and rejects an invalid Razorpay signature', async () => {
+  const previous = process.env.RAZORPAY_WEBHOOK_SECRET;
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'webhook_test_secret';
+  try {
+    await withServer(async base => {
+      const rawBody = '{"event":"payment.captured","payload":{}}';
+      const response = await request(base + '/api/webhooks/razorpay', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-razorpay-signature': '0'.repeat(64), 'x-razorpay-event-id': 'evt_test_1' },
+        body: rawBody
+      });
+      assert.equal(response.status, 400);
+      assert.match(JSON.parse(response.body).error, /Invalid webhook signature/);
+    });
+  } finally {
+    if (previous === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    else process.env.RAZORPAY_WEBHOOK_SECRET = previous;
+  }
+});
