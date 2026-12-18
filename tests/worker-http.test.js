@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../worker/index.js';
+import worker from '../worker/index.mjs';
 
 const allowedOrigin = 'https://nitanramteke1991-a11y.github.io';
 const call = (path, init = {}) => worker.fetch(new Request('https://api.example.test' + path, init), {});
