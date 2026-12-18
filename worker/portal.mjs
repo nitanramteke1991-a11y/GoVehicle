@@ -183,6 +183,43 @@ export async function handlePortalRequest({ request, url, env, claims, db, body,
   const method = request.method;
 
 
+  if (url.pathname === '/api/sos' && method === 'POST') {
+    const profile = await repo.getUserProfile(uid);
+    if (!profile) fail(404, 'वापरकर्ता प्रोफाइल उपलब्ध नाही.');
+    const contactName = cleanString(profile.emergencyContactName || '', 100, 'Emergency Contact नाव', true);
+    const contactPhone = cleanString(profile.emergencyContactPhone || '', 10, 'Emergency Contact मोबाईल', true);
+    if (!/^[0-9]{10}$/.test(contactPhone)) fail(400, 'Emergency Contact चा 10 अंकी नंबर सेव्ह करा.');
+    let location = null;
+    if (body?.location != null) {
+      const lat = Number(body.location.lat), lng = Number(body.location.lng);
+      const accuracyMeters = body.location.accuracyMeters == null ? null : Number(body.location.accuracyMeters);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180 ||
+          (accuracyMeters !== null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 10000))) fail(400, 'GPS coordinates योग्य नाहीत.');
+      location = { lat, lng, accuracyMeters };
+    }
+    const alert = await repo.createSosAlert({
+      alertId: crypto.randomUUID(), ownerUid: uid,
+      userRole: profile.role === 'driver' ? 'driver' : 'customer',
+      accountName: cleanString(profile.name || claims.name || '', 100, 'नाव'),
+      accountEmail: cleanString(claims.email || '', 254, 'Email'),
+      contactName, contactPhone, location, now: now.toISOString()
+    });
+    return alert;
+  }
+
+  if (url.pathname === '/api/admin/sos-alerts' && method === 'GET') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    return { alerts: await repo.listSosAlerts(50) };
+  }
+
+  const sosStatusMatch = url.pathname.match(/^\/api\/admin\/sos-alerts\/([A-Za-z0-9_-]{1,128})\/status$/);
+  if (sosStatusMatch && method === 'PATCH') {
+    if (claims.admin !== true) fail(403, 'Admin custom claim आवश्यक आहे.');
+    const status = body?.status;
+    if (!['acknowledged', 'resolved'].includes(status)) fail(400, 'SOS स्थिती योग्य निवडा.');
+    return repo.updateSosAlertStatus({ alertId: sosStatusMatch[1], status, now: now.toISOString() });
+  }
+
   if (url.pathname === '/api/goods-vehicles/available' && method === 'GET') {
     const vehicleType = url.searchParams.get('vehicleType');
     if (vehicleType && !['Pickup', 'Mini Truck', 'Truck'].includes(vehicleType)) fail(400, 'वाहन प्रकार योग्य निवडा.');
