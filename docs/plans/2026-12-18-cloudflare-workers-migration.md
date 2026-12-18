@@ -218,3 +218,15 @@ Commit portal API integration, migration scripts, contract tests, and setup docu
 - D1 migration `0003_portal_profiles_and_route_gate.sql` adds profiles and a route verification flag. New bookings remain unpaid and cannot create a Razorpay order until a trusted server route provider verifies the distance. Goods booking creation remains disabled until the D1 approved-vehicle/owner lookup exists.
 - Not yet done: portal Firestore-to-API rewiring, driver application/approval APIs, driver assignment and trip-state APIs, goods fleet/delivery, trusted route-distance verification, GPS, share/return rides, SOS, Firestore export/import scripts, D1 local migration rehearsal, Wrangler dry-run, Cloudflare account setup, or deployment.
 - The PR remains draft and unmerged. The `main` ref remains at `41602132109bab37f71bf8914d970f9321f04f6f`. No production deployment or Firestore data change occurred.
+
+
+## Driver approval and passenger trip API progress
+
+Implemented on the same draft branch:
+- D1 migration `0004_driver_workflow.sql` for driver applications and indexes, including a partial unique index preventing duplicate pending applications.
+- Driver application submit/read and Admin list/review APIs. Approval and profile promotion run in one D1 batch; approved Drivers are always forced Offline. Rejection leaves the Customer profile unchanged.
+- Approved Driver Online/Offline API, eligible paid passenger booking feed, assigned booking list, atomic booking accept, customer-confirmed start request, and passenger trip completion state transitions.
+- Added tests for application ownership, duplicate submission, Admin-only approval, rejection behavior, approved/online gating, paid booking acceptance, and customer-confirmed trip start.
+- Added dynamic Worker route matching and HTTP method tests.
+
+Important remaining gate: newly created bookings have `route_distance_verified = 0`, so Razorpay order creation is intentionally blocked. The paid-only Driver booking feed and accept API will not serve these new bookings until a trusted route-distance provider is implemented and verified. Goods booking/fleet/delivery, GPS, SOS, share/return rides, browser portal rewiring, Firestore export/import, D1 creation, secrets, and deployment remain pending.
