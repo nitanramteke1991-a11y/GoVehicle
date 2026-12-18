@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handlePortalRequest } from '../worker/portal.mjs';
+import { createDefaultFareSettings } from '../fare-pricing.js';
+
+function memoryD1() {
+  const users = new Map(), bookings = new Map(), fares = new Map(), calls = [];
+  return {
+    users, bookings, fares, calls,
+    prepare(sql) {
+      const statement = { sql, values: [], bind(...values) { this.values = values; return this; } };
+      statement.first = async () => {
+        calls.push({ kind: 'first', sql, values: statement.values });
+        if (sql.includes('FROM users')) {
+          const row = users.get(statement.values[0]);
+          return row ? { profile_json: JSON.stringify(row) } : null;
+        }
+        if (sql.includes('FROM fare_settings')) {
+          const row = fares.get(statement.values[0]);
+          return row ? { settings_json: JSON.stringify(row), version: String(row.version), updated_at: row.updatedAt } : null;
+        }
+        return null;
+      };
+      statement.run = async () => {
+        calls.push({ kind: 'run', sql, values: statement.values });
+        const v = statement.values;
+        if (sql.includes('INSERT OR IGNORE INTO users')) {
+          if (!users.has(v[0])) users.set(v[0], JSON.parse(v[2]));
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes('UPDATE users SET profile_json')) {
+          if (!users.has(v[2])) return { meta: { changes: 0 } };
+          users.set(v[2], JSON.parse(v[0]));
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes('INSERT INTO fare_settings')) {
+          fares.set('default', JSON.parse(v[0]));
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes('INSERT INTO bookings')) {
+          bookings.set(v[0], {
+            id: v[0], customer_uid: v[1], status: 'pending', payment_status: 'unpaid',
+            route_distance_verified: 0, booking_json: v[2], created_at: v[3], updated_at: v[3]
+          });
+          return { meta: { changes: 1 } };
+        }
+        return { meta: { changes: 1 } };
+      };
+      statement.all = async () => {
+        calls.push({ kind: 'all', sql, values: statement.values });
+        const [uid, limit] = statement.values;
+        return { results: [...bookings.values()].filter(row => sql.includes('WHERE customer_uid') ? row.customer_uid === uid : true)
+          .slice(0, limit).map(row => ({ ...row })) };
+      };
+      return statement;
+    }
+  };
+}
+
+const now = new Date('2026-12-18T03:00:00.000Z');
+const claims = { sub: 'customer-1', email: 'customer@example.test', name: 'Customer' };
+const call = (db, path, method = 'GET', body = null, tokenClaims = claims) =>
+  handlePortalRequest({ request: new Request('https://worker.example' + path, { method }), url: new URL('https://worker.example' + path), env: {}, claims: tokenClaims, db, body, now });
+
+test('creates a default customer profile and never derives admin role from email', async () => {
+  const db = memoryD1();
+  const result = await call(db, '/api/profile', 'GET', null, { ...claims, admin: true });
+  assert.equal(result.profile.uid, claims.sub);
+  assert.equal(result.profile.role, 'customer');
+  assert.equal(result.profile.driverApproved, false);
+  assert.equal(result.profile.isOnline, false);
+});
+
+test('profile patch permits safe own fields but rejects identity and role changes', async () => {
+  const db = memoryD1();
+  await call(db, '/api/profile');
+  const updated = await call(db, '/api/profile', 'PATCH', { name: 'New Name', phone: '9876543210' });
+  assert.equal(updated.profile.name, 'New Name');
+  assert.equal(updated.profile.phone, '9876543210');
+  await assert.rejects(call(db, '/api/profile', 'PATCH', { role: 'admin' }), { status: 400 });
+  await assert.rejects(call(db, '/api/profile', 'PATCH', { email: 'attacker@example.test' }), { status: 400 });
+  await assert.rejects(call(db, '/api/profile', 'PATCH', { phone: '123' }), { status: 400 });
+});
+
+test('fare settings are readable to signed-in callers but writable only by admin claim', async () => {
+  const db = memoryD1();
+  const settings = createDefaultFareSettings();
+  await assert.rejects(call(db, '/api/admin/fare-settings', 'PUT', settings), { status: 403 });
+  const saved = await call(db, '/api/admin/fare-settings', 'PUT', settings, { ...claims, admin: true });
+  assert.equal(saved.settings.version, 1);
+  assert.equal(saved.settings.updatedBy, claims.sub);
+  const read = await call(db, '/api/fare-settings');
+  assert.equal(read.settings.rates.ride.Sedan.perKm, 16);
+  await assert.rejects(call(db, '/api/admin/fare-settings', 'PUT', { ...settings, rates: {} }, { ...claims, admin: true }), { status: 400 });
+});
+
+test('creates pending unpaid customer booking and does not trust client ownership or route verification', async () => {
+  const db = memoryD1();
+  await call(db, '/api/profile');
+  const booking = {
+    serviceType: 'ride', tripType: 'local', bookingMode: 'now', tripPlan: 'one_way',
+    pickup: 'Gondpipari', drop: 'Chandrapur', vehicle: 'Sedan',
+    date: '2026-12-18', time: '10:00', distanceKm: 35,
+    pickupCoords: { lat: 19.7, lon: 79.7 }, dropCoords: { lat: 19.95, lon: 79.3 },
+    estimatedFare: 999999, customerId: 'forged-uid', ownerUid: 'forged-owner',
+    routeDistanceVerified: true
+  };
+  const created = await call(db, '/api/bookings', 'POST', booking);
+  const row = db.bookings.get(created.bookingId);
+  const stored = JSON.parse(row.booking_json);
+  assert.equal(row.customer_uid, claims.sub);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.payment_status, 'unpaid');
+  assert.equal(row.route_distance_verified, 0);
+  assert.equal(stored.customerId, claims.sub);
+  assert.equal(stored.customerEmail, claims.email);
+  assert.equal(stored.routeDistanceVerified, false);
+  assert.equal(stored.ownerUid, undefined);
+  assert.equal(stored.estimatedFare, 500000);
+});
+
+test('booking creation rejects non-customer role and missing map coordinates', async () => {
+  const db = memoryD1();
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'driver', driverApproved: true, isOnline: true });
+  await assert.rejects(call(db, '/api/bookings', 'POST', {}), { status: 403 });
+  db.users.set(claims.sub, { uid: claims.sub, email: claims.email, role: 'customer' });
+  await assert.rejects(call(db, '/api/bookings', 'POST', {
+    serviceType: 'ride', pickup: 'A', drop: 'B', vehicle: 'Sedan',
+    date: '2026-12-18', time: '10:00', distanceKm: 5
+  }), { status: 400 });
+});
+
+test('customer booking history is queried using the verified UID', async () => {
+  const db = memoryD1();
+  await call(db, '/api/profile');
+  await call(db, '/api/bookings', 'POST', {
+    serviceType: 'ride', tripType: 'local', bookingMode: 'now', tripPlan: 'one_way',
+    pickup: 'A', drop: 'B', vehicle: 'Sedan', date: '2026-12-18', time: '10:00',
+    distanceKm: 5, pickupCoords: { lat: 19, lon: 79 }, dropCoords: { lat: 20, lon: 80 }
+  });
+  const history = await call(db, '/api/bookings/mine');
+  assert.equal(history.bookings.length, 1);
+  assert.match(db.calls.find(x => x.kind === 'all').sql, /WHERE customer_uid = \?1/);
+  assert.equal(db.calls.find(x => x.kind === 'all').values[0], claims.sub);
+});
