@@ -38,6 +38,7 @@
       createBooking: body => request("/api/bookings", { method: "POST", body }),
       getMyBookings: () => request("/api/bookings/mine"),
       getAdminBookings: () => request("/api/admin/bookings"),
+      getAdminBookingDetails: id => request("/api/admin/bookings/" + encodeURIComponent(id)),
       getDriverApplication: () => request("/api/driver/application"),
       applyAsDriver: body => request("/api/driver/application", { method: "POST", body }),
       getAdminDriverApplications: status => request("/api/admin/driver-applications" + (status ? "?status=" + encodeURIComponent(status) : "")),
