@@ -25,6 +25,7 @@ function resolvePortalMethods(pathname) {
   if (/^\/api\/admin\/goods-vehicles\/[A-Za-z0-9_-]{1,128}\/review$/.test(pathname)) return new Set(['POST']);
   if (/^\/api\/driver\/goods-vehicles\/[A-Za-z0-9_-]{1,128}$/.test(pathname)) return new Set(['PATCH']);
   if (/^\/api\/admin\/bookings\/[A-Za-z0-9_-]{1,128}$/.test(pathname)) return new Set(['GET']);
+  if (/^\/api\/bookings\/[A-Za-z0-9_-]{1,128}\/verify-route$/.test(pathname)) return new Set(['POST']);
   if (/^\/api\/bookings\/[A-Za-z0-9_-]{1,128}\/location$/.test(pathname)) return new Set(['GET']);
   if (/^\/api\/bookings\/[A-Za-z0-9_-]{1,128}\/delivery\/arrived$/.test(pathname)) return new Set(['POST']);
   if (/^\/api\/bookings\/[A-Za-z0-9_-]{1,128}\/delivery\/confirm$/.test(pathname)) return new Set(['POST']);
