@@ -513,10 +513,10 @@ export function createRepository(binding) {
     async setDriverAvailability(uid, isOnline, now) {
       const result = await db.prepare(
         `UPDATE users SET is_online = ?1,
-          profile_json = json_set(profile_json, '$.isOnline', json(?1), '$.updatedAt', ?2),
-          updated_at = ?2
-         WHERE uid = ?3 AND role = 'driver' AND driver_approved = 1`
-      ).bind(isOnline ? 'true' : 'false', now, uid).run();
+          profile_json = json_set(profile_json, '$.isOnline', json(?2), '$.updatedAt', ?3),
+          updated_at = ?3
+         WHERE uid = ?4 AND role = 'driver' AND driver_approved = 1`
+      ).bind(isOnline ? 1 : 0, isOnline ? 'true' : 'false', now, uid).run();
       if (!result.meta || result.meta.changes !== 1) throw Object.assign(new Error('मंजूर Driver खाते आवश्यक आहे.'), { status: 403 });
       return { isOnline };
     },
