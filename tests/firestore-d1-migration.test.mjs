@@ -96,3 +96,12 @@ test("dry-run excludes every duplicate document ID from candidate rows", () => {
     assert.equal(report.collections.users.issues.filter(x => x.reason === "duplicate_document_id").length, 2);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("dry-run rejects a user UID that differs from its Firestore document ID", () => {
+  const dir = writeFixture({ users: [user("document-u1", { uid: "different-u1" })] });
+  try {
+    const report = inspectExport(dir);
+    assert.equal(report.collections.users.candidateRows, 0);
+    assert.ok(report.collections.users.issues.some(x => x.reason === "user_uid_document_id_mismatch"));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
