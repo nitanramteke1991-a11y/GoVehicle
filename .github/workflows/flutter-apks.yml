@@ -28,7 +28,7 @@ jobs:
           cache: true
 
       - name: Generate Android project
-        run: flutter create --platforms=android --org in.govehicle --project-name govehicle_mobile build_src
+        run: flutter create --platforms=android --org com.govehicle --project-name govehicle_mobile build_src
 
       - name: Add GoVehicle app code
         run: |
