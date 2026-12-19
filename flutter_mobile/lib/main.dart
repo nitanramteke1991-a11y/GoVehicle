@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 Future<void> main() async {
@@ -10,11 +11,91 @@ Future<void> main() async {
   runApp(GoVehicleApp(role: role, firebaseEnabled: true));
 }
 
+/// Creates the customer booking document shape accepted by firestore.rules.
+Map<String, dynamic> buildPassengerBookingData({
+  required String customerId,
+  required String customerEmail,
+  required String pickup,
+  required String drop,
+  required String vehicle,
+  required DateTime now,
+}) {
+  final date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+  return {
+    'customerId': customerId,
+    'customerEmail': customerEmail,
+    'status': 'pending',
+    'assignedDriverId': null,
+    'service': 'ride',
+    'serviceType': 'ride',
+    'tripType': 'local',
+    'bookingMode': 'now',
+    'scheduleAt': null,
+    'tripPlan': 'one_way',
+    'returnAt': null,
+    'stops': <String>[],
+    'goodsDetails': null,
+    'paymentRequired': true,
+    'paymentStatus': 'unpaid',
+    'pickup': pickup.trim(),
+    'drop': drop.trim(),
+    'vehicle': vehicle,
+    'date': date,
+    'time': time,
+  };
+}
+
+class PassengerBookingRepository {
+  PassengerBookingRepository({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _firestore;
+
+  Future<String> createBooking({
+    required User user,
+    required String pickup,
+    required String drop,
+    required String vehicle,
+  }) async {
+    final email = user.email;
+    if (email == null || email.isEmpty) {
+      throw StateError('Google खात्याचा Gmail उपलब्ध नाही. पुन्हा Login करा.');
+    }
+    final profile = _firestore.collection('users').doc(user.uid);
+    final profileSnapshot = await profile.get();
+    if (!profileSnapshot.exists) {
+      await profile.set({
+        'uid': user.uid,
+        'email': email,
+        'role': 'customer',
+      });
+    } else if (profileSnapshot.data()?['role'] != 'customer') {
+      throw StateError('या खात्याचे Customer प्रोफाइल उपलब्ध नाही.');
+    }
+
+    final data = buildPassengerBookingData(
+      customerId: user.uid,
+      customerEmail: email,
+      pickup: pickup,
+      drop: drop,
+      vehicle: vehicle,
+      now: DateTime.now(),
+    );
+    data['createdAt'] = FieldValue.serverTimestamp();
+    final ref = await _firestore.collection('bookings').add(data);
+    return ref.id;
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchMyBookings(String uid) {
+    return _firestore.collection('bookings').where('customerId', isEqualTo: uid).snapshots();
+  }
+}
+
 class GoVehicleApp extends StatelessWidget {
   const GoVehicleApp({super.key, required this.role, this.firebaseEnabled = false});
   final String role;
   final bool firebaseEnabled;
-
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +121,6 @@ class GoVehicleApp extends StatelessWidget {
   }
 }
 
-
 class GoogleLoginGate extends StatelessWidget {
   const GoogleLoginGate({super.key, required this.childBuilder});
   final Widget Function(BuildContext, User) childBuilder;
@@ -57,9 +137,7 @@ class GoogleLoginGate extends StatelessWidget {
       await FirebaseAuth.instance.signInWithCredential(credential);
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Google Login failed: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Google Login failed: $e')));
       }
     }
   }
@@ -101,6 +179,7 @@ class GoogleLoginGate extends StatelessWidget {
     );
   }
 }
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.role, required this.title});
   final String role;
@@ -116,10 +195,21 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDriver = role == 'driver';
     final isAdmin = role == 'admin';
+    final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
       appBar: AppBar(
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-        actions: [IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded))],
+        actions: [
+          IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded)),
+          if (user != null) IconButton(
+            tooltip: 'Logout',
+            onPressed: () async {
+              await FirebaseAuth.instance.signOut();
+              await GoogleSignIn().signOut();
+            },
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
@@ -168,6 +258,13 @@ class HomeScreen extends StatelessWidget {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: 0,
+        onDestinationSelected: (index) {
+          if (index == 1 && role == 'customer' && user != null) {
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: user)));
+          } else if (index == 1 && role == 'customer') {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग पाहण्यासाठी Google Login करा.')));
+          }
+        },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.receipt_long_rounded), label: 'Bookings'),
@@ -191,13 +288,47 @@ class _BookingScreenState extends State<BookingScreen> {
   final pickup = TextEditingController();
   final drop = TextEditingController();
   String vehicle = 'Mini';
-  bool scheduled = false;
+  bool saving = false;
 
   @override
   void dispose() {
     pickup.dispose();
     drop.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (pickup.text.trim().isEmpty || drop.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup आणि Drop ठिकाण भरा.')));
+      return;
+    }
+    if (widget.goods) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Goods booking पुढील टप्प्यात जोडले जाईल.')));
+      return;
+    }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंगसाठी Google Login आवश्यक आहे.')));
+      return;
+    }
+    setState(() => saving = true);
+    try {
+      await PassengerBookingRepository().createBooking(
+        user: user,
+        pickup: pickup.text,
+        drop: drop.text,
+        vehicle: vehicle,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग विनंती सेव्ह झाली. Driver मिळेपर्यंत स्थिती Pending राहील.')));
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: user)));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('बुकिंग सेव्ह झाली नाही: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
   }
 
   @override
@@ -224,35 +355,70 @@ class _BookingScreenState extends State<BookingScreen> {
                 .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
             onChanged: (v) => setState(() => vehicle = v ?? vehicle),
           ),
-          const SizedBox(height: 12),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Schedule for later'),
-            value: scheduled,
-            onChanged: (v) => setState(() => scheduled = v),
-          ),
           const SizedBox(height: 20),
           SizedBox(
             height: 52,
             child: FilledButton(
-              onPressed: () {
-                if (pickup.text.trim().isEmpty || drop.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Please enter pickup and drop locations')),
-                  );
-                  return;
-                }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Booking details saved for the next step')),
-                );
-              },
-              child: const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700)),
+              onPressed: saving ? null : _submit,
+              child: saving
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ),
           const SizedBox(height: 12),
-          const Text('Fare and vehicle availability will be confirmed before payment.',
+          const Text('भाडे व वाहन उपलब्धता निश्चित झाल्यानंतरच Payment सुरू होईल.',
               style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
         ],
+      ),
+    );
+  }
+}
+
+class MyBookingsScreen extends StatelessWidget {
+  const MyBookingsScreen({super.key, required this.user});
+  final User user;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Bookings')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: PassengerBookingRepository().watchMyBookings(user.uid),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('बुकिंग लोड झाल्या नाहीत: ${snapshot.error}', textAlign: TextAlign.center),
+          ));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final docs = [...snapshot.data!.docs];
+          docs.sort((a, b) {
+            final at = a.data()['createdAt'];
+            final bt = b.data()['createdAt'];
+            final aTime = at is Timestamp ? at.millisecondsSinceEpoch : 0;
+            final bTime = bt is Timestamp ? bt.millisecondsSinceEpoch : 0;
+            return bTime.compareTo(aTime);
+          });
+          if (docs.isEmpty) return const Center(child: Text('अजून कोणतीही बुकिंग नाही.'));
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: docs.length,
+            itemBuilder: (context, index) {
+              final booking = docs[index].data();
+              final status = (booking['status'] ?? 'pending').toString();
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.directions_car_rounded)),
+                  title: Text('${booking['pickup'] ?? ''} → ${booking['drop'] ?? ''}',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${booking['vehicle'] ?? ''} · ${booking['date'] ?? ''} ${booking['time'] ?? ''}\nPayment: ${booking['paymentStatus'] ?? 'unpaid'}'),
+                  isThreeLine: true,
+                  trailing: Chip(label: Text(status.toUpperCase())),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
