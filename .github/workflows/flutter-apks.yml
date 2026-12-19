@@ -1,4 +1,5 @@
 name: GoVehicle Flutter APKs
+# Build three Firebase-enabled Flutter Android flavors.
 
 on:
   workflow_dispatch:
