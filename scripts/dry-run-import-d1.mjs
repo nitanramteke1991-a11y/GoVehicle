@@ -93,6 +93,8 @@ export function inspectExport(inputDir) {
     throw new Error("Unsupported or unsafe export manifest format");
   }
 
+  const structurallyValid = { users: [], bookings: [], driverApplications: [] };
+
   const report = {
     mode: "DRY_RUN_ONLY_NO_DATABASE_CONNECTION_NO_WRITES",
     exportedAt: manifest.exportedAt,
@@ -149,6 +151,7 @@ export function inspectExport(inputDir) {
         continue;
       }
       candidateRows++;
+      if (structurallyValid[name]) structurallyValid[name].push({ record, line });
     }
 
     const declared = manifest.collections?.[name]?.count;
@@ -163,9 +166,53 @@ export function inspectExport(inputDir) {
       issues
     };
     report.totals.documents += documentCount;
-    report.totals.candidateRows += candidateRows;
     report.totals.issues += issues.length;
   }
+
+  // Validate cross-collection references only after each collection has passed its own checks.
+  const eligibleUsers = new Map(structurallyValid.users.map(({ record }) => [record.data.uid, record.data]));
+  const invalidRelationalRows = new Set();
+  const addReferenceIssue = (collection, entry, field, reason) => {
+    const key = `${collection}:${entry.record.id}`;
+    if (!invalidRelationalRows.has(key)) {
+      invalidRelationalRows.add(key);
+      report.collections[collection].candidateRows--;
+    }
+    report.collections[collection].issues.push({
+      line: entry.line,
+      id: entry.record.id,
+      reason,
+      field
+    });
+    report.totals.issues++;
+  };
+
+  for (const entry of structurallyValid.bookings) {
+    const data = entry.record.data;
+    if (!eligibleUsers.has(data.customerId)) {
+      addReferenceIssue("bookings", entry, "customerId", "unresolved_user_reference");
+    }
+    if (data.assignedDriverId !== undefined && data.assignedDriverId !== null) {
+      const driver = eligibleUsers.get(data.assignedDriverId);
+      if (!driver) {
+        addReferenceIssue("bookings", entry, "assignedDriverId", "unresolved_user_reference");
+      } else if (driver.role !== "driver") {
+        addReferenceIssue("bookings", entry, "assignedDriverId", "referenced_user_is_not_driver");
+      }
+    }
+  }
+
+  for (const entry of structurallyValid.driverApplications) {
+    const owner = eligibleUsers.get(entry.record.data.ownerUid);
+    if (!owner) {
+      addReferenceIssue("driverApplications", entry, "ownerUid", "unresolved_user_reference");
+    } else if (owner.role !== "driver") {
+      addReferenceIssue("driverApplications", entry, "ownerUid", "referenced_user_is_not_driver");
+    }
+  }
+
+  report.totals.candidateRows = Object.values(report.collections)
+    .reduce((total, collection) => total + collection.candidateRows, 0);
   return report;
 }
 
