@@ -46,6 +46,18 @@ Map<String, dynamic> buildPassengerBookingData({
   };
 }
 
+/// The exact driver-owned fields allowed by firestore.rules when accepting a ride.
+Map<String, dynamic> buildDriverAcceptBookingUpdate({
+  required String driverId,
+  required String driverEmail,
+  required DateTime acceptedAt,
+}) => {
+  'status': 'accepted',
+  'assignedDriverId': driverId,
+  'driverEmail': driverEmail,
+  'acceptedAt': acceptedAt,
+};
+
 class PassengerBookingRepository {
   PassengerBookingRepository({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -89,6 +101,59 @@ class PassengerBookingRepository {
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyBookings(String uid) {
     return _firestore.collection('bookings').where('customerId', isEqualTo: uid).snapshots();
+  }
+}
+
+class DriverBookingRepository {
+  DriverBookingRepository({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _firestore;
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> watchDriverProfile(String uid) =>
+      _firestore.collection('users').doc(uid).snapshots();
+
+  Future<void> setOnline({required String uid, required bool online}) async {
+    await _firestore.collection('users').doc(uid).update({
+      'isOnline': online,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchAvailableRideBookings() =>
+      _firestore.collection('bookings')
+          .where('status', isEqualTo: 'pending')
+          .where('serviceType', isEqualTo: 'ride')
+          .snapshots();
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchMyTrips(String uid) =>
+      _firestore.collection('bookings')
+          .where('assignedDriverId', isEqualTo: uid)
+          .where('status', whereIn: ['accepted', 'started'])
+          .snapshots();
+
+  Future<void> acceptRideBooking({
+    required String bookingId,
+    required User driver,
+  }) async {
+    final email = driver.email;
+    if (email == null || email.isEmpty) {
+      throw StateError('Driver Gmail उपलब्ध नाही. पुन्हा Google Login करा.');
+    }
+    final ref = _firestore.collection('bookings').doc(bookingId);
+    await _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(ref);
+      if (!snapshot.exists) throw StateError('ही बुकिंग उपलब्ध नाही.');
+      final data = snapshot.data()!;
+      if (data['status'] != 'pending' || data['assignedDriverId'] != null) {
+        throw StateError('ही बुकिंग दुसऱ्या Driver ने स्वीकारली आहे.');
+      }
+      transaction.update(ref, buildDriverAcceptBookingUpdate(
+        driverId: driver.uid,
+        driverEmail: email,
+        acceptedAt: DateTime.now(),
+      ));
+    });
   }
 }
 
@@ -241,7 +306,7 @@ class HomeScreen extends StatelessWidget {
               _ServiceTile(icon: Icons.local_shipping_rounded, title: 'Goods transport', subtitle: 'Move parcels and heavy loads', onTap: () => _open(context, 'Goods transport')),
               _ServiceTile(icon: Icons.route_rounded, title: 'Outstation & scheduled', subtitle: 'Plan trips in advance', onTap: () => _open(context, 'Passenger ride')),
             ] else if (isDriver) ...[
-              const _ServiceTile(icon: Icons.assignment_rounded, title: 'Available bookings', subtitle: 'View and accept trip requests'),
+              _ServiceTile(icon: Icons.assignment_rounded, title: 'Available bookings', subtitle: 'View and accept trip requests', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverBookingsScreen(user: user!)))),
               const _ServiceTile(icon: Icons.navigation_rounded, title: 'Live trip & navigation', subtitle: 'Manage your active journey'),
               const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: 'Earnings & reports', subtitle: 'Track trips and settlements'),
               const _ServiceTile(icon: Icons.verified_user_rounded, title: 'Vehicle & documents', subtitle: 'Manage your partner profile'),
@@ -379,6 +444,138 @@ class _BookingScreenState extends State<BookingScreen> {
       ),
     );
   }
+}
+
+class DriverBookingsScreen extends StatelessWidget {
+  const DriverBookingsScreen({super.key, required this.user});
+  final User user;
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = DriverBookingRepository();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Driver Partner')),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: repository.watchDriverProfile(user.uid),
+        builder: (context, profileSnapshot) {
+          if (profileSnapshot.hasError) {
+            return Center(child: Text('Driver प्रोफाइल लोड झाली नाही: ${profileSnapshot.error}'));
+          }
+          if (!profileSnapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final profile = profileSnapshot.data!.data();
+          if (profile == null || profile['role'] != 'driver' || profile['driverApproved'] != true) {
+            return const Center(child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('तुमचे Driver खाते Admin कडून मंजूर झाल्यानंतरच बुकिंग स्वीकारता येतील.', textAlign: TextAlign.center),
+            ));
+          }
+          final online = profile['isOnline'] == true;
+          return Column(
+            children: [
+              SwitchListTile(
+                title: Text(online ? 'तुम्ही Online आहात' : 'तुम्ही Offline आहात'),
+                subtitle: Text(online ? 'नवीन Passenger बुकिंग दिसतील.' : 'बुकिंग पाहण्यासाठी Online व्हा.'),
+                value: online,
+                onChanged: (value) async {
+                  try {
+                    await repository.setOnline(uid: user.uid, online: value);
+                  } catch (e) {
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('स्थिती बदलता आली नाही: $e')),
+                    );
+                  }
+                },
+              ),
+              const Divider(height: 1),
+              if (!online)
+                const Expanded(child: Center(child: Text('बुकिंग मिळवण्यासाठी Online स्विच सुरू करा.')))
+              else
+                Expanded(child: DefaultTabController(
+                  length: 2,
+                  child: Column(
+                    children: [
+                      const TabBar(tabs: [
+                        Tab(text: 'Available'),
+                        Tab(text: 'My Trips'),
+                      ]),
+                      Expanded(child: TabBarView(children: [
+                        _DriverBookingList(user: user, stream: repository.watchAvailableRideBookings(), available: true),
+                        _DriverBookingList(user: user, stream: repository.watchMyTrips(user.uid), available: false),
+                      ])),
+                    ],
+                  ),
+                )),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DriverBookingList extends StatelessWidget {
+  const _DriverBookingList({required this.user, required this.stream, required this.available});
+  final User user;
+  final Stream<QuerySnapshot<Map<String, dynamic>>> stream;
+  final bool available;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: stream,
+    builder: (context, snapshot) {
+      if (snapshot.hasError) return Center(child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Text('बुकिंग लोड झाल्या नाहीत: ${snapshot.error}', textAlign: TextAlign.center),
+      ));
+      if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+      final docs = snapshot.data!.docs;
+      if (docs.isEmpty) return Center(child: Text(
+        available ? 'सध्या नवीन Passenger बुकिंग उपलब्ध नाही.' : 'तुम्ही अजून कोणतीही बुकिंग स्वीकारलेली नाही.',
+      ));
+      return ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: docs.length,
+        itemBuilder: (context, index) {
+          final doc = docs[index];
+          final booking = doc.data();
+          final status = (booking['status'] ?? 'pending').toString();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${booking['pickup'] ?? ''} → ${booking['drop'] ?? ''}',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                const SizedBox(height: 6),
+                Text('${booking['vehicle'] ?? 'Vehicle'} · ${booking['date'] ?? ''} · ${booking['time'] ?? ''}'),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Chip(label: Text(status.toUpperCase())),
+                  const Spacer(),
+                  if (available)
+                    FilledButton(
+                      onPressed: () async {
+                        try {
+                          await DriverBookingRepository().acceptRideBooking(bookingId: doc.id, driver: user);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('बुकिंग स्वीकारली. ती My Trips मध्ये दिसेल.')),
+                          );
+                        } catch (e) {
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('बुकिंग स्वीकारता आली नाही: $e')),
+                          );
+                        }
+                      },
+                      child: const Text('Accept'),
+                    ),
+                ]),
+              ]),
+            ),
+          );
+        },
+      );
+    },
+  );
 }
 
 class MyBookingsScreen extends StatelessWidget {
