@@ -93,11 +93,16 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow create: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.uid == uid
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role == "customer";
+      allow create: if (signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.uid == uid
+            && request.resource.data.email == request.auth.token.email
+            && request.resource.data.role == "customer")
+        || (isAdmin()
+            && request.resource.data.uid == uid
+            && request.resource.data.role == "driver"
+            && request.resource.data.driverApproved == true
+            && request.resource.data.isOnline == false);
 
       allow read: if signedIn()
         && (request.auth.uid == uid || isAdmin());
