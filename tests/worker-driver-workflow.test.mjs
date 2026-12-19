@@ -159,7 +159,10 @@ function dbFixture({ profiles = [], applications = [], bookings = [], goodsVehic
         } else if(sql.includes("UPDATE users SET role = 'driver'")) {
           const p=users.get(apps.get(v[1])?.ownerUid);
           if(v[3]==='approved'&&p&&apps.get(v[1])?.status==='approved'&&apps.get(v[1])?.reviewedBy===v[2]) {
-            p.role='driver';p.driverApproved=true;p.isOnline=false;results.push(result(1));
+            p.role='driver';p.driverApproved=true;p.isOnline=false;
+            Object.assign(p,apps.get(v[1]).data);
+            p.role='driver';p.driverApproved=true;p.isOnline=false;
+            results.push(result(1));
           } else results.push(result(0));
         }
       }
@@ -200,6 +203,11 @@ test('only Admin can review applications; approval promotes the matching user an
   assert.equal(db.users.get(customer.sub).role,'driver');
   assert.equal(db.users.get(customer.sub).driverApproved,true);
   assert.equal(db.users.get(customer.sub).isOnline,false);
+  assert.equal(db.users.get(customer.sub).registration,applicationInput.registration);
+  assert.equal(db.users.get(customer.sub).vehicleType,applicationInput.vehicleType);
+  assert.equal(db.users.get(customer.sub).capacity,applicationInput.capacity);
+  assert.equal(db.users.get(customer.sub).name,applicationInput.name);
+  assert.equal(db.users.get(customer.sub).phone,applicationInput.phone);
   await assert.rejects(call(db,`/api/admin/driver-applications/${submitted.application.id}/review`,'POST',{decision:'rejected'},{...customer,admin:true}),{status:409});
 });
 
