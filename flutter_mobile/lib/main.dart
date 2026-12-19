@@ -311,10 +311,10 @@ class HomeScreen extends StatelessWidget {
               const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: 'Earnings & reports', subtitle: 'Track trips and settlements'),
               const _ServiceTile(icon: Icons.verified_user_rounded, title: 'Vehicle & documents', subtitle: 'Manage your partner profile'),
             ] else ...[
-              const _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard', subtitle: 'Bookings, users and activity'),
-              const _ServiceTile(icon: Icons.people_alt_rounded, title: 'Customers & partners', subtitle: 'Review accounts and vehicles'),
-              const _ServiceTile(icon: Icons.payments_rounded, title: 'Payments & commission', subtitle: 'Monitor collections and platform fees'),
-              const _ServiceTile(icon: Icons.analytics_rounded, title: 'Reports', subtitle: 'Daily operational summaries'),
+              _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!)))),
+              _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1)))),
+              const _ServiceTile(icon: Icons.payments_rounded, title: 'Payments & commission', subtitle: 'Payment reporting will be enabled after gateway verification'),
+              const _ServiceTile(icon: Icons.analytics_rounded, title: 'Reports', subtitle: 'Daily operational summaries — next phase'),
             ],
             const SizedBox(height: 18),
             const Text('GoVehicle • Maharashtra', style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
@@ -643,6 +643,178 @@ class _LocationField extends StatelessWidget {
       filled: true,
       fillColor: Colors.white,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+    ),
+  );
+}
+
+
+class AdminDashboardScreen extends StatelessWidget {
+  const AdminDashboardScreen({super.key, required this.user, this.initialTab = 0});
+  final User user;
+  final int initialTab;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      initialIndex: initialTab,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Admin Control Centre', style: TextStyle(fontWeight: FontWeight.w800)),
+          bottom: const TabBar(tabs: [
+            Tab(icon: Icon(Icons.receipt_long_rounded), text: 'Bookings'),
+            Tab(icon: Icon(Icons.verified_user_rounded), text: 'Driver approvals'),
+          ]),
+        ),
+        body: FutureBuilder<bool>(
+          future: user.getIdTokenResult(true).then((token) => token.claims?['admin'] == true),
+          builder: (context, claim) {
+            if (claim.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (claim.data != true) {
+              return const Center(child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('या Gmail खात्याला Firebase Admin custom claim दिलेला नाही. सुरक्षा कारणास्तव Admin माहिती दाखवता येणार नाही. Firebase Admin SDK मधून admin=true claim दिल्यानंतर पुन्हा Login करा.', textAlign: TextAlign.center),
+              ));
+            }
+            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab()]);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminBookingsTab extends StatelessWidget {
+  const _AdminBookingsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('bookings').orderBy('createdAt', descending: true).limit(100).snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Center(child: Text('बुकिंग लोड झाली नाही: ${snapshot.error}'));
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final docs = snapshot.data!.docs;
+        final pending = docs.where((d) => d.data()['status'] == 'pending').length;
+        final active = docs.where((d) => ['accepted', 'started'].contains(d.data()['status'])).length;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(children: [
+              Expanded(child: _AdminMetric(title: 'एकूण बुकिंग', value: '${docs.length}', icon: Icons.receipt_long_rounded)),
+              const SizedBox(width: 10),
+              Expanded(child: _AdminMetric(title: 'Pending', value: '$pending', icon: Icons.hourglass_top_rounded)),
+              const SizedBox(width: 10),
+              Expanded(child: _AdminMetric(title: 'Active', value: '$active', icon: Icons.route_rounded)),
+            ]),
+            const SizedBox(height: 16),
+            for (final doc in docs)
+              Card(child: ListTile(
+                title: Text('${doc.data()['pickup'] ?? 'Pickup'} → ${doc.data()['drop'] ?? 'Drop'}'),
+                subtitle: Text('${doc.data()['serviceType'] ?? 'ride'} • ${doc.data()['vehicle'] ?? 'Vehicle'} • ${doc.data()['status'] ?? 'unknown'}'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+              )),
+            if (docs.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('अद्याप बुकिंग उपलब्ध नाही.', textAlign: TextAlign.center)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DriverApprovalsTab extends StatelessWidget {
+  const _DriverApprovalsTab();
+
+  Future<void> _review(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> application, bool approve, String adminUid) async {
+    final data = application.data();
+    final uid = data['ownerUid'] as String?;
+    if (uid == null || uid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('अर्जामध्ये User UID उपलब्ध नाही.')));
+      return;
+    }
+    try {
+      final db = FirebaseFirestore.instance;
+      final batch = db.batch();
+      batch.update(application.reference, {
+        'status': approve ? 'approved' : 'rejected',
+        'reviewedBy': adminUid,
+        'reviewedAt': FieldValue.serverTimestamp(),
+      });
+      if (approve) {
+        batch.set(db.collection('users').doc(uid), {
+          'uid': uid,
+          'email': data['applicantEmail'],
+          'role': 'driver',
+          'driverApproved': true,
+          'isOnline': false,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+      await batch.commit();
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(approve ? 'Driver अर्ज मंजूर केला.' : 'Driver अर्ज नाकारला.')));
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('कारवाई अयशस्वी: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final adminUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('driverApplications').where('status', isEqualTo: 'pending').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Center(child: Text('अर्ज लोड झाले नाहीत: ${snapshot.error}'));
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final docs = snapshot.data!.docs;
+        if (docs.isEmpty) return const Center(child: Text('सध्या मंजुरीसाठी Driver अर्ज नाहीत.'));
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final doc = docs[index];
+            final d = doc.data();
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(d['name']?.toString() ?? 'Driver', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 5),
+                  Text('${d['applicantEmail'] ?? ''} • ${d['phone'] ?? ''}'),
+                  Text('${d['vehicleType'] ?? ''} • ${d['registration'] ?? ''} • Capacity: ${d['capacity'] ?? '-'}'),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: OutlinedButton(onPressed: () => _review(context, doc, false, adminUid), child: const Text('Reject'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: FilledButton(onPressed: () => _review(context, doc, true, adminUid), child: const Text('Approve driver'))),
+                  ]),
+                ]),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _AdminMetric extends StatelessWidget {
+  const _AdminMetric({required this.title, required this.value, required this.icon});
+  final String title;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: const Color(0xFF155EEF)),
+        const SizedBox(height: 8),
+        Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF667085))),
+      ]),
     ),
   );
 }
