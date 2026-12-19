@@ -16,7 +16,14 @@ const PORTAL_METHODS = new Map([
   ['/api/goods-vehicles/available', new Set(['GET'])],
   ['/api/driver/goods-vehicles', new Set(['GET', 'POST'])],
   ['/api/admin/goods-vehicles', new Set(['GET'])],
-  ['/api/driver/location', new Set(['POST'])]
+  ['/api/driver/location', new Set(['POST'])],
+  ['/api/driver/ride-offers', new Set(['GET', 'POST'])],
+  ['/api/ride-offers', new Set(['GET'])],
+  ['/api/seat-bookings/mine', new Set(['GET'])],
+  ['/api/driver/seat-bookings', new Set(['GET'])],
+  ['/api/admin/ride-share', new Set(['GET'])],
+  ['/api/sos', new Set(['POST'])],
+  ['/api/admin/sos-alerts', new Set(['GET'])]
 ]);
 function resolvePortalMethods(pathname) {
   const fixed = PORTAL_METHODS.get(pathname);
