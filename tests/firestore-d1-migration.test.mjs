@@ -11,7 +11,7 @@ const stamp = value => ({ __type: "firestore-timestamp", value });
 function writeFixture(recordsByCollection) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "govehicle-migration-"));
   const manifest = {
-    format: "govevehicle-firestore-ndjson-v1",
+    format: "govehicle-firestore-ndjson-v1",
     readOnly: true,
     exportedAt: "2026-12-18T00:00:00.000Z",
     collections: {}
