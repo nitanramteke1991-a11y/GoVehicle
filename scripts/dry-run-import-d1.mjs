@@ -43,7 +43,7 @@ export function inspectExport(inputDir) {
     const issues = [];
     const parsed = [];
     let documentCount = 0;
-    for (const [index, line] of fs.readFileSync(file, "utf8").split(/\\r?\\n/).entries()) {
+    for (const [index, line] of fs.readFileSync(file, "utf8").split(/\r?\n/).entries()) {
       if (!line.trim()) continue;
       let record;
       try { record = JSON.parse(line); }
