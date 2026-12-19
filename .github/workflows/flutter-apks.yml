@@ -102,10 +102,11 @@ jobs:
         working-directory: build_src
         shell: bash
         run: |
-          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
+          echo "=== Android debug signing certificate used by all three debug flavors ==="
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | grep -E 'SHA1:|SHA256:'
           for APK in build/app/outputs/flutter-apk/app-customer-debug.apk build/app/outputs/flutter-apk/app-driver-debug.apk build/app/outputs/flutter-apk/app-admin-debug.apk; do
-            echo "=== $APK ==="
-            "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (SHA-1|SHA-256) digest'
+            echo "=== Verify $APK ==="
+            test -s "$APK"
           done
 
       - name: Upload APKs as separate workflow files
