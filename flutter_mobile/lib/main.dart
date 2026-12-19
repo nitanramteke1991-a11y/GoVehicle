@@ -259,8 +259,9 @@ class HomeScreen extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: 0,
         onDestinationSelected: (index) {
-          if (index == 1 && role == 'customer' && user != null) {
-            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: user)));
+          final currentUser = user;
+          if (index == 1 && role == 'customer' && currentUser != null) {
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: currentUser)));
           } else if (index == 1 && role == 'customer') {
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग पाहण्यासाठी Google Login करा.')));
           }
