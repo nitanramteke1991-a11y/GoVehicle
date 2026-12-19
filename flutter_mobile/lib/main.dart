@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -58,6 +59,47 @@ Map<String, dynamic> buildDriverAcceptBookingUpdate({
   'acceptedAt': acceptedAt,
 };
 
+
+Map<String, dynamic> buildDriverStartRequestUpdate({
+  required String requestId,
+  required String driverId,
+  required Object requestedAt,
+}) => {
+  'startRequestId': requestId,
+  'startRequestAt': requestedAt,
+  'startRequestBy': driverId,
+  'customerStartDecision': 'pending',
+  'customerStartRespondedAt': null,
+};
+
+Map<String, dynamic> buildCustomerStartDecisionUpdate({
+  required String requestId,
+  required String decision,
+  required Object respondedAt,
+}) => {
+  'startRequestId': requestId,
+  'customerStartDecision': decision,
+  'customerStartRespondedAt': respondedAt,
+};
+
+Map<String, dynamic> buildDriverStartTripUpdate({required Object at}) => {
+  'status': 'started',
+  'startedAt': at,
+  'updatedAt': at,
+};
+
+Map<String, dynamic> buildDriverCompleteTripUpdate({required Object at}) => {
+  'status': 'completed',
+  'updatedAt': at,
+};
+
+String _newStartRequestId() {
+  final random = Random.secure();
+  return List<int>.generate(16, (_) => random.nextInt(256))
+      .map((value) => value.toRadixString(16).padLeft(2, '0'))
+      .join();
+}
+
 class PassengerBookingRepository {
   PassengerBookingRepository({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -99,6 +141,21 @@ class PassengerBookingRepository {
     return ref.id;
   }
 
+
+  Future<void> respondToTripStart({
+    required String bookingId,
+    required String requestId,
+    required bool confirm,
+  }) async {
+    await _firestore.collection('bookings').doc(bookingId).update(
+      buildCustomerStartDecisionUpdate(
+        requestId: requestId,
+        decision: confirm ? 'confirmed' : 'declined',
+        respondedAt: FieldValue.serverTimestamp(),
+      ),
+    );
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyBookings(String uid) {
     return _firestore.collection('bookings').where('customerId', isEqualTo: uid).snapshots();
   }
@@ -129,8 +186,31 @@ class DriverBookingRepository {
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyTrips(String uid) =>
       _firestore.collection('bookings')
           .where('assignedDriverId', isEqualTo: uid)
-          .where('status', whereIn: ['accepted', 'started'])
+          .where('status', whereIn: ['accepted', 'started', 'completed'])
           .snapshots();
+
+
+  Future<void> requestTripStart({required String bookingId, required User driver}) async {
+    await _firestore.collection('bookings').doc(bookingId).update(
+      buildDriverStartRequestUpdate(
+        requestId: _newStartRequestId(),
+        driverId: driver.uid,
+        requestedAt: FieldValue.serverTimestamp(),
+      ),
+    );
+  }
+
+  Future<void> startTrip({required String bookingId}) async {
+    await _firestore.collection('bookings').doc(bookingId).update(
+      buildDriverStartTripUpdate(at: FieldValue.serverTimestamp()),
+    );
+  }
+
+  Future<void> completeTrip({required String bookingId}) async {
+    await _firestore.collection('bookings').doc(bookingId).update(
+      buildDriverCompleteTripUpdate(at: FieldValue.serverTimestamp()),
+    );
+  }
 
   Future<void> acceptRideBooking({
     required String bookingId,
@@ -567,6 +647,38 @@ class _DriverBookingList extends StatelessWidget {
                         }
                       },
                       child: const Text('Accept'),
+                    )
+                  else if (status == 'accepted')
+                    FilledButton.tonal(
+                      onPressed: () async {
+                        try {
+                          await DriverBookingRepository().requestTripStart(bookingId: doc.id, driver: user);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Trip सुरू करण्याची विनंती ग्राहकाकडे पाठवली.')),
+                          );
+                        } catch (e) {
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('विनंती पाठवता आली नाही: $e')),
+                          );
+                        }
+                      },
+                      child: const Text('Request start'),
+                    )
+                  else if (status == 'started')
+                    FilledButton(
+                      onPressed: () async {
+                        try {
+                          await DriverBookingRepository().completeTrip(bookingId: doc.id);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Trip पूर्ण झाली.')),
+                          );
+                        } catch (e) {
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Trip पूर्ण करता आली नाही: $e')),
+                          );
+                        }
+                      },
+                      child: const Text('Complete trip'),
                     ),
                 ]),
               ]),
@@ -577,6 +689,7 @@ class _DriverBookingList extends StatelessWidget {
     },
   );
 }
+
 
 class MyBookingsScreen extends StatelessWidget {
   const MyBookingsScreen({super.key, required this.user});
@@ -607,17 +720,54 @@ class MyBookingsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             itemCount: docs.length,
             itemBuilder: (context, index) {
-              final booking = docs[index].data();
+              final doc = docs[index];
+              final booking = doc.data();
               final status = (booking['status'] ?? 'pending').toString();
+              final decision = booking['customerStartDecision']?.toString();
+              final requestId = booking['startRequestId']?.toString();
+              final waitingForCustomer = status == 'accepted' && decision == 'pending' && requestId != null;
               return Card(
                 margin: const EdgeInsets.only(bottom: 12),
-                child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.directions_car_rounded)),
-                  title: Text('${booking['pickup'] ?? ''} → ${booking['drop'] ?? ''}',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${booking['vehicle'] ?? ''} · ${booking['date'] ?? ''} ${booking['time'] ?? ''}\nPayment: ${booking['paymentStatus'] ?? 'unpaid'}'),
-                  isThreeLine: true,
-                  trailing: Chip(label: Text(status.toUpperCase())),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const CircleAvatar(child: Icon(Icons.directions_car_rounded)),
+                      title: Text('${booking['pickup'] ?? ''} → ${booking['drop'] ?? ''}',
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text('${booking['vehicle'] ?? ''} · ${booking['date'] ?? ''} ${booking['time'] ?? ''}\\nPayment: ${booking['paymentStatus'] ?? 'unpaid'}'),
+                      isThreeLine: true,
+                      trailing: Chip(label: Text(status.toUpperCase())),
+                    ),
+                    if (waitingForCustomer)
+                      Wrap(spacing: 8, children: [
+                        FilledButton(
+                          onPressed: () async {
+                            try {
+                              await PassengerBookingRepository().respondToTripStart(bookingId: doc.id, requestId: requestId, confirm: true);
+                            } catch (e) {
+                              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('पुष्टी करता आली नाही: $e')));
+                            }
+                          },
+                          child: const Text('Confirm trip start'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () async {
+                            try {
+                              await PassengerBookingRepository().respondToTripStart(bookingId: doc.id, requestId: requestId, confirm: false);
+                            } catch (e) {
+                              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('नकार देता आला नाही: $e')));
+                            }
+                          },
+                          child: const Text('Decline'),
+                        ),
+                      ]),
+                    if (status == 'accepted' && decision == 'confirmed')
+                      const Text('ग्राहकाने Trip Start मंजूर केले. Driver सुरू करत आहे.', style: TextStyle(color: Color(0xFF1570EF))),
+                    if (status == 'accepted' && decision == 'pending')
+                      const Text('Driver ने Trip Start विनंती पाठवली आहे. कृपया पुष्टी करा.'),
+                  ]),
                 ),
               );
             },
