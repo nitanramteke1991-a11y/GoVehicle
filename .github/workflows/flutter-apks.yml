@@ -34,6 +34,7 @@ jobs:
           cp flutter_mobile/pubspec.yaml build_src/pubspec.yaml
           rm -rf build_src/lib
           cp -R flutter_mobile/lib build_src/lib
+          if [ -d flutter_mobile/test ]; then cp -R flutter_mobile/test build_src/test; fi
 
       - name: Configure separate app IDs
         working-directory: build_src
