@@ -648,7 +648,23 @@ class _DriverBookingList extends StatelessWidget {
                       },
                       child: const Text('Accept'),
                     )
-                  else if (status == 'accepted')
+                  else if (status == 'accepted' && booking['customerStartDecision'] == 'confirmed')
+                    FilledButton(
+                      onPressed: () async {
+                        try {
+                          await DriverBookingRepository().startTrip(bookingId: doc.id);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('ग्राहकाच्या पुष्टीनंतर Trip सुरू झाली.')),
+                          );
+                        } catch (e) {
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Trip सुरू करता आली नाही: $e')),
+                          );
+                        }
+                      },
+                      child: const Text('Start trip'),
+                    )
+                  else if (status == 'accepted' && booking['customerStartDecision'] != 'pending')
                     FilledButton.tonal(
                       onPressed: () async {
                         try {
@@ -664,6 +680,8 @@ class _DriverBookingList extends StatelessWidget {
                       },
                       child: const Text('Request start'),
                     )
+                  else if (status == 'accepted')
+                    const Text('ग्राहकाच्या Trip Start पुष्टीची वाट पाहत आहात.')
                   else if (status == 'started')
                     FilledButton(
                       onPressed: () async {
