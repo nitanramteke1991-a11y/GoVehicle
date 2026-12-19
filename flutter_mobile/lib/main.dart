@@ -807,7 +807,7 @@ class DriverBookingsScreen extends StatelessWidget {
                 const Expanded(child: Center(child: Text('बुकिंग मिळवण्यासाठी Online स्विच सुरू करा.')))
               else
                 Expanded(child: DefaultTabController(
-                  length: 2,
+                  length: 3,
                   child: Column(
                     children: [
                       const TabBar(tabs: [
