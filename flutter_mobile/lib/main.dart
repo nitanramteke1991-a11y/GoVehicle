@@ -330,6 +330,13 @@ class DriverBookingRepository {
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyGoodsVehicles(String ownerUid) =>
       _firestore.collection('goodsVehicles').where('ownerUid', isEqualTo: ownerUid).snapshots();
 
+  Future<void> setGoodsVehicleAvailability({required String vehicleId, required bool online}) async {
+    await _firestore.collection('goodsVehicles').doc(vehicleId).update({
+      'availability': online ? 'online' : 'offline',
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   Future<void> registerGoodsVehicle({
     required String ownerUid,
     required String vehicleType,
@@ -1190,11 +1197,18 @@ class _GoodsVehicleRegistrationScreenState extends State<GoodsVehicleRegistratio
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('My goods vehicles', style: TextStyle(fontWeight: FontWeight.w800)),
             for (final doc in snapshot.data!.docs)
-              ListTile(
+              SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('${doc.data()['vehicleType']} • ${doc.data()['registration']}'),
-                subtitle: Text('${doc.data()['capacityKg']} kg'),
-                trailing: Chip(label: Text((doc.data()['approvalStatus'] ?? '').toString().toUpperCase())),
+                subtitle: Text('${doc.data()['capacityKg']} kg • ${(doc.data()['approvalStatus'] ?? '').toString()}'),
+                value: doc.data()['availability'] == 'online',
+                onChanged: doc.data()['approvalStatus'] == 'approved' ? (online) async {
+                  try {
+                    await DriverBookingRepository().setGoodsVehicleAvailability(vehicleId: doc.id, online: online);
+                  } catch (e) {
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('वाहनाची उपलब्धता बदलता आली नाही: $e')));
+                  }
+                } : null,
               ),
           ]);
         },
