@@ -1,0 +1,80 @@
+name: Deploy GoVehicle Cloudflare staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging:
+        description: "Type DEPLOY-STAGING to deploy the isolated staging Worker"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-staging:
+    if: ${{ inputs.confirm_staging == 'DEPLOY-STAGING' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: cloudflare-staging
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate required Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN in cloudflare-staging environment"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Missing CLOUDFLARE_ACCOUNT_ID in cloudflare-staging environment"; exit 1; }
+          test -n "$CLOUDFLARE_D1_DATABASE_ID" || { echo "Missing CLOUDFLARE_D1_DATABASE_ID in cloudflare-staging environment"; exit 1; }
+
+      - name: Generate isolated staging Wrangler config
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > wrangler.staging.generated.toml <<EOF
+          name = "govehicle-api-staging"
+          main = "worker/index.mjs"
+          compatibility_date = "2026-12-18"
+          account_id = "$CLOUDFLARE_ACCOUNT_ID"
+          workers_dev = true
+          preview_urls = false
+
+          [vars]
+          CORS_ORIGIN = "https://nitanramteke1991-a11y.github.io"
+          FIREBASE_PROJECT_ID = "govehicle-911c0"
+          GOVEHICLE_COMMISSION_PERCENT = "10"
+
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "govehicle-staging"
+          database_id = "$CLOUDFLARE_D1_DATABASE_ID"
+          migrations_dir = "worker/db/migrations"
+          EOF
+
+      - name: Apply D1 migrations to staging database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 d1 migrations apply govehicle-staging --remote --config wrangler.staging.generated.toml
+
+      - name: Deploy isolated staging Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 deploy --config wrangler.staging.generated.toml
+
+      - name: Remove generated config
+        if: always()
+        run: rm -f wrangler.staging.generated.toml
