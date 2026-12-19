@@ -115,7 +115,7 @@ class GoVehicleApp extends StatelessWidget {
         ),
       ),
       home: firebaseEnabled
-          ? GoogleLoginGate(childBuilder: (context, user) => HomeScreen(role: role, title: title))
+          ? GoogleLoginGate(childBuilder: (context, user) => HomeScreen(role: role, title: title, user: user))
           : HomeScreen(role: role, title: title),
     );
   }
@@ -181,9 +181,10 @@ class GoogleLoginGate extends StatelessWidget {
 }
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.role, required this.title});
+  const HomeScreen({super.key, required this.role, required this.title, this.user});
   final String role;
   final String title;
+  final User? user;
 
   void _open(BuildContext context, String service) {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -195,7 +196,6 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDriver = role == 'driver';
     final isAdmin = role == 'admin';
-    final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
       appBar: AppBar(
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -289,6 +289,12 @@ class _BookingScreenState extends State<BookingScreen> {
   final drop = TextEditingController();
   String vehicle = 'Mini';
   bool saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.goods) vehicle = 'Pickup';
+  }
 
   @override
   void dispose() {
