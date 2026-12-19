@@ -98,6 +98,16 @@ jobs:
         working-directory: build_src
         run: flutter build apk --debug --flavor admin --dart-define=APP_ROLE=admin
 
+      - name: Show APK signing certificate fingerprints
+        working-directory: build_src
+        shell: bash
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
+          for APK in build/app/outputs/flutter-apk/app-customer-debug.apk build/app/outputs/flutter-apk/app-driver-debug.apk build/app/outputs/flutter-apk/app-admin-debug.apk; do
+            echo "=== $APK ==="
+            "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (SHA-1|SHA-256) digest'
+          done
+
       - name: Upload APKs as separate workflow files
         uses: actions/upload-artifact@v4
         with:
