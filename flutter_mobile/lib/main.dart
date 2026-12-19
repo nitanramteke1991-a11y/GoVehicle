@@ -1,13 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   const role = String.fromEnvironment('APP_ROLE', defaultValue: 'customer');
-  runApp(GoVehicleApp(role: role));
+  runApp(GoVehicleApp(role: role, firebaseEnabled: true));
 }
 
 class GoVehicleApp extends StatelessWidget {
-  const GoVehicleApp({super.key, required this.role});
+  const GoVehicleApp({super.key, required this.role, this.firebaseEnabled = false});
   final String role;
+  final bool firebaseEnabled;
+
+  static Widget _buildRoleHome(BuildContext context, User user) {
+    const role = String.fromEnvironment('APP_ROLE', defaultValue: 'customer');
+    final title = role == 'admin' ? 'GoVehicle Admin' : role == 'driver' ? 'GoVehicle Partner' : 'GoVehicle';
+    return HomeScreen(role: role, title: title);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,12 +38,75 @@ class GoVehicleApp extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
       ),
-      home: HomeScreen(role: role, title: title),
+      home: firebaseEnabled
+          ? const GoogleLoginGate(childBuilder: _buildRoleHome)
+          : HomeScreen(role: role, title: title),
     );
   }
 }
 
-class HomeScreen extends StatelessWidget {
+
+class GoogleLoginGate extends StatelessWidget {
+  const GoogleLoginGate({super.key, required this.childBuilder});
+  final Widget Function(BuildContext, User) childBuilder;
+
+  Future<void> _signIn(BuildContext context) async {
+    try {
+      final googleUser = await GoogleSignIn().signIn();
+      if (googleUser == null) return;
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      await FirebaseAuth.instance.signInWithCredential(credential);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Google Login failed: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        final user = snapshot.data;
+        if (user != null) return childBuilder(context, user);
+        return Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.directions_car_filled_rounded, size: 64, color: Color(0xFF155EEF)),
+                  const SizedBox(height: 18),
+                  const Text('Welcome to GoVehicle', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  const Text('Continue securely with your Google account', textAlign: TextAlign.center),
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    onPressed: () => _signIn(context),
+                    icon: const Icon(Icons.login),
+                    label: const Text('Continue with Google'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+\nclass HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.role, required this.title});
   final String role;
   final String title;
