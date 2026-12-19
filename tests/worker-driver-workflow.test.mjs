@@ -15,7 +15,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [], goodsVehic
   const rows = new Map(bookings.map(b => [b.id, { ...structuredClone(b), booking_json: JSON.stringify(b.booking || {}) }]));
   const result = changes => ({ meta: { changes } });
   const db = {
-    users, apps, rows, vehicles, locations,
+    users, apps, rows, vehicles, locations, availabilityWrites: [],
     prepare(sql) {
       const st = { sql, values: [], bind(...v) { this.values = v; return this; } };
       st.first = async () => {
@@ -115,7 +115,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [], goodsVehic
         if(sql.includes('UPDATE users SET is_online')) {
           const p=users.get(v[2]);
           if(!p||p.role!=='driver'||p.driverApproved!==true) return result(0);
-          p.isOnline=v[0]==='true'; return result(1);
+          db.availabilityWrites.push([...v]); p.isOnline=v[0]===1; return result(1);
         }
         if(sql.includes("UPDATE bookings SET owner_uid =")) {
           const b=rows.get(v[3]), p=users.get(v[0]);
@@ -221,6 +221,8 @@ test('approved Driver must be Online; booking claim requires a paid pending ride
   const db=dbFixture({profiles:[profile(driver.sub,'driver',true,false)],bookings:[booking()]});
   await assert.rejects(call(db,'/api/bookings/available','GET',null,driver),{status:403});
   await call(db,'/api/driver/availability','PATCH',{isOnline:true},driver);
+  assert.deepEqual(db.availabilityWrites[0].slice(0,2),[1,'true']);
+  assert.equal(db.users.get(driver.sub).isOnline,true);
   const feed=await call(db,'/api/bookings/available','GET',null,driver);
   assert.equal(feed.bookings.length,1);
   const accepted=await call(db,'/api/bookings/b1/accept','POST',{},driver);
