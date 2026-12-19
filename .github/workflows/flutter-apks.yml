@@ -32,7 +32,7 @@ jobs:
       - name: Add GoVehicle app code
         run: |
           cp flutter_mobile/pubspec.yaml build_src/pubspec.yaml
-          rm -rf build_src/lib
+          rm -rf build_src/lib build_src/test
           cp -R flutter_mobile/lib build_src/lib
           if [ -d flutter_mobile/test ]; then cp -R flutter_mobile/test build_src/test; fi
 
