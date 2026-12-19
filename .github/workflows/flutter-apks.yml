@@ -1,0 +1,73 @@
+name: GoVehicle Flutter APKs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, flutter-v2-foundation]
+    paths:
+      - "flutter_mobile/**"
+      - ".github/workflows/flutter-apks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        run: flutter create --platforms=android --org in.govehicle --project-name govehicle_mobile flutter_mobile
+
+      - name: Configure separate app IDs
+        working-directory: flutter_mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          s = s.replace(
+              '    defaultConfig {',
+              '''    flavorDimensions += "app"
+              productFlavors {
+                  create("customer") { dimension = "app"; applicationId = "in.govehicle.customer" }
+                  create("driver") { dimension = "app"; applicationId = "in.govehicle.driver" }
+                  create("admin") { dimension = "app"; applicationId = "in.govehicle.admin" }
+              }
+              defaultConfig {'''
+          )
+          p.write_text(s)
+          PY
+
+      - name: Resolve Flutter packages
+        working-directory: flutter_mobile
+        run: flutter pub get
+
+      - name: Build Customer APK
+        working-directory: flutter_mobile
+        run: flutter build apk --debug --flavor customer --dart-define=APP_ROLE=customer
+
+      - name: Build Driver APK
+        working-directory: flutter_mobile
+        run: flutter build apk --debug --flavor driver --dart-define=APP_ROLE=driver
+
+      - name: Build Admin APK
+        working-directory: flutter_mobile
+        run: flutter build apk --debug --flavor admin --dart-define=APP_ROLE=admin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: govehicle-flutter-v2-apks
+          path: |
+            flutter_mobile/build/app/outputs/flutter-apk/app-customer-debug.apk
+            flutter_mobile/build/app/outputs/flutter-apk/app-driver-debug.apk
+            flutter_mobile/build/app/outputs/flutter-apk/app-admin-debug.apk
+          if-no-files-found: error
+          retention-days: 14
