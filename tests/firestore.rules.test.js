@@ -85,6 +85,33 @@ test('customer can create a booking only for their own account', async () => {
   }));
 });
 
+test('customer can create a complete unpaid passenger booking using the mobile app schema', async () => {
+  const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(db, 'bookings', 'mobile-passenger-booking'), {
+    customerId: 'customer-1',
+    customerEmail: 'customer@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    service: 'ride',
+    serviceType: 'ride',
+    tripType: 'local',
+    bookingMode: 'now',
+    scheduleAt: null,
+    tripPlan: 'one_way',
+    returnAt: null,
+    stops: [],
+    goodsDetails: null,
+    paymentRequired: true,
+    paymentStatus: 'unpaid',
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+    vehicle: 'Sedan',
+    date: '2026-12-19',
+    time: '14:05',
+    createdAt: serverTimestamp(),
+  }));
+});
+
 test('customer cannot bypass payment on new service bookings or forge payment records', async () => {
   const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   await assertSucceeds(setDoc(doc(db, 'bookings', 'goods-unpaid'), goodsBookingRecord({
