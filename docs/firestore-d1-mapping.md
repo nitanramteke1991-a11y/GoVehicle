@@ -41,6 +41,15 @@ The read-only export contains 8 documents:
 - `data.reviewedBy` -> `reviewed_by`
 - `data.reviewedAt.value` -> `reviewed_at` when present; otherwise SQL NULL
 
+## Cross-collection reference validation
+
+The dry-run validator performs a read-only second pass after structural validation:
+- each booking `customerId` must resolve to an eligible `users.uid`;
+- a non-null booking `assignedDriverId` must resolve to an eligible user whose role is `driver`;
+- each driver application's `ownerUid` must resolve to an eligible user whose role is `driver`.
+
+A row with an unresolved or role-incompatible reference is excluded from `candidateRows` and reported by collection, source line, document ID, and field. Referenced UID values are not copied into the report. This is a source-snapshot check only; it does not inspect or write to D1.
+
 ## Collections with no exported documents
 
 The current export has zero documents in `fareSettings`, `goodsVehicles`, `rideOffers`, `seatBookings`, and `sosAlerts`. Their D1 table targets are recorded in the validator, but no source-field mapping can be certified from empty collections. Do not synthesize records.
