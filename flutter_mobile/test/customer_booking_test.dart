@@ -94,6 +94,55 @@ void main() {
     });
   });
 
+
+  test('goods booking payload links the approved vehicle and cargo details', () {
+    final payload = buildGoodsBookingData(
+      customerId: 'customer-1',
+      customerEmail: 'customer@example.com',
+      pickup: 'Gondpipari',
+      drop: 'Chandrapur',
+      vehicle: 'Pickup',
+      goodsVehicleId: 'vehicle-1',
+      goodsVehicleOwnerUid: 'driver-1',
+      category: 'Furniture',
+      weightKg: 450,
+      dimensions: '2m x 1m',
+      loadingHelp: true,
+      unloadingHelp: false,
+      now: DateTime(2026, 12, 19, 18, 20),
+    );
+    expect(payload['service'], 'goods');
+    expect(payload['serviceType'], 'goods');
+    expect(payload['goodsVehicleId'], 'vehicle-1');
+    expect(payload['goodsVehicleOwnerUid'], 'driver-1');
+    expect(payload['goodsDetails'], {
+      'category': 'Furniture',
+      'weight': '450',
+      'weightKg': 450,
+      'dimensions': '2m x 1m',
+      'loadingHelp': true,
+      'unloadingHelp': false,
+    });
+    expect(payload['paymentRequired'], true);
+    expect(payload['paymentStatus'], 'unpaid');
+  });
+
+  test('goods vehicle registration starts pending and offline', () {
+    expect(buildGoodsVehicleRegistrationData(
+      ownerUid: 'driver-1',
+      vehicleType: 'Pickup',
+      capacityKg: 750,
+      registration: 'MH34AB1234',
+    ), {
+      'ownerUid': 'driver-1',
+      'vehicleType': 'Pickup',
+      'capacityKg': 750,
+      'registration': 'MH34AB1234',
+      'approvalStatus': 'pending',
+      'availability': 'offline',
+    });
+  });
+
   testWidgets('customer can open passenger ride booking', (tester) async {
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
     await tester.tap(find.text('Passenger ride'));
