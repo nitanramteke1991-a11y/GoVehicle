@@ -6,36 +6,82 @@ import path from "node:path";
 import { inspectExport } from "../scripts/dry-run-import-d1.mjs";
 import { COLLECTIONS } from "../scripts/export-firestore-for-d1.mjs";
 
+const stamp = value => ({ __type: "firestore-timestamp", value });
+
+function writeFixture(recordsByCollection) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "govehicle-migration-"));
+  const manifest = {
+    format: "govevehicle-firestore-ndjson-v1",
+    readOnly: true,
+    exportedAt: "2026-12-18T00:00:00.000Z",
+    collections: {}
+  };
+  for (const name of COLLECTIONS) {
+    const records = recordsByCollection[name] || [];
+    fs.writeFileSync(path.join(dir, name + ".ndjson"), records.map(x => JSON.stringify(x)).join("\n") + (records.length ? "\n" : ""));
+    manifest.collections[name] = { count: records.length, file: name + ".ndjson" };
+  }
+  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));
+  return dir;
+}
+
+const user = (id = "u1", overrides = {}) => ({
+  collection: "users", id, path: `users/${id}`,
+  data: {
+    uid: id, email: "a@example.test", role: "customer", name: "Test User",
+    createdAt: stamp("2026-12-18T00:00:00.000Z"),
+    updatedAt: stamp("2026-12-18T00:00:00.000Z"),
+    isOnline: false, ...overrides
+  }
+});
+
+const booking = (id = "b1", overrides = {}) => ({
+  collection: "bookings", id, path: `bookings/${id}`,
+  data: {
+    customerId: "u1", customerEmail: "a@example.test", service: "ride",
+    pickup: "A", drop: "B", date: "2026-12-19", time: "10:00",
+    vehicle: "Sedan", quantity: "1", status: "pending",
+    assignedDriverId: null, createdAt: stamp("2026-12-18T00:00:00.000Z"),
+    ...overrides
+  }
+});
+
 test("Firestore export allowlist is explicit and stable", () => {
   assert.deepEqual(COLLECTIONS, ["users","bookings","driverApplications","fareSettings","goodsVehicles","rideOffers","seatBookings","sosAlerts"]);
 });
 
-test("D1 import rehearsal validates counts and reports issues without a database", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "govehicle-migration-"));
+test("dry-run validates the observed users and bookings source shapes", () => {
+  const dir = writeFixture({ users: [user()], bookings: [booking()] });
   try {
-    const manifest = { format: "govehicle-firestore-ndjson-v1", readOnly: true, exportedAt: "2026-12-18T00:00:00.000Z", collections: {} };
-    for (const name of COLLECTIONS) {
-      const records = name === "users" ? [{ collection: name, id: "u1", path: "users/u1", data: { email: "a@example.test" } }] : [];
-      fs.writeFileSync(path.join(dir, name + ".ndjson"), records.map(x => JSON.stringify(x)).join("\n") + (records.length ? "\n" : ""));
-      manifest.collections[name] = { count: records.length, file: name + ".ndjson" };
-    }
-    fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));
     const report = inspectExport(dir);
     assert.equal(report.mode, "DRY_RUN_ONLY_NO_DATABASE_CONNECTION_NO_WRITES");
-    assert.equal(report.totals.documents, 1);
+    assert.equal(report.totals.documents, 2);
+    assert.equal(report.totals.candidateRows, 2);
     assert.equal(report.totals.issues, 0);
     assert.equal(report.collections.users.targetTable, "users");
+    assert.equal(report.collections.bookings.targetTable, "bookings");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("dry-run rejects a user missing uid and a booking with invalid createdAt", () => {
+  const dir = writeFixture({
+    users: [user("u1", { uid: undefined })],
+    bookings: [booking("b1", { createdAt: "not-a-timestamp" })]
+  });
+  try {
+    const report = inspectExport(dir);
+    assert.equal(report.totals.candidateRows, 0);
+    assert.ok(report.collections.users.issues.some(x => x.field === "uid"));
+    assert.ok(report.collections.bookings.issues.some(x => x.field === "createdAt"));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("dry-run detects manifest count mismatch and malformed JSON", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "govehicle-migration-"));
+  const dir = writeFixture({});
   try {
-    const manifest = { format: "govehicle-firestore-ndjson-v1", readOnly: true, collections: {} };
-    for (const name of COLLECTIONS) {
-      fs.writeFileSync(path.join(dir, name + ".ndjson"), name === "users" ? "{broken\n" : "");
-      manifest.collections[name] = { count: name === "users" ? 1 : 0 };
-    }
+    fs.writeFileSync(path.join(dir, "users.ndjson"), "{broken\n");
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8"));
+    manifest.collections.users.count = 1;
     fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));
     const report = inspectExport(dir);
     assert.ok(report.totals.issues >= 2);
@@ -43,20 +89,8 @@ test("dry-run detects manifest count mismatch and malformed JSON", () => {
 });
 
 test("dry-run excludes every duplicate document ID from candidate rows", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "govehicle-migration-"));
+  const dir = writeFixture({ users: [user("same-user"), user("same-user")] });
   try {
-    const manifest = { format: "govehicle-firestore-ndjson-v1", readOnly: true, collections: {} };
-    for (const name of COLLECTIONS) {
-      const records = name === "users"
-        ? [
-            { collection: name, id: "same-user", path: "users/same-user", data: { email: "a@example.test" } },
-            { collection: name, id: "same-user", path: "users/same-user", data: { email: "b@example.test" } }
-          ]
-        : [];
-      fs.writeFileSync(path.join(dir, name + ".ndjson"), records.map(x => JSON.stringify(x)).join("\n") + (records.length ? "\n" : ""));
-      manifest.collections[name] = { count: records.length };
-    }
-    fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));
     const report = inspectExport(dir);
     assert.equal(report.collections.users.candidateRows, 0);
     assert.equal(report.collections.users.issues.filter(x => x.reason === "duplicate_document_id").length, 2);
