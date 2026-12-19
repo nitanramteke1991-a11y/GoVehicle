@@ -97,6 +97,15 @@ test("dry-run excludes every duplicate document ID from candidate rows", () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("dry-run accepts a user without optional name and keeps the source record eligible", () => {
+  const dir = writeFixture({ users: [user("u-no-name", { name: undefined })] });
+  try {
+    const report = inspectExport(dir);
+    assert.equal(report.collections.users.candidateRows, 1);
+    assert.equal(report.collections.users.issues.length, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("dry-run rejects a user UID that differs from its Firestore document ID", () => {
   const dir = writeFixture({ users: [user("document-u1", { uid: "different-u1" })] });
   try {
