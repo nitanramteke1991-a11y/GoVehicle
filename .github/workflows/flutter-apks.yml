@@ -1,5 +1,5 @@
 name: GoVehicle Flutter APKs
-# Build three Firebase-enabled Flutter Android flavors.
+# Build three Firebase-enabled Flutter Android flavors and publish direct APK downloads.
 
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ on:
       - ".github/workflows/flutter-apks.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -98,7 +98,8 @@ jobs:
         working-directory: build_src
         run: flutter build apk --debug --flavor admin --dart-define=APP_ROLE=admin
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APKs as separate workflow files
+        uses: actions/upload-artifact@v4
         with:
           name: govehicle-flutter-v2-apks
           path: |
@@ -107,3 +108,17 @@ jobs:
             build_src/build/app/outputs/flutter-apk/app-admin-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish direct APK downloads
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: govehicle-v2-${{ github.run_number }}
+          name: GoVehicle Android APKs - Build ${{ github.run_number }}
+          body: |
+            Direct APK downloads for GoVehicle.
+            Install the Customer, Driver, or Admin APK on Android.
+          files: |
+            build_src/build/app/outputs/flutter-apk/app-customer-debug.apk
+            build_src/build/app/outputs/flutter-apk/app-driver-debug.apk
+            build_src/build/app/outputs/flutter-apk/app-admin-debug.apk
