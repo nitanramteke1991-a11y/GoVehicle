@@ -143,6 +143,28 @@ void main() {
     });
   });
 
+
+  test('goods delivery marking waits for customer confirmation', () {
+    final at = DateTime(2026, 12, 19, 19, 0);
+    expect(buildGoodsDeliveryMarkedUpdate(at: at, driverId: 'driver-1'), {
+      'deliveryStatus': 'awaiting_customer_confirmation',
+      'deliveryMarkedBy': 'driver-1',
+      'deliveryMarkedAt': at,
+      'updatedAt': at,
+    });
+  });
+
+  test('customer goods receipt confirmation completes the booking', () {
+    final at = DateTime(2026, 12, 19, 19, 15);
+    expect(buildGoodsDeliveryConfirmedUpdate(at: at, customerId: 'customer-1'), {
+      'deliveryStatus': 'confirmed',
+      'deliveryConfirmedBy': 'customer-1',
+      'deliveryConfirmedAt': at,
+      'status': 'completed',
+      'updatedAt': at,
+    });
+  });
+
   testWidgets('customer can open passenger ride booking', (tester) async {
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
     await tester.tap(find.text('Passenger ride'));
