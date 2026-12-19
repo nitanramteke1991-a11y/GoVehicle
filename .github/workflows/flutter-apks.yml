@@ -60,6 +60,10 @@ jobs:
         working-directory: build_src
         run: flutter pub get
 
+      - name: Run Flutter tests
+        working-directory: build_src
+        run: flutter test
+
       - name: Build Customer APK
         working-directory: build_src
         run: flutter build apk --debug --flavor customer --dart-define=APP_ROLE=customer
