@@ -26,7 +26,7 @@ const isFirestoreTimestamp = value =>
   isNonEmptyString(value.value) &&
   !Number.isNaN(Date.parse(value.value));
 
-function validateKnownRecord(name, data) {
+function validateKnownRecord(name, data, documentId) {
   const issues = [];
   const requireString = field => {
     if (!isNonEmptyString(data[field])) issues.push({ reason: "missing_or_invalid_field", field });
@@ -37,6 +37,9 @@ function validateKnownRecord(name, data) {
 
   if (name === "users") {
     for (const field of ["uid", "email", "name", "role"]) requireString(field);
+    if (isNonEmptyString(data.uid) && data.uid !== documentId) {
+      issues.push({ reason: "user_uid_document_id_mismatch", field: "uid" });
+    }
     if (!["customer", "driver"].includes(data.role)) {
       issues.push({ reason: "unsupported_user_role", field: "role" });
     }
@@ -139,7 +142,7 @@ export function inspectExport(inputDir) {
         continue;
       }
 
-      const recordIssues = validateKnownRecord(name, record.data);
+      const recordIssues = validateKnownRecord(name, record.data, record.id);
       if (recordIssues.length) {
         for (const issue of recordIssues) issues.push({ line, id: record.id, ...issue });
         continue;
