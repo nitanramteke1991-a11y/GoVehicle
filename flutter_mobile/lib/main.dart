@@ -15,11 +15,6 @@ class GoVehicleApp extends StatelessWidget {
   final String role;
   final bool firebaseEnabled;
 
-  static Widget _buildRoleHome(BuildContext context, User user) {
-    const role = String.fromEnvironment('APP_ROLE', defaultValue: 'customer');
-    final title = role == 'admin' ? 'GoVehicle Admin' : role == 'driver' ? 'GoVehicle Partner' : 'GoVehicle';
-    return HomeScreen(role: role, title: title);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +34,7 @@ class GoVehicleApp extends StatelessWidget {
         ),
       ),
       home: firebaseEnabled
-          ? const GoogleLoginGate(childBuilder: _buildRoleHome)
+          ? GoogleLoginGate(childBuilder: (context, user) => HomeScreen(role: role, title: title))
           : HomeScreen(role: role, title: title),
     );
   }
@@ -106,7 +101,7 @@ class GoogleLoginGate extends StatelessWidget {
     );
   }
 }
-\nclass HomeScreen extends StatelessWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.role, required this.title});
   final String role;
   final String title;
