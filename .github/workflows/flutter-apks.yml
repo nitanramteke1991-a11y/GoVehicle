@@ -23,10 +23,16 @@ jobs:
           cache: true
 
       - name: Generate Android project
-        run: flutter create --platforms=android --org in.govehicle --project-name govehicle_mobile flutter_mobile
+        run: flutter create --platforms=android --org in.govehicle --project-name govehicle_mobile build_src
+
+      - name: Add GoVehicle app code
+        run: |
+          cp flutter_mobile/pubspec.yaml build_src/pubspec.yaml
+          rm -rf build_src/lib
+          cp -R flutter_mobile/lib build_src/lib
 
       - name: Configure separate app IDs
-        working-directory: flutter_mobile
+        working-directory: build_src
         shell: bash
         run: |
           python3 - <<'PY'
@@ -47,27 +53,27 @@ jobs:
           PY
 
       - name: Resolve Flutter packages
-        working-directory: flutter_mobile
+        working-directory: build_src
         run: flutter pub get
 
       - name: Build Customer APK
-        working-directory: flutter_mobile
+        working-directory: build_src
         run: flutter build apk --debug --flavor customer --dart-define=APP_ROLE=customer
 
       - name: Build Driver APK
-        working-directory: flutter_mobile
+        working-directory: build_src
         run: flutter build apk --debug --flavor driver --dart-define=APP_ROLE=driver
 
       - name: Build Admin APK
-        working-directory: flutter_mobile
+        working-directory: build_src
         run: flutter build apk --debug --flavor admin --dart-define=APP_ROLE=admin
 
       - uses: actions/upload-artifact@v4
         with:
           name: govehicle-flutter-v2-apks
           path: |
-            flutter_mobile/build/app/outputs/flutter-apk/app-customer-debug.apk
-            flutter_mobile/build/app/outputs/flutter-apk/app-driver-debug.apk
-            flutter_mobile/build/app/outputs/flutter-apk/app-admin-debug.apk
+            build_src/build/app/outputs/flutter-apk/app-customer-debug.apk
+            build_src/build/app/outputs/flutter-apk/app-driver-debug.apk
+            build_src/build/app/outputs/flutter-apk/app-admin-debug.apk
           if-no-files-found: error
           retention-days: 14
