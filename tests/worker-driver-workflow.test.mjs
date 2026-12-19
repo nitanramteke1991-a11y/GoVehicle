@@ -113,7 +113,7 @@ function dbFixture({ profiles = [], applications = [], bookings = [], goodsVehic
           return result(1);
         }
         if(sql.includes('UPDATE users SET is_online')) {
-          const p=users.get(v[2]);
+          const p=users.get(v[3]);
           if(!p||p.role!=='driver'||p.driverApproved!==true) return result(0);
           db.availabilityWrites.push([...v]); p.isOnline=v[0]===1; return result(1);
         }
