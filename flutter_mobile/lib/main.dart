@@ -47,6 +47,86 @@ Map<String, dynamic> buildPassengerBookingData({
   };
 }
 
+
+Map<String, dynamic> buildGoodsBookingData({
+  required String customerId,
+  required String customerEmail,
+  required String pickup,
+  required String drop,
+  required String vehicle,
+  required String goodsVehicleId,
+  required String goodsVehicleOwnerUid,
+  required String category,
+  required double weightKg,
+  required String dimensions,
+  required bool loadingHelp,
+  required bool unloadingHelp,
+  required DateTime now,
+}) {
+  final date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+  return {
+    'customerId': customerId,
+    'customerEmail': customerEmail,
+    'status': 'pending',
+    'assignedDriverId': null,
+    'service': 'goods',
+    'serviceType': 'goods',
+    'tripType': 'local',
+    'bookingMode': 'now',
+    'scheduleAt': null,
+    'tripPlan': 'one_way',
+    'returnAt': null,
+    'stops': <String>[],
+    'goodsVehicleId': goodsVehicleId,
+    'goodsVehicleOwnerUid': goodsVehicleOwnerUid,
+    'goodsDetails': {
+      'category': category.trim(),
+      'weight': weightKg.toString(),
+      'weightKg': weightKg,
+      'dimensions': dimensions.trim(),
+      'loadingHelp': loadingHelp,
+      'unloadingHelp': unloadingHelp,
+    },
+    'paymentRequired': true,
+    'paymentStatus': 'unpaid',
+    'pickup': pickup.trim(),
+    'drop': drop.trim(),
+    'vehicle': vehicle,
+    'date': date,
+    'time': time,
+  };
+}
+
+Map<String, dynamic> buildGoodsVehicleRegistrationData({
+  required String ownerUid,
+  required String vehicleType,
+  required double capacityKg,
+  required String registration,
+}) => {
+  'ownerUid': ownerUid,
+  'vehicleType': vehicleType,
+  'capacityKg': capacityKg,
+  'registration': registration.trim().toUpperCase(),
+  'approvalStatus': 'pending',
+  'availability': 'offline',
+};
+
+Map<String, dynamic> buildGoodsDeliveryMarkedUpdate({required Object at, required String driverId}) => {
+  'deliveryStatus': 'awaiting_customer_confirmation',
+  'deliveryMarkedBy': driverId,
+  'deliveryMarkedAt': at,
+  'updatedAt': at,
+};
+
+Map<String, dynamic> buildGoodsDeliveryConfirmedUpdate({required Object at, required String customerId}) => {
+  'deliveryStatus': 'confirmed',
+  'deliveryConfirmedBy': customerId,
+  'deliveryConfirmedAt': at,
+  'status': 'completed',
+  'updatedAt': at,
+};
+
 /// The exact driver-owned fields allowed by firestore.rules when accepting a ride.
 Map<String, dynamic> buildDriverAcceptBookingUpdate({
   required String driverId,
@@ -142,6 +222,62 @@ class PassengerBookingRepository {
   }
 
 
+
+  Future<String> createGoodsBooking({
+    required User user,
+    required String pickup,
+    required String drop,
+    required String goodsVehicleId,
+    required String category,
+    required double weightKg,
+    required String dimensions,
+    required bool loadingHelp,
+    required bool unloadingHelp,
+  }) async {
+    final email = user.email;
+    if (email == null || email.isEmpty) throw StateError('Google खात्याचा Gmail उपलब्ध नाही.');
+    final vehicleRef = _firestore.collection('goodsVehicles').doc(goodsVehicleId);
+    final vehicleSnapshot = await vehicleRef.get();
+    if (!vehicleSnapshot.exists) throw StateError('निवडलेले मालवाहू वाहन उपलब्ध नाही.');
+    final vehicleData = vehicleSnapshot.data()!;
+    if (vehicleData['approvalStatus'] != 'approved' || vehicleData['availability'] != 'online') {
+      throw StateError('हे वाहन सध्या Admin मंजूर किंवा Online नाही.');
+    }
+    final capacity = (vehicleData['capacityKg'] as num?)?.toDouble() ?? 0;
+    if (weightKg <= 0 || capacity < weightKg) throw StateError('मालाचे वजन वाहन क्षमतेपेक्षा जास्त आहे.');
+    final profile = _firestore.collection('users').doc(user.uid);
+    final profileSnapshot = await profile.get();
+    if (!profileSnapshot.exists) {
+      await profile.set({'uid': user.uid, 'email': email, 'role': 'customer'});
+    } else if (profileSnapshot.data()?['role'] != 'customer') {
+      throw StateError('या खात्याचे Customer प्रोफाइल उपलब्ध नाही.');
+    }
+    final payload = buildGoodsBookingData(
+      customerId: user.uid,
+      customerEmail: email,
+      pickup: pickup,
+      drop: drop,
+      vehicle: vehicleData['vehicleType'] as String,
+      goodsVehicleId: goodsVehicleId,
+      goodsVehicleOwnerUid: vehicleData['ownerUid'] as String,
+      category: category,
+      weightKg: weightKg,
+      dimensions: dimensions,
+      loadingHelp: loadingHelp,
+      unloadingHelp: unloadingHelp,
+      now: DateTime.now(),
+    );
+    payload['createdAt'] = FieldValue.serverTimestamp();
+    final booking = await _firestore.collection('bookings').add(payload);
+    return booking.id;
+  }
+
+  Future<void> confirmGoodsDelivery({required String bookingId}) async {
+    await _firestore.collection('bookings').doc(bookingId).update(
+      buildGoodsDeliveryConfirmedUpdate(at: FieldValue.serverTimestamp(), customerId: FirebaseAuth.instance.currentUser!.uid),
+    );
+  }
+
   Future<void> respondToTripStart({
     required String bookingId,
     required String requestId,
@@ -182,6 +318,40 @@ class DriverBookingRepository {
           .where('status', isEqualTo: 'pending')
           .where('serviceType', isEqualTo: 'ride')
           .snapshots();
+
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchAvailableGoodsBookings(String ownerUid) =>
+      _firestore.collection('bookings')
+          .where('status', isEqualTo: 'pending')
+          .where('serviceType', isEqualTo: 'goods')
+          .where('goodsVehicleOwnerUid', isEqualTo: ownerUid)
+          .snapshots();
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchMyGoodsVehicles(String ownerUid) =>
+      _firestore.collection('goodsVehicles').where('ownerUid', isEqualTo: ownerUid).snapshots();
+
+  Future<void> registerGoodsVehicle({
+    required String ownerUid,
+    required String vehicleType,
+    required double capacityKg,
+    required String registration,
+  }) async {
+    await _firestore.collection('goodsVehicles').add({
+      ...buildGoodsVehicleRegistrationData(
+        ownerUid: ownerUid,
+        vehicleType: vehicleType,
+        capacityKg: capacityKg,
+        registration: registration,
+      ),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> markGoodsDelivered({required String bookingId, required User driver}) async {
+    await _firestore.collection('bookings').doc(bookingId).update(
+      buildGoodsDeliveryMarkedUpdate(at: FieldValue.serverTimestamp(), driverId: driver.uid),
+    );
+  }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyTrips(String uid) =>
       _firestore.collection('bookings')
@@ -390,6 +560,7 @@ class HomeScreen extends StatelessWidget {
               const _ServiceTile(icon: Icons.navigation_rounded, title: 'Live trip & navigation', subtitle: 'Manage your active journey'),
               const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: 'Earnings & reports', subtitle: 'Track trips and settlements'),
               const _ServiceTile(icon: Icons.verified_user_rounded, title: 'Vehicle & documents', subtitle: 'Manage your partner profile'),
+              _ServiceTile(icon: Icons.local_shipping_rounded, title: 'Register goods vehicle', subtitle: 'Add Pickup, Mini Truck or Truck', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!)))),
             ] else ...[
               _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!)))),
               _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1)))),
@@ -430,10 +601,17 @@ class BookingScreen extends StatefulWidget {
   State<BookingScreen> createState() => _BookingScreenState();
 }
 
+
 class _BookingScreenState extends State<BookingScreen> {
   final pickup = TextEditingController();
   final drop = TextEditingController();
+  final category = TextEditingController();
+  final weight = TextEditingController();
+  final dimensions = TextEditingController();
   String vehicle = 'Mini';
+  String? selectedGoodsVehicleId;
+  bool loadingHelp = false;
+  bool unloadingHelp = false;
   bool saving = false;
 
   @override
@@ -446,6 +624,9 @@ class _BookingScreenState extends State<BookingScreen> {
   void dispose() {
     pickup.dispose();
     drop.dispose();
+    category.dispose();
+    weight.dispose();
+    dimensions.dispose();
     super.dispose();
   }
 
@@ -454,34 +635,79 @@ class _BookingScreenState extends State<BookingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup आणि Drop ठिकाण भरा.')));
       return;
     }
-    if (widget.goods) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Goods booking पुढील टप्प्यात जोडले जाईल.')));
-      return;
-    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंगसाठी Google Login आवश्यक आहे.')));
       return;
     }
+    if (widget.goods) {
+      final weightKg = double.tryParse(weight.text.trim());
+      if (selectedGoodsVehicleId == null || category.text.trim().isEmpty || weightKg == null || weightKg <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('मालाचा प्रकार, वैध वजन आणि उपलब्ध वाहन निवडा.')));
+        return;
+      }
+    }
     setState(() => saving = true);
     try {
-      await PassengerBookingRepository().createBooking(
-        user: user,
-        pickup: pickup.text,
-        drop: drop.text,
-        vehicle: vehicle,
-      );
+      if (widget.goods) {
+        await PassengerBookingRepository().createGoodsBooking(
+          user: user,
+          pickup: pickup.text,
+          drop: drop.text,
+          goodsVehicleId: selectedGoodsVehicleId!,
+          category: category.text,
+          weightKg: double.parse(weight.text.trim()),
+          dimensions: dimensions.text,
+          loadingHelp: loadingHelp,
+          unloadingHelp: unloadingHelp,
+        );
+      } else {
+        await PassengerBookingRepository().createBooking(
+          user: user,
+          pickup: pickup.text,
+          drop: drop.text,
+          vehicle: vehicle,
+        );
+      }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग विनंती सेव्ह झाली. Driver मिळेपर्यंत स्थिती Pending राहील.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.goods ? 'मालवाहतूक बुकिंग विनंती सेव्ह झाली.' : 'बुकिंग विनंती सेव्ह झाली. Driver मिळेपर्यंत स्थिती Pending राहील.')));
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: user)));
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('बुकिंग सेव्ह झाली नाही: $e')));
-      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('बुकिंग सेव्ह झाली नाही: $e')));
     } finally {
       if (mounted) setState(() => saving = false);
     }
   }
+
+  Widget _goodsVehicleSelector() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: FirebaseFirestore.instance.collection('goodsVehicles')
+      .where('approvalStatus', isEqualTo: 'approved')
+      .where('availability', isEqualTo: 'online').snapshots(),
+    builder: (context, snapshot) {
+      if (snapshot.hasError) return Text('वाहने लोड झाली नाहीत: ${snapshot.error}');
+      if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+      final vehicles = snapshot.data!.docs.where((doc) =>
+        ((doc.data()['capacityKg'] as num?)?.toDouble() ?? 0) >= (double.tryParse(weight.text) ?? 0)).toList();
+      if (vehicles.isEmpty) return const Text('या वजनासाठी मंजूर Online मालवाहू वाहन उपलब्ध नाही.');
+      if (selectedGoodsVehicleId != null && !vehicles.any((v) => v.id == selectedGoodsVehicleId)) {
+        selectedGoodsVehicleId = null;
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Available approved vehicles', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        for (final doc in vehicles)
+          Card(
+            child: RadioListTile<String>(
+              value: doc.id,
+              groupValue: selectedGoodsVehicleId,
+              onChanged: (value) => setState(() => selectedGoodsVehicleId = value),
+              title: Text('${doc.data()['vehicleType']} • ${doc.data()['registration']}'),
+              subtitle: Text('क्षमता: ${doc.data()['capacityKg']} kg'),
+            ),
+          ),
+      ]);
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -491,35 +717,45 @@ class _BookingScreenState extends State<BookingScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(goods ? 'Move anything, with a trusted vehicle.' : 'Your journey starts with two locations.',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(goods ? 'माल सुरक्षितपणे पोहोचवण्यासाठी वाहन निवडा.' : 'Your journey starts with two locations.',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 20),
           _LocationField(controller: pickup, label: 'Pickup location', icon: Icons.my_location_rounded),
           const SizedBox(height: 12),
           _LocationField(controller: drop, label: 'Drop location', icon: Icons.location_on_outlined),
           const SizedBox(height: 20),
-          const Text('Choose vehicle', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            value: vehicle,
-            decoration: const InputDecoration(border: OutlineInputBorder(), filled: true, fillColor: Colors.white),
-            items: (goods ? ['Pickup', 'Mini truck', 'Tempo', 'Truck'] : ['Mini', 'Sedan', 'SUV'])
-                .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-            onChanged: (v) => setState(() => vehicle = v ?? vehicle),
-          ),
+          if (goods) ...[
+            TextField(controller: category, decoration: const InputDecoration(labelText: 'मालाचा प्रकार', hintText: 'उदा. Furniture, किराणा, बांधकाम साहित्य', border: OutlineInputBorder(), filled: true, fillColor: Colors.white)),
+            const SizedBox(height: 12),
+            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'मालाचे वजन (kg)', border: OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() => selectedGoodsVehicleId = null)),
+            const SizedBox(height: 12),
+            TextField(controller: dimensions, decoration: const InputDecoration(labelText: 'मालाचा आकार (ऐच्छिक)', hintText: 'उदा. 2m x 1m', border: OutlineInputBorder(), filled: true, fillColor: Colors.white)),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: const Text('Loading मदत हवी'), value: loadingHelp, onChanged: (v) => setState(() => loadingHelp = v ?? false)),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: const Text('Unloading मदत हवी'), value: unloadingHelp, onChanged: (v) => setState(() => unloadingHelp = v ?? false)),
+            const SizedBox(height: 12),
+            _goodsVehicleSelector(),
+          ] else ...[
+            const Text('Choose vehicle', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: vehicle,
+              decoration: const InputDecoration(border: OutlineInputBorder(), filled: true, fillColor: Colors.white),
+              items: ['Mini', 'Sedan', 'SUV'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => setState(() => vehicle = v ?? vehicle),
+            ),
+          ],
           const SizedBox(height: 20),
           SizedBox(
             height: 52,
             child: FilledButton(
               onPressed: saving ? null : _submit,
-              child: saving
-                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700)),
+              child: saving ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ),
           const SizedBox(height: 12),
           const Text('भाडे व वाहन उपलब्धता निश्चित झाल्यानंतरच Payment सुरू होईल.',
-              style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
+            style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
         ],
       ),
     );
@@ -575,11 +811,13 @@ class DriverBookingsScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       const TabBar(tabs: [
-                        Tab(text: 'Available'),
+                        Tab(text: 'Passenger'),
+                        Tab(text: 'Goods'),
                         Tab(text: 'My Trips'),
                       ]),
                       Expanded(child: TabBarView(children: [
                         _DriverBookingList(user: user, stream: repository.watchAvailableRideBookings(), available: true),
+                        _DriverBookingList(user: user, stream: repository.watchAvailableGoodsBookings(user.uid), available: true),
                         _DriverBookingList(user: user, stream: repository.watchMyTrips(user.uid), available: false),
                       ])),
                     ],
@@ -682,7 +920,21 @@ class _DriverBookingList extends StatelessWidget {
                     )
                   else if (status == 'accepted')
                     const Text('ग्राहकाच्या Trip Start पुष्टीची वाट पाहत आहात.')
-                  else if (status == 'started')
+                  else if (status == 'started' && booking['serviceType'] == 'goods' && booking['deliveryStatus'] != 'awaiting_customer_confirmation')
+                    FilledButton(
+                      onPressed: () async {
+                        try {
+                          await DriverBookingRepository().markGoodsDelivered(bookingId: doc.id, driver: user);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('माल पोहोचल्याची पुष्टी ग्राहकाकडे पाठवली.')),
+                          );
+                        } catch (e) {
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('स्थिती बदलता आली नाही: $e')));
+                        }
+                      },
+                      child: const Text('Mark delivered'),
+                    )
+                  else if (status == 'started' && booking['serviceType'] != 'goods')
                     FilledButton(
                       onPressed: () async {
                         try {
@@ -697,7 +949,9 @@ class _DriverBookingList extends StatelessWidget {
                         }
                       },
                       child: const Text('Complete trip'),
-                    ),
+                    )
+                  else if (status == 'started' && booking['serviceType'] == 'goods')
+                    const Text('ग्राहकाकडून माल मिळाल्याची पुष्टी अपेक्षित आहे.'),
                 ]),
               ]),
             ),
@@ -781,6 +1035,18 @@ class MyBookingsScreen extends StatelessWidget {
                           child: const Text('Decline'),
                         ),
                       ]),
+                    if (booking['serviceType'] == 'goods' && status == 'started' && booking['deliveryStatus'] == 'awaiting_customer_confirmation')
+                      FilledButton(
+                        onPressed: () async {
+                          try {
+                            await PassengerBookingRepository().confirmGoodsDelivery(bookingId: doc.id);
+                            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('माल मिळाल्याची पुष्टी झाली. बुकिंग पूर्ण.')));
+                          } catch (e) {
+                            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('पुष्टी करता आली नाही: $e')));
+                          }
+                        },
+                        child: const Text('Confirm goods received'),
+                      ),
                     if (status == 'accepted' && decision == 'confirmed')
                       const Text('ग्राहकाने Trip Start मंजूर केले. Driver सुरू करत आहे.', style: TextStyle(color: Color(0xFF1570EF))),
                     if (status == 'accepted' && decision == 'pending')
@@ -824,7 +1090,7 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       initialIndex: initialTab,
       child: Scaffold(
         appBar: AppBar(
@@ -832,6 +1098,7 @@ class AdminDashboardScreen extends StatelessWidget {
           bottom: const TabBar(tabs: [
             Tab(icon: Icon(Icons.receipt_long_rounded), text: 'Bookings'),
             Tab(icon: Icon(Icons.verified_user_rounded), text: 'Driver approvals'),
+            Tab(icon: Icon(Icons.local_shipping_rounded), text: 'Goods vehicles'),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -846,12 +1113,94 @@ class AdminDashboardScreen extends StatelessWidget {
                 child: Text('या Gmail खात्याला Firebase Admin custom claim दिलेला नाही. सुरक्षा कारणास्तव Admin माहिती दाखवता येणार नाही. Firebase Admin SDK मधून admin=true claim दिल्यानंतर पुन्हा Login करा.', textAlign: TextAlign.center),
               ));
             }
-            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab()]);
+            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab()]);
           },
         ),
       ),
     );
   }
+}
+
+
+class GoodsVehicleRegistrationScreen extends StatefulWidget {
+  const GoodsVehicleRegistrationScreen({super.key, required this.user});
+  final User user;
+  @override
+  State<GoodsVehicleRegistrationScreen> createState() => _GoodsVehicleRegistrationScreenState();
+}
+
+class _GoodsVehicleRegistrationScreenState extends State<GoodsVehicleRegistrationScreen> {
+  final registration = TextEditingController();
+  final capacity = TextEditingController();
+  String vehicleType = 'Pickup';
+  bool saving = false;
+
+  @override
+  void dispose() {
+    registration.dispose();
+    capacity.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Register goods vehicle')),
+    body: ListView(padding: const EdgeInsets.all(20), children: [
+      const Text('तुमचे मालवाहू वाहन नोंदवा. Admin मंजुरीनंतरच ते ग्राहकांना दिसेल.', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 18),
+      DropdownButtonFormField<String>(
+        value: vehicleType,
+        decoration: const InputDecoration(labelText: 'Vehicle type', border: OutlineInputBorder()),
+        items: ['Pickup', 'Mini Truck', 'Truck'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+        onChanged: (v) => setState(() => vehicleType = v ?? vehicleType),
+      ),
+      const SizedBox(height: 12),
+      TextField(controller: registration, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Vehicle registration number', hintText: 'MH34AB1234', border: OutlineInputBorder())),
+      const SizedBox(height: 12),
+      TextField(controller: capacity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Load capacity (kg)', border: OutlineInputBorder())),
+      const SizedBox(height: 18),
+      FilledButton(
+        onPressed: saving ? null : () async {
+          final kg = double.tryParse(capacity.text.trim());
+          if (registration.text.trim().isEmpty || kg == null || kg <= 0) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('वैध वाहन क्रमांक आणि क्षमता भरा.')));
+            return;
+          }
+          setState(() => saving = true);
+          try {
+            await DriverBookingRepository().registerGoodsVehicle(ownerUid: widget.user.uid, vehicleType: vehicleType, capacityKg: kg, registration: registration.text);
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('वाहन नोंदणी झाली. Admin मंजुरीची प्रतीक्षा करा.')));
+              Navigator.pop(context);
+            }
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('नोंदणी अयशस्वी: $e')));
+          } finally {
+            if (mounted) setState(() => saving = false);
+          }
+        },
+        child: Text(saving ? 'Saving...' : 'Submit for approval'),
+      ),
+      const SizedBox(height: 20),
+      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: DriverBookingRepository().watchMyGoodsVehicles(widget.user.uid),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Text('नोंदणीकृत वाहने लोड झाली नाहीत: ${snapshot.error}');
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('My goods vehicles', style: TextStyle(fontWeight: FontWeight.w800)),
+            for (final doc in snapshot.data!.docs)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${doc.data()['vehicleType']} • ${doc.data()['registration']}'),
+                subtitle: Text('${doc.data()['capacityKg']} kg'),
+                trailing: Chip(label: Text((doc.data()['approvalStatus'] ?? '').toString().toUpperCase())),
+              ),
+          ]);
+        },
+      ),
+    ]),
+  );
 }
 
 class _AdminBookingsTab extends StatelessWidget {
@@ -956,6 +1305,61 @@ class _DriverApprovalsTab extends StatelessWidget {
                     Expanded(child: OutlinedButton(onPressed: () => _review(context, doc, false, adminUid), child: const Text('Reject'))),
                     const SizedBox(width: 10),
                     Expanded(child: FilledButton(onPressed: () => _review(context, doc, true, adminUid), child: const Text('Approve driver'))),
+                  ]),
+                ]),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+
+class _GoodsVehicleApprovalsTab extends StatelessWidget {
+  const _GoodsVehicleApprovalsTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final adminUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('goodsVehicles').where('approvalStatus', isEqualTo: 'pending').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Center(child: Text('मालवाहू वाहन अर्ज लोड झाले नाहीत: ${snapshot.error}'));
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final docs = snapshot.data!.docs;
+        if (docs.isEmpty) return const Center(child: Text('सध्या मंजुरीसाठी मालवाहू वाहन अर्ज नाहीत.'));
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final doc = docs[index];
+            final d = doc.data();
+            Future<void> review(bool approve) async {
+              try {
+                await doc.reference.update({
+                  'approvalStatus': approve ? 'approved' : 'rejected',
+                  'reviewedBy': adminUid,
+                  'reviewedAt': FieldValue.serverTimestamp(),
+                });
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(approve ? 'मालवाहू वाहन मंजूर केले.' : 'वाहन अर्ज नाकारला.')));
+              } catch (e) {
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('कारवाई अयशस्वी: $e')));
+              }
+            }
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${d['vehicleType'] ?? 'Goods vehicle'} • ${d['registration'] ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  Text('मालक UID: ${d['ownerUid'] ?? ''}'),
+                  Text('क्षमता: ${d['capacityKg'] ?? '-'} kg'),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: OutlinedButton(onPressed: () => review(false), child: const Text('Reject'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: FilledButton(onPressed: () => review(true), child: const Text('Approve vehicle'))),
                   ]),
                 ]),
               ),
