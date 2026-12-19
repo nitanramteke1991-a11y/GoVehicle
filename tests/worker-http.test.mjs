@@ -146,3 +146,25 @@ test('admin reports route advertises GET only', async () => {
   assert.equal(response.status, 405);
   assert.equal(response.headers.get('allow'), 'GET');
 });
+
+
+test('Share Ride and SOS routes are registered with their exact methods', async () => {
+  const cases = [
+    ['/api/driver/ride-offers', 'DELETE', 'GET, POST'],
+    ['/api/ride-offers', 'POST', 'GET'],
+    ['/api/ride-offers/offer-123/seat-bookings', 'GET', 'POST'],
+    ['/api/seat-bookings/mine', 'POST', 'GET'],
+    ['/api/driver/seat-bookings', 'POST', 'GET'],
+    ['/api/driver/seat-bookings/seat-123/accept', 'GET', 'POST'],
+    ['/api/admin/ride-share', 'POST', 'GET'],
+    ['/api/sos', 'GET', 'POST'],
+    ['/api/admin/sos-alerts', 'POST', 'GET'],
+    ['/api/admin/sos-alerts/alert-123/status', 'GET', 'PATCH'],
+    ['/api/driver/goods-vehicles/vehicle-123/availability', 'GET', 'PATCH']
+  ];
+  for (const [path, method, allow] of cases) {
+    const response = await call(path, { method });
+    assert.equal(response.status, 405, path);
+    assert.equal(response.headers.get('allow'), allow, path);
+  }
+});
