@@ -88,7 +88,7 @@ function validateKnownRecord(name, data, documentId) {
 export function inspectExport(inputDir) {
   const manifestPath = path.join(inputDir, "manifest.json");
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  if (manifest.format !== "govevehicle-firestore-ndjson-v1" || manifest.readOnly !== true) {
+  if (manifest.format !== "govehicle-firestore-ndjson-v1" || manifest.readOnly !== true) {
     throw new Error("Unsupported or unsafe export manifest format");
   }
 
