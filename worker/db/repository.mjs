@@ -244,7 +244,14 @@ export function createRepository(binding) {
       ).bind(decision, reviewerUid, now, reason, applicationId);
       const promote = db.prepare(
         `UPDATE users SET role = 'driver', driver_approved = 1, is_online = 0,
-           profile_json = json_set(profile_json, '$.role', 'driver', '$.driverApproved', true, '$.isOnline', false, '$.updatedAt', ?1),
+           profile_json = json_set(profile_json,
+             '$.role', 'driver', '$.driverApproved', true, '$.isOnline', false,
+             '$.name', COALESCE(json_extract((SELECT application_json FROM driver_applications WHERE application_id = ?2), '$.name'), json_extract(profile_json, '$.name'), ''),
+             '$.phone', COALESCE(json_extract((SELECT application_json FROM driver_applications WHERE application_id = ?2), '$.phone'), json_extract(profile_json, '$.phone'), ''),
+             '$.registration', COALESCE(json_extract((SELECT application_json FROM driver_applications WHERE application_id = ?2), '$.registration'), ''),
+             '$.vehicleType', COALESCE(json_extract((SELECT application_json FROM driver_applications WHERE application_id = ?2), '$.vehicleType'), ''),
+             '$.capacity', COALESCE(json_extract((SELECT application_json FROM driver_applications WHERE application_id = ?2), '$.capacity'), ''),
+             '$.updatedAt', ?1),
            updated_at = ?1
          WHERE uid = (SELECT owner_uid FROM driver_applications WHERE application_id = ?2 AND status = 'approved' AND reviewed_by = ?3 AND reviewed_at = ?1)
            AND ?4 = 'approved'`
