@@ -36,7 +36,8 @@ function validateKnownRecord(name, data, documentId) {
   };
 
   if (name === "users") {
-    for (const field of ["uid", "email", "name", "role"]) requireString(field);
+    // `name` is optional in the observed Firestore user shape; preserve it in profile_json.
+    for (const field of ["uid", "email", "role"]) requireString(field);
     if (isNonEmptyString(data.uid) && data.uid !== documentId) {
       issues.push({ reason: "user_uid_document_id_mismatch", field: "uid" });
     }
