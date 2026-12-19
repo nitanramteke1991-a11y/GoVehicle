@@ -82,7 +82,7 @@ Map<String, dynamic> buildGoodsBookingData({
     'goodsVehicleOwnerUid': goodsVehicleOwnerUid,
     'goodsDetails': {
       'category': category.trim(),
-      'weight': weightKg.toString(),
+      'weight': weightKg == weightKg.truncateToDouble() ? weightKg.toInt().toString() : weightKg.toString(),
       'weightKg': weightKg,
       'dimensions': dimensions.trim(),
       'loadingHelp': loadingHelp,
