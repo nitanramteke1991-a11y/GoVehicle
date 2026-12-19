@@ -31,10 +31,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-
-      - name: Install project dependencies
-        run: npm ci
 
       - name: Apply all D1 migrations to local SQLite
         run: npx --yes wrangler@4 d1 migrations apply govehicle-local-test --local --config wrangler.test.toml
