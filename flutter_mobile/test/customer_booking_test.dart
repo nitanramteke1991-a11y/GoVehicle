@@ -33,6 +33,21 @@ void main() {
     expect(payload['time'], '14:05');
   });
 
+  test('driver acceptance updates only the Firestore-approved ownership fields', () {
+    final acceptedAt = DateTime(2026, 12, 19, 15, 30);
+    final update = buildDriverAcceptBookingUpdate(
+      driverId: 'driver-123',
+      driverEmail: 'driver@example.com',
+      acceptedAt: acceptedAt,
+    );
+    expect(update, {
+      'status': 'accepted',
+      'assignedDriverId': 'driver-123',
+      'driverEmail': 'driver@example.com',
+      'acceptedAt': acceptedAt,
+    });
+  });
+
   testWidgets('customer can open passenger ride booking', (tester) async {
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
     await tester.tap(find.text('Passenger ride'));
