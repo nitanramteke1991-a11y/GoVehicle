@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "88374430246",
+    "project_id": "govehicle-911c0",
+    "storage_bucket": "govehicle-911c0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:88374430246:android:abe030f6dc29792ae174e7",
+        "android_client_info": {
+          "package_name": "in.govehicle.customer"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "88374430246-s43hutshcf8fqg1clik5f860nqs7mp1e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0NtHXrbsvKex3fQjvgYxK-rbcIO8vv4Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "88374430246-s43hutshcf8fqg1clik5f860nqs7mp1e.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
