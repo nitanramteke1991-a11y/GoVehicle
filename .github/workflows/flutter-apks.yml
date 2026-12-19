@@ -44,12 +44,12 @@ jobs:
         working-directory: build_src
         shell: bash
         run: |
-          printf '\\nplugins { id("com.google.gms.google-services") version "4.4.2" apply false }\\n' >> android/build.gradle.kts
+          printf '\nplugins { id("com.google.gms.google-services") version "4.4.2" apply false }\n' >> android/build.gradle.kts
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/build.gradle.kts")
           s = p.read_text()
-          s = s.replace('    id("dev.flutter.flutter-gradle-plugin")', '    id("dev.flutter.flutter-gradle-plugin")\\n    id("com.google.gms.google-services")')
+          s = s.replace('    id("dev.flutter.flutter-gradle-plugin")', '    id("dev.flutter.flutter-gradle-plugin")\n    id("com.google.gms.google-services")')
           p.write_text(s)
           PY
 
