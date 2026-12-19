@@ -1,0 +1,72 @@
+name: Cloudflare Worker local D1 smoke test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - "wrangler.toml"
+      - "wrangler.test.toml"
+      - ".github/workflows/cloudflare-worker-local-smoke.yml"
+  push:
+    branches: [docs/cloudflare-workers-migration-plan]
+    paths:
+      - "worker/**"
+      - "wrangler.toml"
+      - "wrangler.test.toml"
+      - ".github/workflows/cloudflare-worker-local-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  local-d1-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Apply all D1 migrations to local SQLite
+        run: npx --yes wrangler@4 d1 migrations apply govehicle-local-test --local --config wrangler.test.toml
+
+      - name: Verify all D1 migrations are applied
+        run: npx --yes wrangler@4 d1 migrations list govehicle-local-test --local --config wrangler.test.toml
+
+      - name: Start the actual Worker runtime locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 dev --local --config wrangler.test.toml --ip 127.0.0.1 --port 8787 > /tmp/govehicle-wrangler.log 2>&1 &
+          echo $! > /tmp/govehicle-wrangler.pid
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:8787/healthz > /tmp/govehicle-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          if ! grep -q '"ok":true' /tmp/govehicle-health.json 2>/dev/null; then
+            cat /tmp/govehicle-wrangler.log
+            exit 1
+          fi
+          cat /tmp/govehicle-health.json
+
+      - name: Confirm D1 binding is present and protected routes require authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --output /tmp/govehicle-auth.json --write-out '%{http_code}' http://127.0.0.1:8787/api/profile)
+          test "$status" = "401"
+          grep -qi 'unauthorized\|authentication' /tmp/govehicle-auth.json
+
+      - name: Stop local Worker
+        if: always()
+        run: |
+          if [ -f /tmp/govehicle-wrangler.pid ]; then
+            kill "$(cat /tmp/govehicle-wrangler.pid)" || true
+          fi

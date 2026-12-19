@@ -1,0 +1,18 @@
+# Local-only Cloudflare Worker + D1 smoke-test configuration.
+# This file uses a placeholder database ID and must never be used for deployment.
+name = "govehicle-api-local-test"
+main = "worker/index.mjs"
+compatibility_date = "2026-12-18"
+workers_dev = false
+preview_urls = false
+
+[vars]
+CORS_ORIGIN = "https://nitanramteke1991-a11y.github.io"
+FIREBASE_PROJECT_ID = "govehicle-911c0"
+GOVEHICLE_COMMISSION_PERCENT = "10"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "govehicle-local-test"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "worker/db/migrations"
