@@ -185,7 +185,9 @@ jobs:
             echo "Expected package: $EXPECTED"
             echo "Actual package:   $ACTUAL"
             test "$ACTUAL" = "$EXPECTED"
-            "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate SHA-1 digest:|Signer #1 certificate SHA-256 digest:'
+            CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
+            echo "$CERT_OUTPUT"
+            echo "$CERT_OUTPUT" | grep -i 'certificate SHA-256 digest:'
           done
 
       - name: Upload APKs as separate workflow files
