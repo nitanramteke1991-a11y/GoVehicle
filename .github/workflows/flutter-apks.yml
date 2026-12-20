@@ -115,13 +115,12 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          generated = list(Path("android/app/build/generated").rglob("values.xml"))
-          generated = [p for p in generated if "google-services" in str(p)]
+          generated = list(Path(".").rglob("values.xml"))
           if not generated:
-              raise SystemExit("No Google Services values.xml was generated under android/app/build/generated")
+              raise SystemExit("No generated values.xml files found after the three APK builds")
 
           for flavor in ("customer", "driver", "admin"):
-              config_path = Path(f"flutter_mobile/firebase/{flavor}/google-services.json")
+              config_path = Path(f"../flutter_mobile/firebase/{flavor}/google-services.json")
               config = json.loads(config_path.read_text())
               client = config["client"][0]
               expected_app_id = client["client_info"]["mobilesdk_app_id"]
