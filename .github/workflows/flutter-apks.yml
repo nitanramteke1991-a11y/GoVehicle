@@ -1,5 +1,6 @@
 name: GoVehicle Flutter APKs
 # Build three Firebase-enabled Flutter Android flavors and publish direct APK downloads.
+# Release runs publish three standalone APK assets (Customer, Driver, Admin).
 
 on:
   workflow_dispatch:
