@@ -186,6 +186,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          KEY_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | awk '/SHA1:/{print toupper($2); exit}' | tr -d ':')"
+          echo "Expected debug keystore SHA-1: $KEY_SHA1"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           AAPT="$BUILD_TOOLS/aapt"
           APKSIGNER="$BUILD_TOOLS/apksigner"
