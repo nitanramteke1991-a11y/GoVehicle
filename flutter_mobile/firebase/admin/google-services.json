@@ -32,6 +32,14 @@
         {
           "client_id": "88374430246-s43hutshcf8fqg1clik5f860nqs7mp1e.apps.googleusercontent.com",
           "client_type": 3
+        },
+        {
+          "client_id": "88374430246-qn6qiddjf7i2qe6bqt9ceaa0r48l6lsg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "in.govehicle.admin",
+            "certificate_hash": "f7aef46f7142adc69d377661598674a3badd4fb2"
+          }
         }
       ],
       "api_key": [
