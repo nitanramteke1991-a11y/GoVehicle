@@ -105,6 +105,22 @@ jobs:
         working-directory: build_src
         run: flutter build apk --debug --flavor admin --dart-define=APP_ROLE=admin
 
+      - name: Verify Firebase resources for each app flavor
+        working-directory: build_src
+        shell: bash
+        run: |
+          set -e
+          for FLAVOR in customer driver admin; do
+            FILE="build/app/generated/res/google-services/${FLAVOR}Debug/values/values.xml"
+            echo "=== ${FLAVOR}: generated Firebase Google Sign-In resources ==="
+            if [ ! -f "$FILE" ]; then
+              echo "MISSING: $FILE"
+              find build/app/generated -path '*google-services*' -type f -print || true
+              exit 1
+            fi
+            grep -E 'name="(default_web_client_id|google_app_id)"' "$FILE"
+          done
+
       - name: Show APK signing certificate fingerprints
         working-directory: build_src
         shell: bash
