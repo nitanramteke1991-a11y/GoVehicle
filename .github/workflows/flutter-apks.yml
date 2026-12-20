@@ -80,6 +80,19 @@ jobs:
                   create("driver") { dimension = "app"; applicationId = "in.govehicle.driver" }
                   create("admin") { dimension = "app"; applicationId = "in.govehicle.admin" }
               }
+              signingConfigs {
+                  getByName("debug") {
+                      storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+                      storePassword = "android"
+                      keyAlias = "androiddebugkey"
+                      keyPassword = "android"
+                  }
+              }
+              buildTypes {
+                  getByName("debug") {
+                      signingConfig = signingConfigs.getByName("debug")
+                  }
+              }
               defaultConfig {'''
           )
           p.write_text(s)
@@ -161,7 +174,8 @@ jobs:
         shell: bash
         run: |
           echo "=== Android debug signing certificate used by all three debug flavors ==="
-          keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | grep -E 'SHA1:|SHA256:'
+          KEY_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | awk '/SHA1:/{print toupper($2); exit}' | tr -d ':')"
+          echo "Expected debug keystore SHA-1: $KEY_SHA1"
           for APK in build/app/outputs/flutter-apk/app-customer-debug.apk build/app/outputs/flutter-apk/app-driver-debug.apk build/app/outputs/flutter-apk/app-admin-debug.apk; do
             echo "=== Verify $APK ==="
             test -s "$APK"
@@ -188,8 +202,12 @@ jobs:
             test "$ACTUAL" = "$EXPECTED"
             CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"
             echo "$CERT_OUTPUT"
-            printf '%s\n' "$CERT_OUTPUT" | grep -Eiq 'SHA-256 digest:'
-            echo "APK signature and SHA-256 certificate extraction: OK"
+            ACTUAL_SHA1="$(printf '%s\n' "$CERT_OUTPUT" | awk '/certificate SHA-1 digest:/{print toupper($NF); exit}' | tr -d ':')"
+            echo "Expected signing SHA-1: $KEY_SHA1"
+            echo "Actual APK SHA-1:      $ACTUAL_SHA1"
+            test -n "$ACTUAL_SHA1"
+            test "$ACTUAL_SHA1" = "$KEY_SHA1"
+            echo "APK package ID and signing certificate match: OK"
           done
 
       - name: Upload APKs as separate workflow files
