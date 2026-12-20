@@ -110,16 +110,53 @@ jobs:
         shell: bash
         run: |
           set -e
-          for FLAVOR in customer driver admin; do
-            FILE="build/app/generated/res/google-services/${FLAVOR}Debug/values/values.xml"
-            echo "=== ${FLAVOR}: generated Firebase Google Sign-In resources ==="
-            if [ ! -f "$FILE" ]; then
-              echo "MISSING: $FILE"
-              find build/app/generated -path '*google-services*' -type f -print || true
-              exit 1
-            fi
-            grep -E 'name="(default_web_client_id|google_app_id)"' "$FILE"
-          done
+          python3 - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          generated = list(Path("android/app/build/generated").rglob("values.xml"))
+          generated = [p for p in generated if "google-services" in str(p)]
+          if not generated:
+              raise SystemExit("No Google Services values.xml was generated under android/app/build/generated")
+
+          for flavor in ("customer", "driver", "admin"):
+              config_path = Path(f"flutter_mobile/firebase/{flavor}/google-services.json")
+              config = json.loads(config_path.read_text())
+              client = config["client"][0]
+              expected_app_id = client["client_info"]["mobilesdk_app_id"]
+              expected_web_id = next(
+                  item["client_id"] for item in client.get("oauth_client", [])
+                  if item.get("client_type") == 3
+              )
+
+              matches = []
+              for path in generated:
+                  try:
+                      root = ET.parse(path).getroot()
+                      values = {item.attrib.get("name"): item.text for item in root.findall("string")}
+                      if values.get("google_app_id") == expected_app_id:
+                          matches.append((path, values))
+                  except ET.ParseError:
+                      continue
+
+              if len(matches) != 1:
+                  raise SystemExit(
+                      f"{flavor}: expected one generated resource set for app ID "
+                      f"{expected_app_id}, found {len(matches)}"
+                  )
+
+              path, values = matches[0]
+              actual_web_id = values.get("default_web_client_id")
+              if actual_web_id != expected_web_id:
+                  raise SystemExit(
+                      f"{flavor}: default_web_client_id mismatch in {path}; "
+                      f"expected {expected_web_id}, got {actual_web_id}"
+                  )
+              print(f"OK {flavor}: google_app_id={expected_app_id}")
+              print(f"OK {flavor}: default_web_client_id={actual_web_id}")
+              print(f"Generated resource: {path}")
+          PY
 
       - name: Show APK signing certificate fingerprints
         working-directory: build_src
