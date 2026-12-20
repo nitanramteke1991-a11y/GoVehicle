@@ -140,20 +140,20 @@ jobs:
                       continue
 
               if not matches:
-              raise SystemExit(
-                  f"{flavor}: no generated resource set found for app ID {expected_app_id}"
-              )
-
-          for path, values in matches:
-              actual_web_id = values.get("default_web_client_id")
-              if actual_web_id != expected_web_id:
                   raise SystemExit(
-                      f"{flavor}: default_web_client_id mismatch in {path}; "
-                      f"expected {expected_web_id}, got {actual_web_id}"
+                      f"{flavor}: no generated resource set found for app ID {expected_app_id}"
                   )
-              print(f"OK {flavor}: google_app_id={expected_app_id}")
-              print(f"OK {flavor}: default_web_client_id={actual_web_id}")
-              print(f"Verified generated resource: {path}")
+
+              for path, values in matches:
+                  actual_web_id = values.get("default_web_client_id")
+                  if actual_web_id != expected_web_id:
+                      raise SystemExit(
+                          f"{flavor}: default_web_client_id mismatch in {path}; "
+                          f"expected {expected_web_id}, got {actual_web_id}"
+                      )
+                  print(f"OK {flavor}: google_app_id={expected_app_id}")
+                  print(f"OK {flavor}: default_web_client_id={actual_web_id}")
+                  print(f"Verified generated resource: {path}")
           PY
 
       - name: Show APK signing certificate fingerprints
