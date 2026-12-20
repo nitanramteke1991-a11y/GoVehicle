@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "88374430246-5s1qtvtt81pvgfugb7goq1gb9kpavlk6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "in.govehicle.driver",
+            "certificate_hash": "c98cca89b79744c2f02a93772dc73016158a0efb"
+          }
+        },
+        {
           "client_id": "88374430246-9sj5msge72kac3oj0h4hcf5ejvqbv5om.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
