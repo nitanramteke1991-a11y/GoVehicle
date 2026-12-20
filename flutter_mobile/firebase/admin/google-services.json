@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "88374430246-ie9au7ubpobgaincv58pmsb0f4caarsu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "in.govehicle.admin",
+            "certificate_hash": "12dc15f5f6284a884f9848e6d90c6c46c6920fdb"
+          }
+        },
+        {
           "client_id": "88374430246-s43hutshcf8fqg1clik5f860nqs7mp1e.apps.googleusercontent.com",
           "client_type": 3
         }
