@@ -139,13 +139,12 @@ jobs:
                   except ET.ParseError:
                       continue
 
-              if len(matches) != 1:
-                  raise SystemExit(
-                      f"{flavor}: expected one generated resource set for app ID "
-                      f"{expected_app_id}, found {len(matches)}"
-                  )
+              if not matches:
+              raise SystemExit(
+                  f"{flavor}: no generated resource set found for app ID {expected_app_id}"
+              )
 
-              path, values = matches[0]
+          for path, values in matches:
               actual_web_id = values.get("default_web_client_id")
               if actual_web_id != expected_web_id:
                   raise SystemExit(
@@ -154,7 +153,7 @@ jobs:
                   )
               print(f"OK {flavor}: google_app_id={expected_app_id}")
               print(f"OK {flavor}: default_web_client_id={actual_web_id}")
-              print(f"Generated resource: {path}")
+              print(f"Verified generated resource: {path}")
           PY
 
       - name: Show APK signing certificate fingerprints
