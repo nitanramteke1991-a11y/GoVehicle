@@ -449,7 +449,9 @@ class GoogleLoginGate extends StatelessWidget {
 
   Future<void> _signIn(BuildContext context) async {
     try {
-      final googleUser = await GoogleSignIn().signIn();
+      final googleUser = await GoogleSignIn(
+        serverClientId: '88374430246-s43hutshcf8fqg1clik5f860nqs7mp1e.apps.googleusercontent.com',
+      ).signIn();
       if (googleUser == null) return;
       final googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
