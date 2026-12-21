@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_strings.dart';
 
 enum TripType { local, outstation }
 enum BookingMode { now, scheduled }
@@ -124,7 +125,7 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
   }
 
   String _format(DateTime? value) {
-    if (value == null) return 'तारीख आणि वेळ निवडा';
+    if (value == null) return GoVehicleStrings(Localizations.localeOf(context).languageCode).text('date_time_select');
     final d = value;
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}  ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
@@ -135,14 +136,14 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('प्रवासाचे पर्याय', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_options'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           const SizedBox(height: 10),
           DropdownButtonFormField<TripType>(
             value: _tripType,
-            decoration: const InputDecoration(labelText: 'प्रवासाचा प्रकार', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_type'), border: const OutlineInputBorder()),
             items: const [
-              DropdownMenuItem(value: TripType.local, child: Text('Local – शहरांतर्गत')),
-              DropdownMenuItem(value: TripType.outstation, child: Text('Outstation – शहराबाहेर')),
+              DropdownMenuItem(value: TripType.local, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('local_trip'))),
+              DropdownMenuItem(value: TripType.outstation, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation_trip'))),
             ],
             onChanged: (value) {
               if (value == null) return;
@@ -160,10 +161,10 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
           const SizedBox(height: 10),
           DropdownButtonFormField<BookingMode>(
             value: _bookingMode,
-            decoration: const InputDecoration(labelText: 'बुकिंग कधी हवी?', border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('booking_when'), border: const OutlineInputBorder()),
             items: const [
-              DropdownMenuItem(value: BookingMode.now, child: Text('आत्ता बुक करा')),
-              DropdownMenuItem(value: BookingMode.scheduled, child: Text('आधीच तारीख व वेळ ठरवा')),
+              DropdownMenuItem(value: BookingMode.now, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('book_now'))),
+              DropdownMenuItem(value: BookingMode.scheduled, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('schedule'))),
             ],
             onChanged: (value) {
               if (value == null) return;
@@ -179,7 +180,7 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.calendar_month_rounded),
-              title: const Text('Pickup तारीख व वेळ'),
+              title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_datetime')),
               subtitle: Text(_format(_scheduleAt)),
               onTap: () async {
                 final value = await _pickDateTime(current: _scheduleAt);
@@ -193,11 +194,11 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
             const SizedBox(height: 8),
             DropdownButtonFormField<TripPlan>(
               value: _tripPlan,
-              decoration: const InputDecoration(labelText: 'प्रवासाचे नियोजन', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_plan'), border: const OutlineInputBorder()),
               items: const [
-                DropdownMenuItem(value: TripPlan.oneWay, child: Text('One way')),
-                DropdownMenuItem(value: TripPlan.roundTrip, child: Text('Round trip')),
-                DropdownMenuItem(value: TripPlan.multiCity, child: Text('Multi-city')),
+                DropdownMenuItem(value: TripPlan.oneWay, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('one_way'))),
+                DropdownMenuItem(value: TripPlan.roundTrip, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('round_trip'))),
+                DropdownMenuItem(value: TripPlan.multiCity, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('multi_city'))),
               ],
               onChanged: (value) {
                 if (value == null) return;
@@ -213,7 +214,7 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_repeat_rounded),
-                title: const Text('परतीची तारीख व वेळ'),
+                title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('return_datetime')),
                 subtitle: Text(_format(_returnAt)),
                 onTap: () async {
                   final start = _bookingMode == BookingMode.scheduled ? _scheduleAt : DateTime.now();
@@ -228,7 +229,7 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
               TextField(
                 controller: _stops,
                 decoration: const InputDecoration(
-                  labelText: 'मधली ठिकाणे (comma ने वेगळी करा)',
+                  labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('stops'),
                   hintText: 'उदा. Wardha, Nagpur',
                   border: OutlineInputBorder(),
                 ),
