@@ -856,6 +856,7 @@ class _BookingScreenState extends State<BookingScreen> {
   final distanceKm = TextEditingController();
   String vehicle = 'Hatchback';
   String? selectedGoodsVehicleId;
+  String? _selectedGoodsVehicleType;
   bool loadingHelp = false;
   bool unloadingHelp = false;
   BookingOptions _bookingOptions = BookingOptions.localNow();
@@ -945,7 +946,7 @@ class _BookingScreenState extends State<BookingScreen> {
     try {
       final quote = await PaymentApi().getFareQuote(
         serviceType: widget.goods ? 'goods' : 'ride',
-        vehicle: vehicle,
+        vehicle: widget.goods ? (_selectedGoodsVehicleType ?? vehicle) : vehicle,
         distanceKm: distance,
         tripType: _bookingOptions.tripType == TripType.outstation ? 'outstation' : 'local',
         bookingMode: _bookingOptions.bookingMode == BookingMode.scheduled ? 'scheduled' : 'now',
@@ -1058,6 +1059,7 @@ class _BookingScreenState extends State<BookingScreen> {
       if (vehicles.isEmpty) return const Text('या वजनासाठी मंजूर Online मालवाहू वाहन उपलब्ध नाही.');
       if (selectedGoodsVehicleId != null && !vehicles.any((v) => v.id == selectedGoodsVehicleId)) {
         selectedGoodsVehicleId = null;
+        _selectedGoodsVehicleType = null;
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('available_approved_vehicles'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -1067,7 +1069,7 @@ class _BookingScreenState extends State<BookingScreen> {
             child: RadioListTile<String>(
               value: doc.id,
               groupValue: selectedGoodsVehicleId,
-              onChanged: (value) => setState(() => selectedGoodsVehicleId = value),
+              onChanged: (value) => setState(() { selectedGoodsVehicleId = value; _selectedGoodsVehicleType = doc.data()['vehicleType'] as String?; _fareQuote = null; _quotedDistanceKm = null; }),
               title: Text('${doc.data()['vehicleType']} • ${doc.data()['registration']}'),
               subtitle: Text('क्षमता: ${doc.data()['capacityKg']} kg'),
             ),
@@ -1159,7 +1161,7 @@ class _BookingScreenState extends State<BookingScreen> {
           if (goods) ...[
             TextField(controller: category, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category'), hintText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category_hint'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
             const SizedBox(height: 12),
-            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_weight'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() { selectedGoodsVehicleId = null; _fareQuote = null; _quotedDistanceKm = null; })),
+            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_weight'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() { selectedGoodsVehicleId = null; _selectedGoodsVehicleType = null; _fareQuote = null; _quotedDistanceKm = null; })),
             const SizedBox(height: 12),
             TextField(controller: dimensions, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_dimensions'), hintText: 'e.g. 2m x 1m', border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
             CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_help')), value: loadingHelp, onChanged: (v) => setState(() { loadingHelp = v ?? false; _fareQuote = null; _quotedDistanceKm = null; })),
