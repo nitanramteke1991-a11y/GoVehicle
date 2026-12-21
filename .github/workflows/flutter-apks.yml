@@ -123,6 +123,11 @@ jobs:
                   getByName("debug") {
                       signingConfig = signingConfigs.getByName("debug")
                   }
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("debug")
+                      isMinifyEnabled = false
+                      isShrinkResources = false
+                  }
               }
               defaultConfig {'''
           )
@@ -143,7 +148,7 @@ jobs:
           PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
         run: |
           API_URL="${PAYMENT_API_BASE_URL:-https://govehicle.netlify.app}"
-          flutter build apk --debug --flavor customer --dart-define=APP_ROLE=customer --dart-define=PAYMENT_API_BASE_URL="$API_URL"
+          flutter build apk --release --flavor customer --dart-define=APP_ROLE=customer --dart-define=PAYMENT_API_BASE_URL="$API_URL"
 
       - name: Build Driver APK
         working-directory: build_src
@@ -151,7 +156,7 @@ jobs:
           PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
         run: |
           API_URL="${PAYMENT_API_BASE_URL:-https://govehicle.netlify.app}"
-          flutter build apk --debug --flavor driver --dart-define=APP_ROLE=driver --dart-define=PAYMENT_API_BASE_URL="$API_URL"
+          flutter build apk --release --flavor driver --dart-define=APP_ROLE=driver --dart-define=PAYMENT_API_BASE_URL="$API_URL"
 
       - name: Build Admin APK
         working-directory: build_src
@@ -159,7 +164,7 @@ jobs:
           PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
         run: |
           API_URL="${PAYMENT_API_BASE_URL:-https://govehicle.netlify.app}"
-          flutter build apk --debug --flavor admin --dart-define=APP_ROLE=admin --dart-define=PAYMENT_API_BASE_URL="$API_URL"
+          flutter build apk --release --flavor admin --dart-define=APP_ROLE=admin --dart-define=PAYMENT_API_BASE_URL="$API_URL"
 
       - name: Verify Firebase resources for each app flavor
         working-directory: build_src
@@ -216,10 +221,10 @@ jobs:
         working-directory: build_src
         shell: bash
         run: |
-          echo "=== Android debug signing certificate used by all three debug flavors ==="
+          echo "=== CI test signing certificate used by all three release flavors ==="
           KEY_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | awk '/SHA1:/{print toupper($2); exit}' | tr -d ':')"
           echo "Expected debug keystore SHA-1: $KEY_SHA1"
-          for APK in build/app/outputs/flutter-apk/app-customer-debug.apk build/app/outputs/flutter-apk/app-driver-debug.apk build/app/outputs/flutter-apk/app-admin-debug.apk; do
+          for APK in build/app/outputs/flutter-apk/app-customer-release.apk build/app/outputs/flutter-apk/app-driver-release.apk build/app/outputs/flutter-apk/app-admin-release.apk; do
             echo "=== Verify $APK ==="
             test -s "$APK"
           done
@@ -260,9 +265,9 @@ jobs:
         with:
           name: govehicle-flutter-v2-apks
           path: |
-            build_src/build/app/outputs/flutter-apk/app-customer-debug.apk
-            build_src/build/app/outputs/flutter-apk/app-driver-debug.apk
-            build_src/build/app/outputs/flutter-apk/app-admin-debug.apk
+            build_src/build/app/outputs/flutter-apk/app-customer-release.apk
+            build_src/build/app/outputs/flutter-apk/app-driver-release.apk
+            build_src/build/app/outputs/flutter-apk/app-admin-release.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -272,7 +277,8 @@ jobs:
           tag_name: govehicle-v2-${{ github.run_number }}
           name: GoVehicle Android APKs - Build ${{ github.run_number }}
           body: |
-            Direct APK downloads for GoVehicle.
+            Optimized release-mode APKs for sideload testing.
+            These are signed with the CI debug key and are not Play Store production releases.
             Install the Customer, Driver, or Admin APK on Android.
           files: |
             build_src/build/app/outputs/flutter-apk/app-customer-debug.apk
