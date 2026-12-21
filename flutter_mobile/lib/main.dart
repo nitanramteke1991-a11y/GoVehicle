@@ -876,7 +876,7 @@ class _BookingScreenState extends State<BookingScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('distance'),
-              hintText: 'उदा. 25',
+              hintText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('distance_hint'),
               prefixIcon: Icon(Icons.straighten_rounded),
               border: const OutlineInputBorder(),
               filled: true,
@@ -885,13 +885,13 @@ class _BookingScreenState extends State<BookingScreen> {
           ),
           const SizedBox(height: 20),
           if (goods) ...[
-            TextField(controller: category, decoration: const InputDecoration(labelText: 'मालाचा प्रकार', hintText: 'उदा. Furniture, किराणा, बांधकाम साहित्य', border: OutlineInputBorder(), filled: true, fillColor: Colors.white)),
+            TextField(controller: category, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category'), hintText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category_hint'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
             const SizedBox(height: 12),
-            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'मालाचे वजन (kg)', border: OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() => selectedGoodsVehicleId = null)),
+            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_weight'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() => selectedGoodsVehicleId = null)),
             const SizedBox(height: 12),
-            TextField(controller: dimensions, decoration: const InputDecoration(labelText: 'मालाचा आकार (ऐच्छिक)', hintText: 'उदा. 2m x 1m', border: OutlineInputBorder(), filled: true, fillColor: Colors.white)),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, title: const Text('Loading मदत हवी'), value: loadingHelp, onChanged: (v) => setState(() => loadingHelp = v ?? false)),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, title: const Text('Unloading मदत हवी'), value: unloadingHelp, onChanged: (v) => setState(() => unloadingHelp = v ?? false)),
+            TextField(controller: dimensions, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_dimensions'), hintText: 'e.g. 2m x 1m', border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_help')), value: loadingHelp, onChanged: (v) => setState(() => loadingHelp = v ?? false)),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('unloading_help')), value: unloadingHelp, onChanged: (v) => setState(() => unloadingHelp = v ?? false)),
             const SizedBox(height: 12),
             _goodsVehicleSelector(),
           ] else ...[
