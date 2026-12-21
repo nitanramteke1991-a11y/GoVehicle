@@ -1097,9 +1097,9 @@ class _BookingScreenState extends State<BookingScreen> {
           const SizedBox(height: 16),
           BookingOptionsPanel(onChanged: (options) => setState(() { _bookingOptions = options; _fareQuote = null; _quotedDistanceKm = null; })),
           const SizedBox(height: 16),
-          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded),
+          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded, onChanged: (_) => setState(() { _route = null; _pickupPoint = null; _dropPoint = null; _fareQuote = null; _quotedDistanceKm = null; })),
           const SizedBox(height: 12),
-          _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined),
+          _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined, onChanged: (_) => setState(() { _route = null; _pickupPoint = null; _dropPoint = null; _fareQuote = null; _quotedDistanceKm = null; })),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _routing ? null : _previewRoute,
@@ -1133,7 +1133,7 @@ class _BookingScreenState extends State<BookingScreen> {
               filled: true,
               fillColor: Colors.white,
             ),
-            onChanged: (_) => setState(() { _fareQuote = null; _quotedDistanceKm = null; }),
+            onChanged: (_) => setState(() { _route = null; _pickupPoint = null; _dropPoint = null; _fareQuote = null; _quotedDistanceKm = null; }),
           ),
           const SizedBox(height: 10),
           FilledButton.tonalIcon(
@@ -1553,14 +1553,16 @@ class MyBookingsScreen extends StatelessWidget {
 }
 
 class _LocationField extends StatelessWidget {
-  const _LocationField({required this.controller, required this.label, required this.icon});
+  const _LocationField({required this.controller, required this.label, required this.icon, this.onChanged});
   final TextEditingController controller;
   final String label;
   final IconData icon;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    onChanged: onChanged,
     decoration: InputDecoration(
       labelText: label,
       prefixIcon: Icon(icon),
