@@ -695,7 +695,7 @@ class HomeScreen extends StatelessWidget {
               const _ServiceTile(icon: Icons.navigation_rounded, title: ${tr}('live_trip_navigation'), subtitle: ${tr}('manage_partner_profile')),
               const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: ${tr}('earnings_reports'), subtitle: ${tr}('track_trips_settlements')),
               const _ServiceTile(icon: Icons.verified_user_rounded, title: ${tr}('vehicle_documents'), subtitle: ${tr}('manage_partner_profile')),
-              _ServiceTile(icon: Icons.local_shipping_rounded, title: 'Register goods vehicle', subtitle: 'Add Pickup, Mini Truck or Truck', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('register_goods_vehicle'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicle_intro'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
             ] else ...[
               _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
               _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1, onLanguageChanged: onLanguageChanged)))),
@@ -712,7 +712,7 @@ class HomeScreen extends StatelessWidget {
         onDestinationSelected: (index) {
           final currentUser = user;
           if (index == 1 && role == 'customer' && currentUser != null) {
-            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: currentUser)));
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: currentUser, onLanguageChanged: onLanguageChanged)));
           } else if (index == 1 && role == 'customer') {
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग पाहण्यासाठी Google Login करा.')));
           }
@@ -1142,13 +1142,17 @@ class _DriverBookingList extends StatelessWidget {
 
 
 class MyBookingsScreen extends StatelessWidget {
-  const MyBookingsScreen({super.key, required this.user});
+  const MyBookingsScreen({super.key, required this.user, this.onLanguageChanged});
   final User user;
+  final ValueChanged<String>? onLanguageChanged;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('my_bookings'))),
+      appBar: AppBar(
+        title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('my_bookings')),
+        actions: onLanguageChanged == null ? [] : [_LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!)],
+      ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: PassengerBookingRepository().watchMyBookings(user.uid),
         builder: (context, snapshot) {
