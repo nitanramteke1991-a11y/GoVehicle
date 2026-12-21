@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -15,6 +16,7 @@ import 'map_routing_service.dart';
 import 'booking_map.dart';
 import 'driver_location_service.dart';
 import 'live_tracking_map.dart';
+import 'fare_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1626,7 +1628,7 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       initialIndex: initialTab,
       child: Scaffold(
         appBar: AppBar(
@@ -1636,6 +1638,7 @@ class AdminDashboardScreen extends StatelessWidget {
             Tab(icon: const Icon(Icons.receipt_long_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings')),
             Tab(icon: const Icon(Icons.verified_user_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_approvals')),
             Tab(icon: const Icon(Icons.local_shipping_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicles')),
+            const Tab(icon: Icon(Icons.currency_rupee_rounded), text: 'भाडेदर'),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -1650,7 +1653,7 @@ class AdminDashboardScreen extends StatelessWidget {
                 child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('admin_claim_missing'), textAlign: TextAlign.center),
               ));
             }
-            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab()]);
+            return TabBarView(children: [const _AdminBookingsTab(), const _DriverApprovalsTab(), const _GoodsVehicleApprovalsTab(), _AdminFareSettingsTab(user: user)]);
           },
         ),
       ),
@@ -1658,6 +1661,186 @@ class AdminDashboardScreen extends StatelessWidget {
   }
 }
 
+
+
+class _AdminFareSettingsTab extends StatefulWidget {
+  const _AdminFareSettingsTab({super.key, required this.user});
+  final User user;
+
+  @override
+  State<_AdminFareSettingsTab> createState() => _AdminFareSettingsTabState();
+}
+
+class _AdminFareSettingsTabState extends State<_AdminFareSettingsTab> {
+  final FareSettingsRepository _repository = FareSettingsRepository();
+  final Map<String, TextEditingController> _controllers = {};
+  Map<String, dynamic> _settings = createDefaultMobileFareSettings();
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+
+  String _key(String service, String vehicle, String field) => 'rate::$service::$vehicle::$field';
+
+  TextEditingController _controller(String key, Object? value) {
+    return _controllers.putIfAbsent(key, () => TextEditingController(text: value?.toString() ?? ''));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final settings = await _repository.load();
+      for (final serviceEntry in (settings['rates'] as Map).entries) {
+        for (final vehicleEntry in (serviceEntry.value as Map).entries) {
+          final rate = vehicleEntry.value as Map;
+          for (final field in ['baseFare', 'perKm', 'minimumFare', 'outstationPerKm']) {
+            _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), field), rate[field]);
+          }
+        }
+      }
+      for (final entry in (settings['multipliers'] as Map).entries) {
+        _controller('multiplier::${entry.key}', entry.value);
+      }
+      for (final entry in (settings['fees'] as Map).entries) {
+        _controller('fee::${entry.key}', entry.value);
+      }
+      if (mounted) setState(() { _settings = settings; _loading = false; });
+    } catch (error) {
+      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _numberField(String label, TextEditingController controller, {bool optional = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: optional ? '$label (ऐच्छिक)' : label,
+        prefixText: '₹ ',
+        border: const OutlineInputBorder(),
+        isDense: true,
+      ),
+    ),
+  );
+
+  double _readNumber(String key, {bool optional = false}) {
+    final raw = _controllers[key]?.text.trim() ?? '';
+    if (optional && raw.isEmpty) return -1;
+    final value = double.tryParse(raw);
+    if (value == null || !value.isFinite || value < 0) {
+      throw StateError('सर्व भाडेदर शून्य किंवा त्यापेक्षा जास्त संख्या असावेत.');
+    }
+    return value;
+  }
+
+  Future<void> _save() async {
+    setState(() { _saving = true; _error = null; });
+    try {
+      final updated = jsonDecode(jsonEncode(_settings)) as Map<String, dynamic>;
+      for (final serviceEntry in (updated['rates'] as Map).entries) {
+        for (final vehicleEntry in (serviceEntry.value as Map).entries) {
+          final service = serviceEntry.key.toString();
+          final vehicle = vehicleEntry.key.toString();
+          final rate = vehicleEntry.value as Map;
+          for (final field in ['baseFare', 'perKm', 'minimumFare']) {
+            rate[field] = _readNumber(_key(service, vehicle, field));
+          }
+          final outstationRate = _readNumber(_key(service, vehicle, 'outstationPerKm'), optional: true);
+          if (outstationRate < 0) {
+            rate.remove('outstationPerKm');
+          } else {
+            rate['outstationPerKm'] = outstationRate;
+          }
+        }
+      }
+      final multipliers = updated['multipliers'] as Map;
+      for (final key in multipliers.keys.toList()) {
+        final value = _readNumber('multiplier::$key');
+        if (value < 1) throw StateError('Outstation आणि Round Trip गुणक किमान 1 असावेत.');
+        multipliers[key] = value;
+      }
+      final fees = updated['fees'] as Map;
+      for (final key in fees.keys.toList()) {
+        fees[key] = _readNumber('fee::$key');
+      }
+      await _repository.save(admin: widget.user, settings: updated);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('भाडेदर सुरक्षितपणे सेव्ह झाले.')));
+      await _load();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null && _controllers.isEmpty) {
+      return Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!, textAlign: TextAlign.center)));
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('प्रत्येक वाहन आणि सेवेसाठी भाडे ठरवा. हे दर पुढील नवीन बुकिंगच्या अंदाजासाठी वापरले जातील.',
+          style: TextStyle(color: Color(0xFF667085))),
+        const SizedBox(height: 14),
+        for (final serviceEntry in (_settings['rates'] as Map).entries) ...[
+          Text(serviceEntry.key == 'ride' ? 'प्रवासी वाहने' : 'मालवाहू वाहने',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          for (final vehicleEntry in (serviceEntry.value as Map).entries)
+            Card(
+              margin: const EdgeInsets.symmetric(vertical: 7),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(vehicleEntry.key.toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  _numberField('Base Fare', _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), 'baseFare'), (vehicleEntry.value as Map)['baseFare'])),
+                  _numberField('स्थानिक प्रति km', _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), 'perKm'), (vehicleEntry.value as Map)['perKm'])),
+                  _numberField('किमान भाडे', _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), 'minimumFare'), (vehicleEntry.value as Map)['minimumFare'])),
+                  _numberField('Outstation प्रति km', _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), 'outstationPerKm'), (vehicleEntry.value as Map)['outstationPerKm']), optional: true),
+                ]),
+              ),
+            ),
+        ],
+        const SizedBox(height: 8),
+        const Text('प्रवास गुणक', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        _numberField('Outstation गुणक', _controller('multiplier::outstation', (_settings['multipliers'] as Map)['outstation'])),
+        _numberField('Round Trip गुणक', _controller('multiplier::roundTrip', (_settings['multipliers'] as Map)['roundTrip'])),
+        const Text('अतिरिक्त शुल्क', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        _numberField('Scheduled शुल्क', _controller('fee::scheduled', (_settings['fees'] as Map)['scheduled'])),
+        _numberField('Loading शुल्क', _controller('fee::loading', (_settings['fees'] as Map)['loading'])),
+        _numberField('Unloading शुल्क', _controller('fee::unloading', (_settings['fees'] as Map)['unloading'])),
+        _numberField('प्रतीक्षा शुल्क प्रति मिनिट', _controller('fee::waitingPerMinute', (_settings['fees'] as Map)['waitingPerMinute'] ?? 0)),
+        if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_error!, style: const TextStyle(color: Colors.deepOrange))),
+        FilledButton.icon(
+          onPressed: _saving ? null : _save,
+          icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded),
+          label: Text(_saving ? 'सेव्ह होत आहे…' : 'भाडेदर सेव्ह करा'),
+        ),
+        const SizedBox(height: 8),
+        const Text('प्रतीक्षा शुल्काचा प्रत्यक्ष वापर trusted waiting time नोंदणी जोडल्यावरच होईल. पेमेंटपूर्वी सर्व्हर भाडे पुन्हा मोजतो.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
+      ],
+    );
+  }
+}
 
 class GoodsVehicleRegistrationScreen extends StatefulWidget {
   const GoodsVehicleRegistrationScreen({super.key, required this.user, this.onLanguageChanged});
