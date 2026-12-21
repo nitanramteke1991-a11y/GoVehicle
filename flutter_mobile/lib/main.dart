@@ -4,11 +4,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_strings.dart';
 import 'booking_options.dart';
 import 'payment_checkout.dart';
+import 'map_routing_service.dart';
+import 'booking_map.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -851,6 +854,10 @@ class _BookingScreenState extends State<BookingScreen> {
   bool unloadingHelp = false;
   BookingOptions _bookingOptions = BookingOptions.localNow();
   bool saving = false;
+  final MapRoutingService _routingService = MapRoutingService();
+  RouteResult? _routeResult;
+  bool _routeLoading = false;
+  String? _routeError;
 
   @override
   void initState() {
@@ -867,6 +874,30 @@ class _BookingScreenState extends State<BookingScreen> {
     dimensions.dispose();
     distanceKm.dispose();
     super.dispose();
+  }
+
+  Future<void> _estimateRoute() async {
+    if (pickup.text.trim().isEmpty || drop.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup आणि Drop ठिकाण आधी भरा.')));
+      return;
+    }
+    setState(() { _routeLoading = true; _routeError = null; });
+    try {
+      final pickupPoint = await _routingService.geocodePlace(pickup.text);
+      final dropPoint = await _routingService.geocodePlace(drop.text);
+      final route = await _routingService.getDrivingRoute(pickup: pickupPoint, drop: dropPoint);
+      if (!mounted) return;
+      setState(() {
+        _routeResult = route;
+        distanceKm.text = route.distanceKm.toStringAsFixed(1);
+        _routeError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _routeResult = null; _routeError = error.toString(); });
+    } finally {
+      if (mounted) setState(() => _routeLoading = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -981,9 +1012,37 @@ class _BookingScreenState extends State<BookingScreen> {
           const SizedBox(height: 16),
           BookingOptionsPanel(onChanged: (options) => setState(() => _bookingOptions = options)),
           const SizedBox(height: 16),
-          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded),
+          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded, onChanged: (_) => setState(() => _routeResult = null)),
           const SizedBox(height: 12),
-          _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined),
+          _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined, onChanged: (_) => setState(() => _routeResult = null)),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _routeLoading ? null : _estimateRoute,
+            icon: _routeLoading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.map_outlined),
+            label: const Text('नकाशावर मार्ग व अंतर तपासा'),
+          ),
+          if (_routeError != null) ...[
+            const SizedBox(height: 6),
+            Text('मार्ग मिळाला नाही: $_routeError\nतुम्ही अंतर स्वतः भरू शकता.', style: const TextStyle(color: Colors.deepOrange, fontSize: 12)),
+          ],
+          if (_routeResult != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 230,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: BookingMap(
+                  pickup: _routeResult!.points.first,
+                  drop: _routeResult!.points.last,
+                  routePoints: _routeResult!.points,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text('रस्त्याचे अंतर: ${_routeResult!.distanceKm.toStringAsFixed(1)} km · अंदाजे वेळ: ${_routeResult!.durationMinutes} मिनिटे', style: const TextStyle(fontWeight: FontWeight.w600)),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: distanceKm,
@@ -1347,14 +1406,16 @@ class MyBookingsScreen extends StatelessWidget {
 }
 
 class _LocationField extends StatelessWidget {
-  const _LocationField({required this.controller, required this.label, required this.icon});
+  const _LocationField({required this.controller, required this.label, required this.icon, this.onChanged});
   final TextEditingController controller;
   final String label;
   final IconData icon;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    onChanged: onChanged,
     decoration: InputDecoration(
       labelText: label,
       prefixIcon: Icon(icon),
