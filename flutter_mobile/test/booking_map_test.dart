@@ -21,7 +21,7 @@ void main() {
     ));
 
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
-    expect(find.byTooltip('Pickup'), findsOneWidget);
-    expect(find.byTooltip('Drop'), findsOneWidget);
+    expect(find.text('Pickup'), findsOneWidget);
+    expect(find.text('Drop'), findsOneWidget);
   });
 }
