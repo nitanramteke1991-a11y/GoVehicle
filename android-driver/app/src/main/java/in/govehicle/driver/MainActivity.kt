@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity() {
         }
         emergencyNameInput = EditText(this).apply {
             hint = "Emergency Contact नाव"
-            singleLine = true
+            maxLines = 1
             textSize = 16f
         }
         emergencyPhoneInput = EditText(this).apply {
