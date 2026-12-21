@@ -21,6 +21,7 @@ Map<String, dynamic> buildPassengerBookingData({
   required String pickup,
   required String drop,
   required String vehicle,
+  required double distanceKm,
   BookingOptions? bookingOptions,
   required DateTime now,
 }) {
@@ -42,6 +43,7 @@ Map<String, dynamic> buildPassengerBookingData({
     'pickup': pickup.trim(),
     'drop': drop.trim(),
     'vehicle': vehicle,
+    'distanceKm': distanceKm,
     'date': date,
     'time': time,
   };
@@ -54,6 +56,7 @@ Map<String, dynamic> buildGoodsBookingData({
   required String pickup,
   required String drop,
   required String vehicle,
+  required double distanceKm,
   required String goodsVehicleId,
   required String goodsVehicleOwnerUid,
   required String category,
@@ -91,6 +94,7 @@ Map<String, dynamic> buildGoodsBookingData({
     'pickup': pickup.trim(),
     'drop': drop.trim(),
     'vehicle': vehicle,
+    'distanceKm': distanceKm,
     'date': date,
     'time': time,
   };
@@ -189,6 +193,7 @@ class PassengerBookingRepository {
     required String pickup,
     required String drop,
     required String vehicle,
+    required double distanceKm,
     BookingOptions? bookingOptions,
   }) async {
     final email = user.email;
@@ -213,6 +218,7 @@ class PassengerBookingRepository {
       pickup: pickup,
       drop: drop,
       vehicle: vehicle,
+      distanceKm: distanceKm,
       bookingOptions: bookingOptions,
       now: DateTime.now(),
     );
@@ -227,6 +233,7 @@ class PassengerBookingRepository {
     required User user,
     required String pickup,
     required String drop,
+    required double distanceKm,
     required String goodsVehicleId,
     required String category,
     required double weightKg,
@@ -259,6 +266,7 @@ class PassengerBookingRepository {
       pickup: pickup,
       drop: drop,
       vehicle: vehicleData['vehicleType'] as String,
+      distanceKm: distanceKm,
       goodsVehicleId: goodsVehicleId,
       goodsVehicleOwnerUid: vehicleData['ownerUid'] as String,
       category: category,
@@ -619,7 +627,8 @@ class _BookingScreenState extends State<BookingScreen> {
   final category = TextEditingController();
   final weight = TextEditingController();
   final dimensions = TextEditingController();
-  String vehicle = 'Mini';
+  final distanceKm = TextEditingController();
+  String vehicle = 'Hatchback';
   String? selectedGoodsVehicleId;
   bool loadingHelp = false;
   bool unloadingHelp = false;
@@ -639,12 +648,18 @@ class _BookingScreenState extends State<BookingScreen> {
     category.dispose();
     weight.dispose();
     dimensions.dispose();
+    distanceKm.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (pickup.text.trim().isEmpty || drop.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup आणि Drop ठिकाण भरा.')));
+      return;
+    }
+    final distance = double.tryParse(distanceKm.text.trim());
+    if (distance == null || distance <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('प्रवासाचे अंदाजे अंतर (km) योग्य भरा.')));
       return;
     }
     final optionsError = _bookingOptions.validationError(now: DateTime.now());
@@ -672,6 +687,7 @@ class _BookingScreenState extends State<BookingScreen> {
           user: user,
           pickup: pickup.text,
           drop: drop.text,
+          distanceKm: distance,
           goodsVehicleId: selectedGoodsVehicleId!,
           category: category.text,
           weightKg: double.parse(weight.text.trim()),
@@ -686,6 +702,7 @@ class _BookingScreenState extends State<BookingScreen> {
           pickup: pickup.text,
           drop: drop.text,
           vehicle: vehicle,
+          distanceKm: distance,
           bookingOptions: _bookingOptions,
         );
       }
@@ -745,6 +762,19 @@ class _BookingScreenState extends State<BookingScreen> {
           _LocationField(controller: pickup, label: 'Pickup location', icon: Icons.my_location_rounded),
           const SizedBox(height: 12),
           _LocationField(controller: drop, label: 'Drop location', icon: Icons.location_on_outlined),
+          const SizedBox(height: 12),
+          TextField(
+            controller: distanceKm,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'अंदाजे प्रवासाचे अंतर (km)',
+              hintText: 'उदा. 25',
+              prefixIcon: Icon(Icons.straighten_rounded),
+              border: OutlineInputBorder(),
+              filled: true,
+              fillColor: Colors.white,
+            ),
+          ),
           const SizedBox(height: 20),
           if (goods) ...[
             TextField(controller: category, decoration: const InputDecoration(labelText: 'मालाचा प्रकार', hintText: 'उदा. Furniture, किराणा, बांधकाम साहित्य', border: OutlineInputBorder(), filled: true, fillColor: Colors.white)),
@@ -762,7 +792,7 @@ class _BookingScreenState extends State<BookingScreen> {
             DropdownButtonFormField<String>(
               value: vehicle,
               decoration: const InputDecoration(border: OutlineInputBorder(), filled: true, fillColor: Colors.white),
-              items: ['Mini', 'Sedan', 'SUV'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              items: ['Auto', 'Hatchback', 'Sedan', 'SUV', 'Premium'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
               onChanged: (v) => setState(() => vehicle = v ?? vehicle),
             ),
           ],
