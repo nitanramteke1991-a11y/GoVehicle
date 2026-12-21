@@ -12,14 +12,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: govehicle-cloudflare-staging
+  group: govevehicle-cloudflare-staging
   cancel-in-progress: false
 
 jobs:
   deploy-staging:
     if: ${{ inputs.confirm_staging == 'DEPLOY-STAGING' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment: cloudflare-staging
     steps:
       - name: Check out Cloudflare migration branch
@@ -31,6 +31,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run complete automated test suite
+        run: npm test
 
       - name: Validate required Cloudflare credentials
         env:
@@ -60,7 +67,7 @@ jobs:
         run: |
           set -euo pipefail
           cat > wrangler.staging.generated.toml <<EOF
-          name = "govehicle-api-staging"
+          name = "govevehicle-api-staging"
           main = "worker/index.mjs"
           compatibility_date = "2026-12-18"
           account_id = "$CLOUDFLARE_ACCOUNT_ID"
@@ -69,12 +76,12 @@ jobs:
 
           [vars]
           CORS_ORIGIN = "https://nitanramteke1991-a11y.github.io"
-          FIREBASE_PROJECT_ID = "govehicle-911c0"
+          FIREBASE_PROJECT_ID = "govevehicle-911c0"
           GOVEHICLE_COMMISSION_PERCENT = "10"
 
           [[d1_databases]]
           binding = "DB"
-          database_name = "govehicle-staging"
+          database_name = "govevehicle-staging"
           database_id = "$CLOUDFLARE_D1_DATABASE_ID"
           migrations_dir = "worker/db/migrations"
           EOF
@@ -82,12 +89,26 @@ jobs:
       - name: Apply D1 migrations to staging database
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 d1 migrations apply govehicle-staging --remote --config wrangler.staging.generated.toml
+        run: npx --yes wrangler@4 d1 migrations apply govevehicle-staging --remote --config wrangler.staging.generated.toml
+
+      - name: Verify D1 staging migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 d1 migrations list govevehicle-staging --remote --config wrangler.staging.generated.toml
 
       - name: Deploy isolated staging Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npx --yes wrangler@4 deploy --config wrangler.staging.generated.toml
+
+      - name: Smoke test deployed staging Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 3 \
+            https://govevehicle-api-staging.nitanramteke1991.workers.dev/healthz)"
+          echo "$response"
+          node -e 'const body = JSON.parse(process.argv[1]); if (body.ok !== true) process.exit(1);' "$response"
 
       - name: Remove generated config
         if: always()
