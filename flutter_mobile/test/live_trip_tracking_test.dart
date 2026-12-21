@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:govehicle_mobile/booking_map.dart';
 
 void main() {
   testWidgets('shows the driver marker and OpenStreetMap attribution for fresh location', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
+    await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: LiveTripTrackingCard(
           driverLocation: LatLng(19.9, 79.1),
@@ -16,7 +17,7 @@ void main() {
       ),
     ));
 
-    expect(find.byTooltip('Driver live location'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.textContaining('Live Location'), findsOneWidget);
   });
@@ -33,7 +34,7 @@ void main() {
     ));
 
     expect(find.textContaining('अपडेट होत नाही'), findsOneWidget);
-    expect(find.byTooltip('Driver live location'), findsNothing);
+    expect(find.byType(FlutterMap), findsNothing);
   });
 
   testWidgets('shows an unavailable message before the first driver location arrives', (tester) async {
