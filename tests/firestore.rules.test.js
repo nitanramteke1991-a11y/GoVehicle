@@ -145,6 +145,15 @@ test('customer cannot forge driver-owned fields in a new booking', async () => {
     pickup: 'Gondpipari',
     drop: 'Chandrapur',
   }));
+  await assertFails(setDoc(doc(db, 'bookings', 'forged-waiting-fee'), {
+    customerId: 'customer-1',
+    customerEmail: 'customer@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    waitingMinutes: 90,
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+  }));
 });
 
 test('only online drivers can read unassigned pending bookings', async () => {
