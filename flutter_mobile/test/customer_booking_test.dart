@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:govehicle_mobile/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('passenger booking payload follows the Firestore customer-create contract', () {
@@ -169,12 +170,13 @@ void main() {
     });
   });
 
-  testWidgets('customer can open passenger ride booking', (tester) async {
+  testWidgets('customer can open passenger ride booking in default Marathi', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
-    await tester.tap(find.text('Passenger ride'));
+    await tester.tap(find.text('प्रवासी प्रवास'));
     await tester.pumpAndSettle();
-    expect(find.text('Book your ride'), findsOneWidget);
-    expect(find.text('Pickup location'), findsOneWidget);
-    expect(find.text('Drop location'), findsOneWidget);
+    expect(find.text('प्रवासी गाडी बुक करा'), findsOneWidget);
+    expect(find.text('गाडी कुठून घ्यायची?'), findsOneWidget);
+    expect(find.text('कुठे जायचे आहे?'), findsOneWidget);
   });
 }
