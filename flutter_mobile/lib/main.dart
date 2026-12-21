@@ -1579,7 +1579,7 @@ class AdminDashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 4,
-      initialIndex: initialTab.clamp(0, 3),
+      initialIndex: initialTab < 0 ? 0 : (initialTab > 3 ? 3 : initialTab),
       child: Scaffold(
         appBar: AppBar(
           title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_govehicle'), style: const TextStyle(fontWeight: FontWeight.w800)),
