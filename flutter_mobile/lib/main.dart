@@ -707,7 +707,7 @@ class _BookingScreenState extends State<BookingScreen> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग सेव्ह झाली. पेमेंट पूर्ण करण्यासाठी My Bookings मध्ये Pay now निवडा.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('बुकिंग क्रमांक: $bookingId सेव्ह झाला. पेमेंटसाठी My Bookings मध्ये Pay now निवडा.')));
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: user)));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('बुकिंग सेव्ह झाली नाही: $e')));
