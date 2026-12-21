@@ -631,7 +631,7 @@ class HomeScreen extends StatelessWidget {
 
   void _open(BuildContext context, String service) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => BookingScreen(goods: service == 'Goods transport'),
+      builder: (_) => BookingScreen(goods: service == 'Goods transport', onLanguageChanged: onLanguageChanged),
     ));
   }
 
@@ -723,8 +723,9 @@ class HomeScreen extends StatelessWidget {
 }
 
 class BookingScreen extends StatefulWidget {
-  const BookingScreen({super.key, required this.goods});
+  const BookingScreen({super.key, required this.goods, this.onLanguageChanged});
   final bool goods;
+  final ValueChanged<String>? onLanguageChanged;
 
   @override
   State<BookingScreen> createState() => _BookingScreenState();
@@ -860,7 +861,12 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget build(BuildContext context) {
     final goods = widget.goods;
     return Scaffold(
-      appBar: AppBar(title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(goods ? 'book_goods' : 'book_ride'))),
+      appBar: AppBar(
+        title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(goods ? 'book_goods' : 'book_ride')),
+        actions: onLanguageChanged == null ? [] : [
+          _LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
