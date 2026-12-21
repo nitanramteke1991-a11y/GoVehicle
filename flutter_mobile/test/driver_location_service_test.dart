@@ -46,7 +46,7 @@ void main() {
       'assignedDriverId': 'another-driver',
       'status': 'started',
     });
-    final positions = StreamController<Position>();
+    final positions = StreamController<Position>.broadcast();
     final service = DriverLocationService(
       store: store,
       currentUserId: () => 'driver-1',
@@ -70,7 +70,7 @@ void main() {
       'assignedDriverId': 'driver-1',
       'status': 'started',
     });
-    final positions = StreamController<Position>();
+    final positions = StreamController<Position>.broadcast();
     final service = DriverLocationService(
       store: store,
       currentUserId: () => 'driver-1',
@@ -106,7 +106,7 @@ void main() {
       'assignedDriverId': 'driver-1',
       'status': 'started',
     });
-    final positions = StreamController<Position>();
+    final positions = StreamController<Position>.broadcast();
     final service = DriverLocationService(
       store: store,
       currentUserId: () => 'driver-1',
