@@ -691,10 +691,10 @@ class HomeScreen extends StatelessWidget {
               _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_transport'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_subtitle'), onTap: () => _open(context, 'Goods transport')),
               _ServiceTile(icon: Icons.route_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation_subtitle'), onTap: () => _open(context, 'Passenger ride')),
             ] else if (isDriver) ...[
-              _ServiceTile(icon: Icons.assignment_rounded, title: ${tr}('available_bookings'), subtitle: ${tr}('view_accept_requests'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverBookingsScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
-              const _ServiceTile(icon: Icons.navigation_rounded, title: ${tr}('live_trip_navigation'), subtitle: ${tr}('manage_partner_profile')),
-              const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: ${tr}('earnings_reports'), subtitle: ${tr}('track_trips_settlements')),
-              const _ServiceTile(icon: Icons.verified_user_rounded, title: ${tr}('vehicle_documents'), subtitle: ${tr}('manage_partner_profile')),
+              _ServiceTile(icon: Icons.assignment_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('available_bookings'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('view_accept_requests'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverBookingsScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
+              const _ServiceTile(icon: Icons.navigation_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('live_trip_navigation'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_partner_profile')),
+              const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('earnings_reports'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('track_trips_settlements')),
+              const _ServiceTile(icon: Icons.verified_user_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('vehicle_documents'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_partner_profile')),
               _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('register_goods_vehicle'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicle_intro'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
             ] else ...[
               _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
@@ -1294,8 +1294,8 @@ class AdminDashboardScreen extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
             if (claim.data != true) {
-              return const Center(child: Padding(
-                padding: EdgeInsets.all(24),
+              return Center(child: Padding(
+                padding: const EdgeInsets.all(24),
                 child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('admin_claim_missing'), textAlign: TextAlign.center),
               ));
             }
