@@ -668,8 +668,23 @@ class HomeScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF155EEF), Color(0xFF477BFA)]),
                 borderRadius: BorderRadius.circular(24),
+                image: DecorationImage(
+                  image: NetworkImage(
+                    isAdmin
+                        ? 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=85'
+                        : isDriver
+                            ? 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=1200&q=85'
+                            : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&q=85',
+                  ),
+                  fit: BoxFit.cover,
+                  onError: (_, __) {},
+                ),
+                gradient: const LinearGradient(
+                  colors: [Color(0xDD102A56), Color(0xAA155EEF), Color(0x55155EEF)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(isAdmin ? 'Platform overview' : isDriver ? 'Your next trip starts here' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home_prompt'),
@@ -681,6 +696,32 @@ class HomeScreen extends StatelessWidget {
                 Text(isAdmin ? 'Bookings • Partners • Payments' : isDriver ? 'Passenger rides • Goods • Outstation' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home_services'),
                     style: const TextStyle(color: Colors.white, fontSize: 13)),
               ]),
+            ),
+            const SizedBox(height: 18),
+            if (!isDriver && !isAdmin) SizedBox(
+              height: 126,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: const [
+                  _HomeImageTile(
+                    title: 'Passenger rides',
+                    subtitle: 'Comfortable city travel',
+                    imageUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=700&q=80',
+                  ),
+                  SizedBox(width: 12),
+                  _HomeImageTile(
+                    title: 'Goods transport',
+                    subtitle: 'Move goods with ease',
+                    imageUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=700&q=80',
+                  ),
+                  SizedBox(width: 12),
+                  _HomeImageTile(
+                    title: 'Outstation trips',
+                    subtitle: 'Plan your next journey',
+                    imageUrl: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=700&q=80',
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 22),
             Text(isAdmin ? 'Admin tools' : isDriver ? 'Partner services' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('choose_service'),
@@ -723,6 +764,65 @@ class HomeScreen extends StatelessWidget {
           NavigationDestination(icon: const Icon(Icons.account_balance_wallet_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('wallet')),
           NavigationDestination(icon: const Icon(Icons.person_outline_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('profile')),
         ],
+      ),
+    );
+  }
+}
+
+class _HomeImageTile extends StatelessWidget {
+  const _HomeImageTile({
+    required this.title,
+    required this.subtitle,
+    required this.imageUrl,
+  });
+
+  final String title;
+  final String subtitle;
+  final String imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: SizedBox(
+        width: 218,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                color: const Color(0xFFE6ECF5),
+                child: const Icon(Icons.photo_outlined, size: 36, color: Color(0xFF667085)),
+              ),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.black.withValues(alpha: 0.72), Colors.transparent],
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 12,
+              bottom: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                  const SizedBox(height: 3),
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 11)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
