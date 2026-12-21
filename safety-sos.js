@@ -74,7 +74,7 @@
  async function enableAdminPush(db,user){
    const vapidKey=String(window.GV_FIREBASE_VAPID_KEY||'').trim();
    if(!vapidKey)return set('adminNotificationStatus','Firebase Console मधील Web Push public key अजून सेट केलेली नाही.');
-   if(!('serviceWorker' in navigator)||!firebase.messaging||!firebase.messaging.isSupported())return set('adminNotificationStatus','या Browser मध्ये Firebase background push उपलब्ध नाही.');
+   if(!('serviceWorker' in navigator)||!firebase.messaging||!(await firebase.messaging.isSupported()))return set('adminNotificationStatus','या Browser मध्ये Firebase background push उपलब्ध नाही.');
    const registration=await navigator.serviceWorker.register('./firebase-messaging-sw.js',{scope:'./'});
    const messaging=firebase.messaging();
    const token=await messaging.getToken({vapidKey,serviceWorkerRegistration:registration});
