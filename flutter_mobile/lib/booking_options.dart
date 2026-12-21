@@ -162,7 +162,7 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
           DropdownButtonFormField<BookingMode>(
             value: _bookingMode,
             decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('booking_when'), border: const OutlineInputBorder()),
-            items: const [
+            items: [
               DropdownMenuItem(value: BookingMode.now, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('book_now'))),
               DropdownMenuItem(value: BookingMode.scheduled, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('schedule'))),
             ],
@@ -195,7 +195,7 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
             DropdownButtonFormField<TripPlan>(
               value: _tripPlan,
               decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_plan'), border: const OutlineInputBorder()),
-              items: const [
+              items: [
                 DropdownMenuItem(value: TripPlan.oneWay, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('one_way'))),
                 DropdownMenuItem(value: TripPlan.roundTrip, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('round_trip'))),
                 DropdownMenuItem(value: TripPlan.multiCity, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('multi_city'))),
