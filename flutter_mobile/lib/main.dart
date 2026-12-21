@@ -1409,11 +1409,11 @@ class _AdminBookingsTab extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             Row(children: [
-              Expanded(child: _AdminMetric(title: 'एकूण बुकिंग', value: '${docs.length}', icon: Icons.receipt_long_rounded)),
+              Expanded(child: _AdminMetric(title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('total_bookings'), value: '${docs.length}', icon: Icons.receipt_long_rounded)),
               const SizedBox(width: 10),
-              Expanded(child: _AdminMetric(title: 'Pending', value: '$pending', icon: Icons.hourglass_top_rounded)),
+              Expanded(child: _AdminMetric(title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pending'), value: '$pending', icon: Icons.hourglass_top_rounded)),
               const SizedBox(width: 10),
-              Expanded(child: _AdminMetric(title: 'Active', value: '$active', icon: Icons.route_rounded)),
+              Expanded(child: _AdminMetric(title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('active'), value: '$active', icon: Icons.route_rounded)),
             ]),
             const SizedBox(height: 16),
             for (final doc in docs)
@@ -1422,7 +1422,7 @@ class _AdminBookingsTab extends StatelessWidget {
                 subtitle: Text('${doc.data()['serviceType'] ?? 'ride'} • ${doc.data()['vehicle'] ?? 'Vehicle'} • ${doc.data()['status'] ?? 'unknown'} • Payment: ${doc.data()['paymentStatus'] ?? 'unpaid'}'),
                 trailing: const Icon(Icons.chevron_right_rounded),
               )),
-            if (docs.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('अद्याप बुकिंग उपलब्ध नाही.', textAlign: TextAlign.center)),
+            if (docs.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('no_bookings_yet'), textAlign: TextAlign.center)),
           ],
         );
       },
@@ -1437,7 +1437,7 @@ class _DriverApprovalsTab extends StatelessWidget {
     final data = application.data();
     final uid = data['ownerUid'] as String?;
     if (uid == null || uid.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('अर्जामध्ये User UID उपलब्ध नाही.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('application_uid_missing'))));
       return;
     }
     try {
@@ -1459,9 +1459,9 @@ class _DriverApprovalsTab extends StatelessWidget {
         }, SetOptions(merge: true));
       }
       await batch.commit();
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(approve ? 'Driver अर्ज मंजूर केला.' : 'Driver अर्ज नाकारला.')));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(approve ? 'driver_application_approved' : 'driver_application_rejected'))));
     } catch (e) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('कारवाई अयशस्वी: $e')));
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('action_failed')}: $e')));
     }
   }
 
@@ -1474,7 +1474,7 @@ class _DriverApprovalsTab extends StatelessWidget {
         if (snapshot.hasError) return Center(child: Text('अर्ज लोड झाले नाहीत: ${snapshot.error}'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
-        if (docs.isEmpty) return const Center(child: Text('सध्या मंजुरीसाठी Driver अर्ज नाहीत.'));
+        if (docs.isEmpty) return Center(child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('no_driver_applications')));
         return ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: docs.length,
@@ -1491,9 +1491,9 @@ class _DriverApprovalsTab extends StatelessWidget {
                   Text('${d['vehicleType'] ?? ''} • ${d['registration'] ?? ''} • Capacity: ${d['capacity'] ?? '-'}'),
                   const SizedBox(height: 12),
                   Row(children: [
-                    Expanded(child: OutlinedButton(onPressed: () => _review(context, doc, false, adminUid), child: const Text('Reject'))),
+                    Expanded(child: OutlinedButton(onPressed: () => _review(context, doc, false, adminUid), child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('reject')))),
                     const SizedBox(width: 10),
-                    Expanded(child: FilledButton(onPressed: () => _review(context, doc, true, adminUid), child: const Text('Approve driver'))),
+                    Expanded(child: FilledButton(onPressed: () => _review(context, doc, true, adminUid), child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('approve_driver')))),
                   ]),
                 ]),
               ),
@@ -1518,7 +1518,7 @@ class _GoodsVehicleApprovalsTab extends StatelessWidget {
         if (snapshot.hasError) return Center(child: Text('मालवाहू वाहन अर्ज लोड झाले नाहीत: ${snapshot.error}'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
-        if (docs.isEmpty) return const Center(child: Text('सध्या मंजुरीसाठी मालवाहू वाहन अर्ज नाहीत.'));
+        if (docs.isEmpty) return Center(child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('no_goods_vehicle_applications')));
         return ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: docs.length,
@@ -1532,7 +1532,7 @@ class _GoodsVehicleApprovalsTab extends StatelessWidget {
                   'reviewedBy': adminUid,
                   'reviewedAt': FieldValue.serverTimestamp(),
                 });
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(approve ? 'मालवाहू वाहन मंजूर केले.' : 'वाहन अर्ज नाकारला.')));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(approve ? 'goods_vehicle_approved' : 'vehicle_application_rejected'))));
               } catch (e) {
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('कारवाई अयशस्वी: $e')));
               }
@@ -1548,7 +1548,7 @@ class _GoodsVehicleApprovalsTab extends StatelessWidget {
                   Row(children: [
                     Expanded(child: OutlinedButton(onPressed: () => review(false), child: const Text('Reject'))),
                     const SizedBox(width: 10),
-                    Expanded(child: FilledButton(onPressed: () => review(true), child: const Text('Approve vehicle'))),
+                    Expanded(child: FilledButton(onPressed: () => review(true), child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('approve_vehicle')))),
                   ]),
                 ]),
               ),
