@@ -18,6 +18,22 @@ void main() {
     }
   });
 
+  test('driver, admin and goods vehicle labels exist in all ten languages', () {
+    const keys = [
+      'driver_partner', 'available_bookings', 'view_accept_requests',
+      'live_trip_navigation', 'earnings_reports', 'vehicle_documents',
+      'admin_tools', 'manage_govehicle', 'driver_approvals', 'goods_vehicles',
+      'total_bookings', 'no_driver_applications', 'no_goods_vehicle_applications',
+      'approve_driver', 'approve_vehicle', 'reject', 'goods_vehicle_intro',
+      'vehicle_type', 'vehicle_registration', 'load_capacity', 'my_goods_vehicles',
+    ];
+    for (final language in supportedLanguageCodes) {
+      for (final key in keys) {
+        expect(GoVehicleStrings(language).text(key), isNotEmpty, reason: '$key missing for $language');
+      }
+    }
+  });
+
   test('unknown language falls back to Marathi', () {
     expect(GoVehicleStrings('xx').text('choose_service'), 'सेवा निवडा');
   });
