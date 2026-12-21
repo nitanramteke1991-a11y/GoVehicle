@@ -78,4 +78,73 @@ void main() {
 
     await expectLater(api.createOrder('booking_123'), throwsA(isA<PaymentApiException>()));
   });
+
+  test('requests a server-calculated fare quote with booking options', () async {
+    late http.Request captured;
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'firebase-id-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({
+          'settingsVersion': 1,
+          'quote': {
+            'currency': 'INR',
+            'totalFare': 250,
+            'distanceKm': 12.5,
+            'billableDistanceKm': 25,
+            'settingsVersion': 1,
+            'breakdown': {'baseFare': 50, 'distanceFare': 200},
+          },
+        }), 200);
+      }),
+    );
+
+    final quote = await api.getFareQuote(
+      serviceType: 'ride',
+      vehicle: 'Sedan',
+      distanceKm: 12.5,
+      tripType: 'outstation',
+      bookingMode: 'scheduled',
+      tripPlan: 'round_trip',
+    );
+
+    expect(captured.url.toString(), 'https://payments.example.test/api/payments/quote');
+    expect(captured.headers['authorization'], 'Bearer firebase-id-token');
+    expect(jsonDecode(captured.body), {
+      'serviceType': 'ride',
+      'vehicle': 'Sedan',
+      'distanceKm': 12.5,
+      'tripType': 'outstation',
+      'bookingMode': 'scheduled',
+      'tripPlan': 'round_trip',
+      'goodsDetails': {},
+    });
+    expect(quote.totalFare, 250);
+    expect(quote.billableDistanceKm, 25);
+  });
+
+  test('rejects incomplete server fare quote responses', () async {
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'firebase-id-token',
+      client: MockClient((_) async => http.Response(jsonEncode({
+        'settingsVersion': 1,
+        'quote': {'currency': 'INR', 'totalFare': 0},
+      }), 200)),
+    );
+
+    await expectLater(
+      api.getFareQuote(
+        serviceType: 'ride',
+        vehicle: 'Sedan',
+        distanceKm: 12,
+        tripType: 'local',
+        bookingMode: 'now',
+        tripPlan: 'one_way',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
 }
