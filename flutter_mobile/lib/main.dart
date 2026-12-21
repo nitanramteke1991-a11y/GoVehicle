@@ -893,9 +893,16 @@ class _BookingScreenState extends State<BookingScreen> {
     }
     setState(() { _routeLoading = true; _routeError = null; });
     try {
-      final pickupPoint = await _routingService.geocodePlace(pickup.text);
-      final dropPoint = await _routingService.geocodePlace(drop.text);
-      final route = await _routingService.getDrivingRoute(pickup: pickupPoint, drop: dropPoint);
+      final placeNames = [pickup.text, ..._bookingOptions.stops, drop.text];
+      final points = <LatLng>[];
+      for (final placeName in placeNames) {
+        points.add(await _routingService.geocodePlace(placeName));
+      }
+      final route = await _routingService.getDrivingRoute(
+        pickup: points.first,
+        drop: points.last,
+        stops: points.length > 2 ? points.sublist(1, points.length - 1) : const [],
+      );
       if (!mounted) return;
       setState(() {
         _routeResult = route;
