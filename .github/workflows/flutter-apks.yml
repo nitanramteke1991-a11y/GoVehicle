@@ -62,7 +62,7 @@ jobs:
           if missing:
               source = source.replace(
                   "<application",
-                  "\\n".join(missing) + "\\n    <application",
+                  "\n".join(missing) + "\n    <application",
                   1,
               )
               manifest.write_text(source)
