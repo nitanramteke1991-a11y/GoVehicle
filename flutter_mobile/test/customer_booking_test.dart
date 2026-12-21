@@ -190,4 +190,13 @@ void main() {
     expect(find.text('सेवा चुनें'), findsOneWidget);
     expect(find.text('यात्री यात्रा'), findsOneWidget);
   });
+
+  testWidgets('customer booking offers an OpenStreetMap route distance preview', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
+    await tester.tap(find.text('प्रवासी प्रवास'));
+    await tester.pumpAndSettle();
+    expect(find.text('नकाशावर मार्ग व अंतर तपासा'), findsOneWidget);
+  });
+
 }

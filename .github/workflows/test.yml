@@ -1,4 +1,8 @@
 name: GoVehicle tests
+concurrency:
+  group: govehicle-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 
 on:
   push:
@@ -6,6 +10,7 @@ on:
       - main
       - feature/google-cloud-run-hosting
       - flutter-v2-foundation
+      - feature/live-map-gps-fare
   pull_request:
     branches:
       - main

@@ -282,7 +282,7 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
    const settings=snap.exists?snap.data():window.GoVehicleFarePricing.createDefaultFareSettings();
    const rows=[];
    Object.entries(settings.rates||{}).forEach(([service,vehicles])=>Object.entries(vehicles).forEach(([vehicle,rate])=>{
-    rows.push('<div class="item"><h3>'+esc(service==="ride"?"प्रवासी राईड":"मालवाहतूक")+' · '+esc(vehicle)+'</h3><div class="row-fields"><div class="field"><label>Base Fare (₹)</label><input type="number" min="0" step="1" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="baseFare" value="'+esc(rate.baseFare)+'"></div><div class="field"><label>प्रति km (₹)</label><input type="number" min="0" step="0.5" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="perKm" value="'+esc(rate.perKm)+'"></div><div class="field"><label>किमान भाडे (₹)</label><input type="number" min="0" step="1" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="minimumFare" value="'+esc(rate.minimumFare)+'"></div></div></div>');
+    rows.push('<div class="item"><h3>'+esc(service==="ride"?"प्रवासी राईड":"मालवाहतूक")+' · '+esc(vehicle)+'</h3><div class="row-fields"><div class="field"><label>Base Fare (₹)</label><input type="number" min="0" step="1" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="baseFare" value="'+esc(rate.baseFare)+'"></div><div class="field"><label>प्रति km (₹)</label><input type="number" min="0" step="0.5" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="perKm" value="'+esc(rate.perKm)+'"></div><div class="field"><label>किमान भाडे (₹)</label><input type="number" min="0" step="1" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="minimumFare" value="'+esc(rate.minimumFare)+'"></div><div class="field"><label>Outstation प्रति km (ऐच्छिक ₹)</label><input type="number" min="0" step="0.5" data-fare-service="'+esc(service)+'" data-fare-vehicle="'+esc(vehicle)+'" data-fare-field="outstationPerKm" value="'+esc(rate.outstationPerKm??"")+'"></div></div></div>');
    }));
    byId("fareRateEditor").innerHTML=rows.join("");
    byId("fareOutstationMultiplier").value=settings.multipliers?.outstation??1.2;
@@ -300,12 +300,14 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
    const current=window.GV_CURRENT_FARE_SETTINGS||window.GoVehicleFarePricing.createDefaultFareSettings();
    const settings=JSON.parse(JSON.stringify(current));
    document.querySelectorAll("[data-fare-service]").forEach(input=>{
-    const value=Number(input.value),service=input.dataset.fareService,vehicle=input.dataset.fareVehicle,field=input.dataset.fareField;
+    const raw=input.value.trim(),service=input.dataset.fareService,vehicle=input.dataset.fareVehicle,field=input.dataset.fareField;
+    if(field==="outstationPerKm"&&raw===""){delete settings.rates[service][vehicle][field];return;}
+    const value=Number(raw);
     if(!Number.isFinite(value)||value<0)throw new Error("सर्व दर शून्य किंवा त्यापेक्षा जास्त असावेत.");
     settings.rates[service][vehicle][field]=value;
    });
    settings.multipliers={outstation:Number(val("fareOutstationMultiplier")),roundTrip:Number(val("fareRoundTripMultiplier"))};
-   settings.fees={scheduled:Number(val("fareScheduledFee")),loading:Number(val("fareLoadingFee")),unloading:Number(val("fareUnloadingFee"))};
+   settings.fees={scheduled:Number(val("fareScheduledFee")),loading:Number(val("fareLoadingFee")),unloading:Number(val("fareUnloadingFee")),waitingPerMinute:Number(val("fareWaitingFee"))};
    if(Object.values(settings.multipliers).some(v=>!Number.isFinite(v)||v<1)||Object.values(settings.fees).some(v=>!Number.isFinite(v)||v<0))throw new Error("गुणक किमान 1 आणि शुल्क शून्य किंवा त्यापेक्षा जास्त असावे.");
    settings.version=Number(current.version||0)+1;
    settings.updatedAt=firebase.firestore.FieldValue.serverTimestamp();

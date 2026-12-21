@@ -145,6 +145,15 @@ test('customer cannot forge driver-owned fields in a new booking', async () => {
     pickup: 'Gondpipari',
     drop: 'Chandrapur',
   }));
+  await assertFails(setDoc(doc(db, 'bookings', 'forged-waiting-fee'), {
+    customerId: 'customer-1',
+    customerEmail: 'customer@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    waitingMinutes: 90,
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+  }));
 });
 
 test('only online drivers can read unassigned pending bookings', async () => {
@@ -374,6 +383,8 @@ test('only a started trip may publish driver GPS, and completed trips cannot kee
     });
   });
   const driverDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const otherDriverDb = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  const customerDb = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   const locationUpdate = {
     driverLocation: { lat: 19.66226, lng: 79.73087, accuracy: 12 },
     driverLocationUpdatedAt: serverTimestamp(),
@@ -381,6 +392,8 @@ test('only a started trip may publish driver GPS, and completed trips cannot kee
   await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-accepted'), locationUpdate));
   await assertSucceeds(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), locationUpdate));
   await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-completed'), locationUpdate));
+  await assertFails(updateDoc(doc(otherDriverDb, 'bookings', 'assigned-started'), locationUpdate));
+  await assertFails(updateDoc(doc(customerDb, 'bookings', 'assigned-started'), locationUpdate));
 });
 
 

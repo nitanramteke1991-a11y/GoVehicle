@@ -1,14 +1,22 @@
 import 'dart:math';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_strings.dart';
 import 'booking_options.dart';
 import 'payment_checkout.dart';
+import 'payment_api.dart';
+import 'map_routing_service.dart';
+import 'booking_map.dart';
+import 'driver_location_service.dart';
+import 'live_tracking_map.dart';
+import 'fare_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -654,6 +662,7 @@ class HomeScreen extends StatelessWidget {
           if (user != null) IconButton(
             tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
             onPressed: () async {
+              await DriverLocationService.instance.stop();
               await FirebaseAuth.instance.signOut();
               await GoogleSignIn().signOut();
             },
@@ -851,6 +860,13 @@ class _BookingScreenState extends State<BookingScreen> {
   bool unloadingHelp = false;
   BookingOptions _bookingOptions = BookingOptions.localNow();
   bool saving = false;
+  final MapRoutingService _routingService = MapRoutingService();
+  RouteResult? _routeResult;
+  bool _routeLoading = false;
+  String? _routeError;
+  FareQuote? _fareQuote;
+  bool _quoteLoading = false;
+  String? _quoteError;
 
   @override
   void initState() {
@@ -866,7 +882,77 @@ class _BookingScreenState extends State<BookingScreen> {
     weight.dispose();
     dimensions.dispose();
     distanceKm.dispose();
+    _routingService.close();
     super.dispose();
+  }
+
+  Future<void> _estimateRoute() async {
+    if (pickup.text.trim().isEmpty || drop.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup आणि Drop ठिकाण आधी भरा.')));
+      return;
+    }
+    setState(() { _routeLoading = true; _routeError = null; });
+    try {
+      final placeNames = [pickup.text, ..._bookingOptions.stops, drop.text];
+      final points = <LatLng>[];
+      for (final placeName in placeNames) {
+        points.add(await _routingService.geocodePlace(placeName));
+      }
+      final route = await _routingService.getDrivingRoute(
+        pickup: points.first,
+        drop: points.last,
+        stops: points.length > 2 ? points.sublist(1, points.length - 1) : const [],
+      );
+      if (!mounted) return;
+      setState(() {
+        _routeResult = route;
+        distanceKm.text = route.distanceKm.toStringAsFixed(2);
+        _routeError = null;
+        _fareQuote = null;
+      });
+      await _getFareEstimate();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _routeResult = null; _routeError = error.toString(); });
+    } finally {
+      if (mounted) setState(() => _routeLoading = false);
+    }
+  }
+
+
+  Future<void> _getFareEstimate() async {
+    final distance = double.tryParse(distanceKm.text.trim());
+    if (distance == null || distance <= 0) {
+      setState(() { _fareQuote = null; _quoteError = 'आधी वैध प्रवासाचे अंतर भरा.'; });
+      return;
+    }
+    setState(() { _quoteLoading = true; _quoteError = null; });
+    try {
+      final tripPlan = switch (_bookingOptions.tripPlan) {
+        TripPlan.oneWay => 'one_way',
+        TripPlan.roundTrip => 'round_trip',
+        TripPlan.multiCity => 'multi_city',
+      };
+      final quote = await PaymentApi().getFareQuote(
+        serviceType: widget.goods ? 'goods' : 'ride',
+        vehicle: vehicle,
+        distanceKm: distance,
+        tripType: _bookingOptions.tripType == TripType.outstation ? 'outstation' : 'local',
+        bookingMode: _bookingOptions.bookingMode == BookingMode.scheduled ? 'scheduled' : 'now',
+        tripPlan: tripPlan,
+        goodsDetails: {
+          'loadingHelp': loadingHelp,
+          'unloadingHelp': unloadingHelp,
+        },
+      );
+      if (!mounted) return;
+      setState(() { _fareQuote = quote; _quoteError = null; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _fareQuote = null; _quoteError = error.toString(); });
+    } finally {
+      if (mounted) setState(() => _quoteLoading = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -877,6 +963,10 @@ class _BookingScreenState extends State<BookingScreen> {
     final distance = double.tryParse(distanceKm.text.trim());
     if (distance == null || distance <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('प्रवासाचे अंदाजे अंतर (km) योग्य भरा.')));
+      return;
+    }
+    if (_fareQuote == null || (_fareQuote!.distanceKm - distance).abs() > 0.01) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंगपूर्वी भाड्याचा अंदाज तपासा.')));
       return;
     }
     final optionsError = _bookingOptions.validationError(now: DateTime.now());
@@ -954,7 +1044,12 @@ class _BookingScreenState extends State<BookingScreen> {
             child: RadioListTile<String>(
               value: doc.id,
               groupValue: selectedGoodsVehicleId,
-              onChanged: (value) => setState(() => selectedGoodsVehicleId = value),
+              onChanged: (value) => setState(() {
+                selectedGoodsVehicleId = value;
+                final matches = vehicles.where((item) => item.id == value);
+                if (matches.isNotEmpty) vehicle = (matches.first.data()['vehicleType'] ?? 'Pickup').toString();
+                _fareQuote = null;
+              }),
               title: Text('${doc.data()['vehicleType']} • ${doc.data()['registration']}'),
               subtitle: Text('क्षमता: ${doc.data()['capacityKg']} kg'),
             ),
@@ -979,14 +1074,43 @@ class _BookingScreenState extends State<BookingScreen> {
           Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(goods ? 'goods_intro' : 'booking_intro'),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
-          BookingOptionsPanel(onChanged: (options) => setState(() => _bookingOptions = options)),
+          BookingOptionsPanel(onChanged: (options) => setState(() { _bookingOptions = options; _fareQuote = null; _routeResult = null; })),
           const SizedBox(height: 16),
-          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded),
+          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded, onChanged: (_) => setState(() { _routeResult = null; _fareQuote = null; })),
           const SizedBox(height: 12),
-          _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined),
+          _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined, onChanged: (_) => setState(() => _routeResult = null)),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _routeLoading ? null : _estimateRoute,
+            icon: _routeLoading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.map_outlined),
+            label: const Text('नकाशावर मार्ग व अंतर तपासा'),
+          ),
+          if (_routeError != null) ...[
+            const SizedBox(height: 6),
+            Text('मार्ग मिळाला नाही: $_routeError\nतुम्ही अंतर स्वतः भरू शकता.', style: const TextStyle(color: Colors.deepOrange, fontSize: 12)),
+          ],
+          if (_routeResult != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 230,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: BookingMap(
+                  pickup: _routeResult!.points.first,
+                  drop: _routeResult!.points.last,
+                  routePoints: _routeResult!.points,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text('रस्त्याचे अंतर: ${_routeResult!.distanceKm.toStringAsFixed(1)} km · अंदाजे वेळ: ${_routeResult!.durationMinutes} मिनिटे', style: const TextStyle(fontWeight: FontWeight.w600)),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: distanceKm,
+            onChanged: (_) => setState(() { _fareQuote = null; _routeResult = null; }),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('distance'),
@@ -1001,11 +1125,11 @@ class _BookingScreenState extends State<BookingScreen> {
           if (goods) ...[
             TextField(controller: category, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category'), hintText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category_hint'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
             const SizedBox(height: 12),
-            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_weight'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() => selectedGoodsVehicleId = null)),
+            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_weight'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() { selectedGoodsVehicleId = null; _fareQuote = null; })),
             const SizedBox(height: 12),
             TextField(controller: dimensions, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_dimensions'), hintText: 'e.g. 2m x 1m', border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_help')), value: loadingHelp, onChanged: (v) => setState(() => loadingHelp = v ?? false)),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('unloading_help')), value: unloadingHelp, onChanged: (v) => setState(() => unloadingHelp = v ?? false)),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_help')), value: loadingHelp, onChanged: (v) => setState(() { loadingHelp = v ?? false; _fareQuote = null; })),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('unloading_help')), value: unloadingHelp, onChanged: (v) => setState(() { unloadingHelp = v ?? false; _fareQuote = null; })),
             const SizedBox(height: 12),
             _goodsVehicleSelector(),
           ] else ...[
@@ -1015,9 +1139,32 @@ class _BookingScreenState extends State<BookingScreen> {
               value: vehicle,
               decoration: const InputDecoration(border: OutlineInputBorder(), filled: true, fillColor: Colors.white),
               items: ['Auto', 'Hatchback', 'Sedan', 'SUV', 'Premium'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-              onChanged: (v) => setState(() => vehicle = v ?? vehicle),
+              onChanged: (v) => setState(() { vehicle = v ?? vehicle; _fareQuote = null; }),
             ),
           ],
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _quoteLoading ? null : _getFareEstimate,
+            icon: _quoteLoading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.currency_rupee_rounded),
+            label: const Text('अंदाजे भाडे पाहा'),
+          ),
+          if (_quoteError != null) Text(_quoteError!, style: const TextStyle(color: Colors.deepOrange, fontSize: 12)),
+          if (_fareQuote != null) Card(
+            color: const Color(0xFFEFF8FF),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('अंदाजे भाडे', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text('₹${_fareQuote!.totalFare}', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                Text('अंतर ${_fareQuote!.distanceKm.toStringAsFixed(1)} km · दर आवृत्ती ${_fareQuote!.settingsVersion}'),
+                for (final entry in _fareQuote!.breakdown.entries)
+                  if (entry.value is num && (entry.value as num) > 0)
+                    Text('${entry.key}: ₹${(entry.value as num).round()}'),
+              ]),
+            ),
+          ),
           const SizedBox(height: 20),
           SizedBox(
             height: 52,
@@ -1144,6 +1291,7 @@ class _DriverBookingList extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 6),
                 Text('${booking['vehicle'] ?? 'Vehicle'} · ${booking['date'] ?? ''} · ${booking['time'] ?? ''}'),
+                if (status == 'started') _DriverTripLocationStatus(bookingId: doc.id, driverUid: user.uid),
                 const SizedBox(height: 8),
                 Row(children: [
                   Chip(label: Text(status.toUpperCase())),
@@ -1294,6 +1442,7 @@ class MyBookingsScreen extends StatelessWidget {
                       isThreeLine: true,
                       trailing: Chip(label: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(status))),
                     ),
+                    if (status == 'started') _CustomerLiveTrackingCard(booking: booking),
                     if (status == 'pending' && booking['paymentRequired'] == true && booking['paymentStatus'] != 'paid')
                       Align(alignment: Alignment.centerRight, child: PayForBookingButton(user: user, bookingId: doc.id)),
                     if (waitingForCustomer)
@@ -1346,15 +1495,126 @@ class MyBookingsScreen extends StatelessWidget {
   }
 }
 
+
+class _DriverTripLocationStatus extends StatefulWidget {
+  const _DriverTripLocationStatus({required this.bookingId, required this.driverUid});
+  final String bookingId;
+  final String driverUid;
+
+  @override
+  State<_DriverTripLocationStatus> createState() => _DriverTripLocationStatusState();
+}
+
+class _DriverTripLocationStatusState extends State<_DriverTripLocationStatus> {
+  bool _loading = true;
+  bool _active = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTracking();
+  }
+
+  Future<void> _startTracking() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      await DriverLocationService.instance.startForBooking(
+        bookingId: widget.bookingId,
+        driverUid: widget.driverUid,
+        onError: (error) {
+          if (mounted) setState(() => _error = error.toString());
+        },
+      );
+      if (mounted) setState(() => _active = true);
+    } catch (error) {
+      if (mounted) setState(() { _active = false; _error = error.toString(); });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: const Color(0xFFEFF8FF),
+    child: ListTile(
+      dense: true,
+      leading: Icon(_error == null ? Icons.gps_fixed_rounded : Icons.location_disabled_rounded,
+        color: _error == null ? const Color(0xFF1570EF) : Colors.deepOrange),
+      title: Text(_loading ? 'Live Tracking सुरू करत आहे…' : (_active ? 'Live Tracking सुरू आहे' : 'Live Tracking सुरू झाले नाही')),
+      subtitle: Text(_error ?? 'Trip सुरू असताना तुमचे लोकेशन ग्राहकाला दिसेल.'),
+      trailing: IconButton(
+        tooltip: 'GPS पुन्हा सुरू करा',
+        onPressed: _loading ? null : _startTracking,
+        icon: const Icon(Icons.refresh_rounded),
+      ),
+    ),
+  );
+}
+
+class _CustomerLiveTrackingCard extends StatelessWidget {
+  const _CustomerLiveTrackingCard({required this.booking});
+  final Map<String, dynamic> booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final rawLocation = booking['driverLocation'];
+    final latitudeValue = rawLocation is Map ? rawLocation['lat'] : null;
+    final longitudeValue = rawLocation is Map ? rawLocation['lng'] : null;
+    final latitude = latitudeValue is num ? latitudeValue.toDouble() : null;
+    final longitude = longitudeValue is num ? longitudeValue.toDouble() : null;
+    final rawUpdatedAt = booking['driverLocationUpdatedAt'];
+    final updatedAt = rawUpdatedAt is Timestamp ? rawUpdatedAt.toDate() : null;
+    final isStale = updatedAt != null && DateTime.now().difference(updatedAt) > const Duration(minutes: 2);
+
+    if (latitude == null || longitude == null ||
+        !latitude.isFinite || !longitude.isFinite ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      return const Card(
+        child: ListTile(
+          leading: Icon(Icons.gps_not_fixed_rounded),
+          title: Text('Driver चे Live लोकेशन मिळत आहे…'),
+          subtitle: Text('Driver ने GPS सुरू केल्यानंतर नकाशा दिसेल.'),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        Text(isStale ? 'Driver लोकेशन अपडेट जुने आहे.' : 'Driver चे Live लोकेशन',
+          style: TextStyle(fontWeight: FontWeight.w700, color: isStale ? Colors.deepOrange : const Color(0xFF1570EF))),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 210,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: LiveTrackingMap(driverLocation: LatLng(latitude, longitude)),
+          ),
+        ),
+        if (updatedAt != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text('शेवटचे अपडेट: ${updatedAt.toLocal()}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF667085))),
+          ),
+      ],
+    );
+  }
+}
+
 class _LocationField extends StatelessWidget {
-  const _LocationField({required this.controller, required this.label, required this.icon});
+  const _LocationField({required this.controller, required this.label, required this.icon, this.onChanged});
   final TextEditingController controller;
   final String label;
   final IconData icon;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    onChanged: onChanged,
     decoration: InputDecoration(
       labelText: label,
       prefixIcon: Icon(icon),
@@ -1375,16 +1635,17 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       initialIndex: initialTab,
       child: Scaffold(
         appBar: AppBar(
           title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_govehicle'), style: const TextStyle(fontWeight: FontWeight.w800)),
           actions: onLanguageChanged == null ? [] : [_LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!)],
-          bottom: TabBar(tabs: [
+          bottom: TabBar(isScrollable: true, tabs: [
             Tab(icon: const Icon(Icons.receipt_long_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings')),
             Tab(icon: const Icon(Icons.verified_user_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_approvals')),
             Tab(icon: const Icon(Icons.local_shipping_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicles')),
+            const Tab(icon: Icon(Icons.currency_rupee_rounded), text: 'भाडेदर'),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -1399,7 +1660,7 @@ class AdminDashboardScreen extends StatelessWidget {
                 child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('admin_claim_missing'), textAlign: TextAlign.center),
               ));
             }
-            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab()]);
+            return TabBarView(children: [const _AdminBookingsTab(), const _DriverApprovalsTab(), const _GoodsVehicleApprovalsTab(), _AdminFareSettingsTab(user: user)]);
           },
         ),
       ),
@@ -1407,6 +1668,186 @@ class AdminDashboardScreen extends StatelessWidget {
   }
 }
 
+
+
+class _AdminFareSettingsTab extends StatefulWidget {
+  const _AdminFareSettingsTab({super.key, required this.user});
+  final User user;
+
+  @override
+  State<_AdminFareSettingsTab> createState() => _AdminFareSettingsTabState();
+}
+
+class _AdminFareSettingsTabState extends State<_AdminFareSettingsTab> {
+  final FareSettingsRepository _repository = FareSettingsRepository();
+  final Map<String, TextEditingController> _controllers = {};
+  Map<String, dynamic> _settings = createDefaultMobileFareSettings();
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+
+  String _key(String service, String vehicle, String field) => 'rate::$service::$vehicle::$field';
+
+  TextEditingController _controller(String key, Object? value) {
+    return _controllers.putIfAbsent(key, () => TextEditingController(text: value?.toString() ?? ''));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final settings = await _repository.load();
+      for (final serviceEntry in (settings['rates'] as Map).entries) {
+        for (final vehicleEntry in (serviceEntry.value as Map).entries) {
+          final rate = vehicleEntry.value as Map;
+          for (final field in ['baseFare', 'perKm', 'minimumFare', 'outstationPerKm']) {
+            _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), field), rate[field]);
+          }
+        }
+      }
+      for (final entry in (settings['multipliers'] as Map).entries) {
+        _controller('multiplier::${entry.key}', entry.value);
+      }
+      for (final entry in (settings['fees'] as Map).entries) {
+        _controller('fee::${entry.key}', entry.value);
+      }
+      if (mounted) setState(() { _settings = settings; _loading = false; });
+    } catch (error) {
+      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _numberField(String label, TextEditingController controller, {bool optional = false, bool currency = true}) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: optional ? '$label (ऐच्छिक)' : label,
+        prefixText: currency ? '₹ ' : null,
+        border: const OutlineInputBorder(),
+        isDense: true,
+      ),
+    ),
+  );
+
+  double _readNumber(String key, {bool optional = false}) {
+    final raw = _controllers[key]?.text.trim() ?? '';
+    if (optional && raw.isEmpty) return -1;
+    final value = double.tryParse(raw);
+    if (value == null || !value.isFinite || value < 0) {
+      throw StateError('सर्व भाडेदर शून्य किंवा त्यापेक्षा जास्त संख्या असावेत.');
+    }
+    return value;
+  }
+
+  Future<void> _save() async {
+    setState(() { _saving = true; _error = null; });
+    try {
+      final updated = jsonDecode(jsonEncode(_settings)) as Map<String, dynamic>;
+      for (final serviceEntry in (updated['rates'] as Map).entries) {
+        for (final vehicleEntry in (serviceEntry.value as Map).entries) {
+          final service = serviceEntry.key.toString();
+          final vehicle = vehicleEntry.key.toString();
+          final rate = vehicleEntry.value as Map;
+          for (final field in ['baseFare', 'perKm', 'minimumFare']) {
+            rate[field] = _readNumber(_key(service, vehicle, field));
+          }
+          final outstationRate = _readNumber(_key(service, vehicle, 'outstationPerKm'), optional: true);
+          if (outstationRate < 0) {
+            rate.remove('outstationPerKm');
+          } else {
+            rate['outstationPerKm'] = outstationRate;
+          }
+        }
+      }
+      final multipliers = updated['multipliers'] as Map;
+      for (final key in multipliers.keys.toList()) {
+        final value = _readNumber('multiplier::$key');
+        if (value < 1) throw StateError('Outstation आणि Round Trip गुणक किमान 1 असावेत.');
+        multipliers[key] = value;
+      }
+      final fees = updated['fees'] as Map;
+      for (final key in fees.keys.toList()) {
+        fees[key] = _readNumber('fee::$key');
+      }
+      await _repository.save(admin: widget.user, settings: updated);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('भाडेदर सुरक्षितपणे सेव्ह झाले.')));
+      await _load();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null && _controllers.isEmpty) {
+      return Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!, textAlign: TextAlign.center)));
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('प्रत्येक वाहन आणि सेवेसाठी भाडे ठरवा. हे दर पुढील नवीन बुकिंगच्या अंदाजासाठी वापरले जातील.',
+          style: TextStyle(color: Color(0xFF667085))),
+        const SizedBox(height: 14),
+        for (final serviceEntry in (_settings['rates'] as Map).entries) ...[
+          Text(serviceEntry.key == 'ride' ? 'प्रवासी वाहने' : 'मालवाहू वाहने',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          for (final vehicleEntry in (serviceEntry.value as Map).entries)
+            Card(
+              margin: const EdgeInsets.symmetric(vertical: 7),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(vehicleEntry.key.toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 10),
+                  _numberField('Base Fare', _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), 'baseFare'), (vehicleEntry.value as Map)['baseFare'])),
+                  _numberField('स्थानिक प्रति km', _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), 'perKm'), (vehicleEntry.value as Map)['perKm'])),
+                  _numberField('किमान भाडे', _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), 'minimumFare'), (vehicleEntry.value as Map)['minimumFare'])),
+                  _numberField('Outstation प्रति km', _controller(_key(serviceEntry.key.toString(), vehicleEntry.key.toString(), 'outstationPerKm'), (vehicleEntry.value as Map)['outstationPerKm']), optional: true),
+                ]),
+              ),
+            ),
+        ],
+        const SizedBox(height: 8),
+        const Text('प्रवास गुणक', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        _numberField('Outstation गुणक', _controller('multiplier::outstation', (_settings['multipliers'] as Map)['outstation']), currency: false),
+        _numberField('Round Trip गुणक', _controller('multiplier::roundTrip', (_settings['multipliers'] as Map)['roundTrip']), currency: false),
+        const Text('अतिरिक्त शुल्क', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        _numberField('Scheduled शुल्क', _controller('fee::scheduled', (_settings['fees'] as Map)['scheduled'])),
+        _numberField('Loading शुल्क', _controller('fee::loading', (_settings['fees'] as Map)['loading'])),
+        _numberField('Unloading शुल्क', _controller('fee::unloading', (_settings['fees'] as Map)['unloading'])),
+        _numberField('प्रतीक्षा शुल्क प्रति मिनिट', _controller('fee::waitingPerMinute', (_settings['fees'] as Map)['waitingPerMinute'] ?? 0)),
+        if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_error!, style: const TextStyle(color: Colors.deepOrange))),
+        FilledButton.icon(
+          onPressed: _saving ? null : _save,
+          icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_rounded),
+          label: Text(_saving ? 'सेव्ह होत आहे…' : 'भाडेदर सेव्ह करा'),
+        ),
+        const SizedBox(height: 8),
+        const Text('प्रतीक्षा शुल्काचा प्रत्यक्ष वापर trusted waiting time नोंदणी जोडल्यावरच होईल. पेमेंटपूर्वी सर्व्हर भाडे पुन्हा मोजतो.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
+      ],
+    );
+  }
+}
 
 class GoodsVehicleRegistrationScreen extends StatefulWidget {
   const GoodsVehicleRegistrationScreen({super.key, required this.user, this.onLanguageChanged});

@@ -3,6 +3,43 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+
+class FareQuote {
+  const FareQuote({
+    required this.totalFare,
+    required this.currency,
+    required this.distanceKm,
+    required this.settingsVersion,
+    required this.breakdown,
+  });
+
+  final int totalFare;
+  final String currency;
+  final double distanceKm;
+  final int settingsVersion;
+  final Map<String, dynamic> breakdown;
+
+  factory FareQuote.fromJson(Map<String, dynamic> json) {
+    final totalFare = json['totalFare'];
+    final currency = json['currency'];
+    final distanceKm = json['distanceKm'];
+    final settingsVersion = json['settingsVersion'];
+    final breakdown = json['breakdown'];
+    if (totalFare is! num || totalFare < 1 || currency != 'INR' ||
+        distanceKm is! num || distanceKm <= 0 ||
+        settingsVersion is! num || breakdown is! Map) {
+      throw const FormatException('Fare quote response is incomplete.');
+    }
+    return FareQuote(
+      totalFare: totalFare.round(),
+      currency: 'INR',
+      distanceKm: distanceKm.toDouble(),
+      settingsVersion: settingsVersion.round(),
+      breakdown: Map<String, dynamic>.from(breakdown),
+    );
+  }
+}
+
 class RazorpayOrder {
   const RazorpayOrder({
     required this.keyId,
@@ -13,6 +50,7 @@ class RazorpayOrder {
     this.customerName = '',
     this.customerEmail = '',
     this.customerPhone = '',
+    this.quote,
   });
 
   final String keyId;
@@ -23,6 +61,7 @@ class RazorpayOrder {
   final String customerName;
   final String customerEmail;
   final String customerPhone;
+  final FareQuote? quote;
 
   factory RazorpayOrder.fromJson(Map<String, dynamic> json) {
     final keyId = json['keyId'];
@@ -46,6 +85,7 @@ class RazorpayOrder {
       customerName: json['customerName'] is String ? json['customerName'] as String : '',
       customerEmail: json['customerEmail'] is String ? json['customerEmail'] as String : '',
       customerPhone: json['customerPhone'] is String ? json['customerPhone'] as String : '',
+      quote: json['quote'] is Map ? FareQuote.fromJson(Map<String, dynamic>.from(json['quote'] as Map)) : null,
     );
   }
 }
@@ -113,6 +153,32 @@ class PaymentApi {
       );
     }
     return payload;
+  }
+
+
+  Future<FareQuote> getFareQuote({
+    required String serviceType,
+    required String vehicle,
+    required double distanceKm,
+    required String tripType,
+    required String bookingMode,
+    required String tripPlan,
+    Map<String, dynamic> goodsDetails = const {},
+  }) async {
+    final payload = await _post('/api/payments/quote', {
+      'serviceType': serviceType,
+      'vehicle': vehicle,
+      'distanceKm': distanceKm,
+      'tripType': tripType,
+      'bookingMode': bookingMode,
+      'tripPlan': tripPlan,
+      'goodsDetails': goodsDetails,
+    });
+    final rawQuote = payload['quote'];
+    if (rawQuote is! Map) {
+      throw const PaymentApiException('भाडे अंदाज सर्व्हरकडून मिळाला नाही.');
+    }
+    return FareQuote.fromJson(Map<String, dynamic>.from(rawQuote));
   }
 
   Future<RazorpayOrder> createOrder(String bookingId) async {

@@ -12,6 +12,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/payments/quote"
+  to = "/.netlify/functions/payments-quote"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/payments/verify-payment"
   to = "/.netlify/functions/payments-verify-payment"
   status = 200
