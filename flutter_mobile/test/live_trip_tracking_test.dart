@@ -23,7 +23,7 @@ void main() {
   });
 
   testWidgets('shows a stale-location warning when updates are old', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
+    await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: LiveTripTrackingCard(
           driverLocation: LatLng(19.9, 79.1),
@@ -38,7 +38,7 @@ void main() {
   });
 
   testWidgets('shows an unavailable message before the first driver location arrives', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
+    await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: LiveTripTrackingCard(
           driverLocation: null,
