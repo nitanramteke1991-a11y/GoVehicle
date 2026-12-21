@@ -188,6 +188,21 @@ class PassengerBookingRepository {
 
   final FirebaseFirestore _firestore;
 
+  Future<void> _ensureCustomerProfile(User user, String email) async {
+    final profile = _firestore.collection('customerProfiles').doc(user.uid);
+    final snapshot = await profile.get();
+    if (!snapshot.exists) {
+      await profile.set({
+        'uid': user.uid,
+        'email': email,
+        'preferredLanguage': 'mr',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } else if (snapshot.data()?['email'] != email) {
+      throw StateError('Customer प्रोफाइलचा Gmail जुळत नाही. पुन्हा Google Login करा.');
+    }
+  }
+
   Future<String> createBooking({
     required User user,
     required String pickup,
@@ -200,17 +215,7 @@ class PassengerBookingRepository {
     if (email == null || email.isEmpty) {
       throw StateError('Google खात्याचा Gmail उपलब्ध नाही. पुन्हा Login करा.');
     }
-    final profile = _firestore.collection('users').doc(user.uid);
-    final profileSnapshot = await profile.get();
-    if (!profileSnapshot.exists) {
-      await profile.set({
-        'uid': user.uid,
-        'email': email,
-        'role': 'customer',
-      });
-    } else if (profileSnapshot.data()?['role'] != 'customer') {
-      throw StateError('या खात्याचे Customer प्रोफाइल उपलब्ध नाही.');
-    }
+    await _ensureCustomerProfile(user, email);
 
     final data = buildPassengerBookingData(
       customerId: user.uid,
@@ -253,13 +258,7 @@ class PassengerBookingRepository {
     }
     final capacity = (vehicleData['capacityKg'] as num?)?.toDouble() ?? 0;
     if (weightKg <= 0 || capacity < weightKg) throw StateError('मालाचे वजन वाहन क्षमतेपेक्षा जास्त आहे.');
-    final profile = _firestore.collection('users').doc(user.uid);
-    final profileSnapshot = await profile.get();
-    if (!profileSnapshot.exists) {
-      await profile.set({'uid': user.uid, 'email': email, 'role': 'customer'});
-    } else if (profileSnapshot.data()?['role'] != 'customer') {
-      throw StateError('या खात्याचे Customer प्रोफाइल उपलब्ध नाही.');
-    }
+    await _ensureCustomerProfile(user, email);
     final payload = buildGoodsBookingData(
       customerId: user.uid,
       customerEmail: email,
