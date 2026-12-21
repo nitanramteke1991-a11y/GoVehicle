@@ -863,8 +863,8 @@ class _BookingScreenState extends State<BookingScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(goods ? 'book_goods' : 'book_ride')),
-        actions: onLanguageChanged == null ? [] : [
-          _LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!),
+        actions: widget.onLanguageChanged == null ? [] : [
+          _LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: widget.onLanguageChanged!),
         ],
       ),
       body: ListView(
