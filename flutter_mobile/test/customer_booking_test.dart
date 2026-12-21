@@ -179,4 +179,15 @@ void main() {
     expect(find.text('गाडी कुठून घ्यायची?'), findsOneWidget);
     expect(find.text('कुठे जायचे आहे?'), findsOneWidget);
   });
+
+  testWidgets('customer can change the app language and see Hindi labels', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
+    await tester.tap(find.byTooltip('भाषा निवडा'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('हिन्दी').last);
+    await tester.pumpAndSettle();
+    expect(find.text('सेवा चुनें'), findsOneWidget);
+    expect(find.text('यात्री यात्रा'), findsOneWidget);
+  });
 }
