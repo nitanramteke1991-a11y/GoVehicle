@@ -136,9 +136,7 @@ jobs:
 
       - name: Build Customer APK
         working-directory: build_src
-        env:
-          PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
-        run: flutter build apk --debug --flavor customer --dart-define=APP_ROLE=customer --dart-define=PAYMENT_API_BASE_URL=https://govehicle.netlify.app --dart-define=PAYMENT_API_BASE_URL="$PAYMENT_API_BASE_URL"
+        run: flutter build apk --debug --flavor customer --dart-define=APP_ROLE=customer --dart-define=PAYMENT_API_BASE_URL=https://govehicle.netlify.app
 
       - name: Build Driver APK
         working-directory: build_src
