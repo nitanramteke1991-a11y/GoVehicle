@@ -29,7 +29,7 @@ Do not put secret values in GitHub, source files, Docker build arguments, or cha
 
 1. Install and authenticate the Google Cloud CLI.
 2. Select the intended Google Cloud project and enable Cloud Run, Cloud Build, and Artifact Registry APIs.
-3. Create the three Secret Manager secrets above and add their values through the Google Cloud Console.
+3. Create all four Secret Manager secrets above and add their values through the Google Cloud Console.
 4. Ensure the Cloud Run runtime service account has Secret Manager Secret Accessor on those secrets. The Firebase service account JSON supplied above must have only the Firebase permissions required by this backend.
 5. From the repository root, deploy the current checked-out branch:
 
