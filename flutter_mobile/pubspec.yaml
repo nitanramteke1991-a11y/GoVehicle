@@ -12,9 +12,12 @@ dependencies:
   firebase_auth: ^5.3.1
   cloud_firestore: ^5.4.4
   google_sign_in: ^6.2.1
+  http: ^1.2.2
+  razorpay_flutter: ^1.4.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  http:
 flutter:
   uses-material-design: true
