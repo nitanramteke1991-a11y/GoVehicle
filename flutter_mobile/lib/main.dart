@@ -698,11 +698,11 @@ class HomeScreen extends StatelessWidget {
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग पाहण्यासाठी Google Login करा.')));
           }
         },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_rounded), label: 'Bookings'),
-          NavigationDestination(icon: Icon(Icons.account_balance_wallet_rounded), label: 'Wallet'),
-          NavigationDestination(icon: Icon(Icons.person_outline_rounded), label: 'Profile'),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home')),
+          NavigationDestination(icon: const Icon(Icons.receipt_long_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings')),
+          NavigationDestination(icon: const Icon(Icons.account_balance_wallet_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('wallet')),
+          NavigationDestination(icon: const Icon(Icons.person_outline_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('profile')),
         ],
       ),
     );
@@ -827,7 +827,7 @@ class _BookingScreenState extends State<BookingScreen> {
         selectedGoodsVehicleId = null;
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Available approved vehicles', style: TextStyle(fontWeight: FontWeight.w700)),
+        Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('available_approved_vehicles'), style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         for (final doc in vehicles)
           Card(
@@ -919,7 +919,7 @@ class DriverBookingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repository = DriverBookingRepository();
     return Scaffold(
-      appBar: AppBar(title: const Text('Driver Partner')),
+      appBar: AppBar(title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_partner'))),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: repository.watchDriverProfile(user.uid),
         builder: (context, profileSnapshot) {
@@ -1033,7 +1033,7 @@ class _DriverBookingList extends StatelessWidget {
                           );
                         }
                       },
-                      child: const Text('Accept'),
+                      child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('accept')),
                     )
                   else if (status == 'accepted' && booking['customerStartDecision'] == 'confirmed')
                     FilledButton(
@@ -1049,7 +1049,7 @@ class _DriverBookingList extends StatelessWidget {
                           );
                         }
                       },
-                      child: const Text('Start trip'),
+                      child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('start_trip')),
                     )
                   else if (status == 'accepted' && booking['customerStartDecision'] != 'pending')
                     FilledButton.tonal(
@@ -1065,7 +1065,7 @@ class _DriverBookingList extends StatelessWidget {
                           );
                         }
                       },
-                      child: const Text('Request start'),
+                      child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('request_start')),
                     )
                   else if (status == 'accepted')
                     const Text('ग्राहकाच्या Trip Start पुष्टीची वाट पाहत आहात.')
@@ -1097,7 +1097,7 @@ class _DriverBookingList extends StatelessWidget {
                           );
                         }
                       },
-                      child: const Text('Complete trip'),
+                      child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('complete_trip')),
                     )
                   else if (status == 'started' && booking['serviceType'] == 'goods')
                     const Text('ग्राहकाकडून माल मिळाल्याची पुष्टी अपेक्षित आहे.'),
@@ -1119,7 +1119,7 @@ class MyBookingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My Bookings')),
+      appBar: AppBar(title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('my_bookings'))),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: PassengerBookingRepository().watchMyBookings(user.uid),
         builder: (context, snapshot) {
@@ -1136,7 +1136,7 @@ class MyBookingsScreen extends StatelessWidget {
             final bTime = bt is Timestamp ? bt.millisecondsSinceEpoch : 0;
             return bTime.compareTo(aTime);
           });
-          if (docs.isEmpty) return const Center(child: Text('अजून कोणतीही बुकिंग नाही.'));
+          if (docs.isEmpty) return Center(child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('no_bookings')));
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: docs.length,
@@ -1157,9 +1157,9 @@ class MyBookingsScreen extends StatelessWidget {
                       leading: const CircleAvatar(child: Icon(Icons.directions_car_rounded)),
                       title: Text('${booking['pickup'] ?? ''} → ${booking['drop'] ?? ''}',
                           style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('${booking['vehicle'] ?? ''} · ${booking['date'] ?? ''} ${booking['time'] ?? ''}\\nPayment: ${booking['paymentStatus'] ?? 'unpaid'}'),
+                      subtitle: Text('${booking['vehicle'] ?? ''} · ${booking['date'] ?? ''} ${booking['time'] ?? ''}\\n${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('payment')}: ${booking['paymentStatus'] ?? 'unpaid'}'),
                       isThreeLine: true,
-                      trailing: Chip(label: Text(status.toUpperCase())),
+                      trailing: Chip(label: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(status))),
                     ),
                     if (status == 'pending' && booking['paymentRequired'] == true && booking['paymentStatus'] != 'paid')
                       Align(alignment: Alignment.centerRight, child: PayForBookingButton(user: user, bookingId: doc.id)),
@@ -1173,7 +1173,7 @@ class MyBookingsScreen extends StatelessWidget {
                               if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('पुष्टी करता आली नाही: $e')));
                             }
                           },
-                          child: const Text('Confirm trip start'),
+                          child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('start_trip')),
                         ),
                         OutlinedButton(
                           onPressed: () async {
@@ -1295,7 +1295,7 @@ class _GoodsVehicleRegistrationScreenState extends State<GoodsVehicleRegistratio
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Register goods vehicle')),
+    appBar: AppBar(title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('register_goods_vehicle'))),
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('तुमचे मालवाहू वाहन नोंदवा. Admin मंजुरीनंतरच ते ग्राहकांना दिसेल.', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       const SizedBox(height: 18),
@@ -1330,7 +1330,7 @@ class _GoodsVehicleRegistrationScreenState extends State<GoodsVehicleRegistratio
             if (mounted) setState(() => saving = false);
           }
         },
-        child: Text(saving ? 'Saving...' : 'Submit for approval'),
+        child: Text(saving ? 'Saving...' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('submit')),
       ),
       const SizedBox(height: 20),
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
