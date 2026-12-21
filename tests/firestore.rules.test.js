@@ -785,3 +785,20 @@ test('SOS rules reject invalid phone numbers, out-of-range coordinates, and unap
     ...base, ownerUid: 'driver-unapproved-sos', userRole: 'driver',
   }));
 });
+
+test('only an Admin can register their own background push tokens', async () => {
+  const adminDb = env.authenticatedContext('admin-push', { email: 'admin@example.com', admin: true }).firestore();
+  const customerDb = env.authenticatedContext('customer-sos', { email: 'sos@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(adminDb, 'adminNotificationTokens', 'admin-push'), {
+    tokens: ['fcm-token-example-12345678901234567890'],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(customerDb, 'adminNotificationTokens', 'customer-sos'), {
+    tokens: ['fcm-token-example-12345678901234567890'],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(adminDb, 'adminNotificationTokens', 'other-admin'), {
+    tokens: ['fcm-token-example-12345678901234567890'],
+    updatedAt: serverTimestamp(),
+  }));
+});
