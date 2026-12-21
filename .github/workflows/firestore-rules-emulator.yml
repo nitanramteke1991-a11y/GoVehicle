@@ -1,9 +1,9 @@
 name: Firestore rules emulator tests
-on:
 concurrency:
   group: govehicle-rules-${{ github.ref }}
   cancel-in-progress: true
 
+on:
   pull_request:
     branches: [main, feature/live-map-gps-fare]
   push:
