@@ -15,7 +15,6 @@ import 'booking_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'driver_location_service.dart';
 import 'fare_settings.dart';
-import 'fare_settings_screen.dart';
 
 final DriverLocationService driverLocationService = DriverLocationService();
 
