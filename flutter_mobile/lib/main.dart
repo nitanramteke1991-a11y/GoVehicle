@@ -906,7 +906,7 @@ class _BookingScreenState extends State<BookingScreen> {
       if (!mounted) return;
       setState(() {
         _routeResult = route;
-        distanceKm.text = route.distanceKm.toStringAsFixed(1);
+        distanceKm.text = route.distanceKm.toStringAsFixed(2);
         _routeError = null;
         _fareQuote = null;
       });
