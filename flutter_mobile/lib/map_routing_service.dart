@@ -67,8 +67,9 @@ class MapRoutingService {
     return LatLng(latitude, longitude);
   }
 
-  Future<RouteResult> getDrivingRoute({required LatLng pickup, required LatLng drop}) async {
-    final coordinates = '${pickup.longitude},${pickup.latitude};${drop.longitude},${drop.latitude}';
+  Future<RouteResult> getDrivingRoute({required LatLng pickup, required LatLng drop, List<LatLng> stops = const []}) async {
+    final waypoints = [pickup, ...stops, drop];
+    final coordinates = waypoints.map((point) => '${point.longitude},${point.latitude}').join(';');
     final uri = Uri.parse('$routingEndpoint/$coordinates').replace(queryParameters: {
       'overview': 'full', 'geometries': 'geojson',
     });
