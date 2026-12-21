@@ -67,9 +67,10 @@ class FareSettingsRepository {
     final ref = _firestore.collection('fareSettings').doc('default');
     final current = await ref.get();
     final version = current.data()?['version'];
+    final nextVersion = version is num ? version.toInt() + 1 : 1;
     await ref.set({
       ...settings,
-      'version': (version is num ? version.toInt() : 1) + 1,
+      'version': nextVersion,
       'updatedAt': FieldValue.serverTimestamp(),
       'updatedBy': admin.uid,
     });
