@@ -15,6 +15,9 @@ import 'booking_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'driver_location_service.dart';
 import 'fare_settings.dart';
+import 'sos_help.dart';
+import 'trip_share.dart';
+export 'trip_share.dart' show buildTripShareText;
 
 final DriverLocationService driverLocationService = DriverLocationService();
 
@@ -658,6 +661,7 @@ class HomeScreen extends StatelessWidget {
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           if (onLanguageChanged != null) _LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!),
+          if (user != null && !isAdmin) SosHelpButton(role: role, user: user!),
           IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded)),
           if (user != null) IconButton(
             tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
@@ -1496,6 +1500,10 @@ class MyBookingsScreen extends StatelessWidget {
                       subtitle: Text('${booking['vehicle'] ?? ''} · ${booking['date'] ?? ''} ${booking['time'] ?? ''}\\n${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('payment')}: ${booking['paymentStatus'] ?? 'unpaid'}'),
                       isThreeLine: true,
                       trailing: Chip(label: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(status))),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TripShareButton(bookingId: doc.id, booking: booking),
                     ),
                     if (status == 'started') ...[
                       const SizedBox(height: 8),
