@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_strings.dart';
 import 'booking_options.dart';
 import 'payment_checkout.dart';
+import 'payment_api.dart';
 import 'map_routing_service.dart';
 import 'booking_map.dart';
 import 'driver_location_service.dart';
@@ -861,6 +862,9 @@ class _BookingScreenState extends State<BookingScreen> {
   RouteResult? _routeResult;
   bool _routeLoading = false;
   String? _routeError;
+  FareQuote? _fareQuote;
+  bool _quoteLoading = false;
+  String? _quoteError;
 
   @override
   void initState() {
@@ -895,12 +899,50 @@ class _BookingScreenState extends State<BookingScreen> {
         _routeResult = route;
         distanceKm.text = route.distanceKm.toStringAsFixed(1);
         _routeError = null;
+        _fareQuote = null;
       });
+      await _getFareEstimate();
     } catch (error) {
       if (!mounted) return;
       setState(() { _routeResult = null; _routeError = error.toString(); });
     } finally {
       if (mounted) setState(() => _routeLoading = false);
+    }
+  }
+
+
+  Future<void> _getFareEstimate() async {
+    final distance = double.tryParse(distanceKm.text.trim());
+    if (distance == null || distance <= 0) {
+      setState(() { _fareQuote = null; _quoteError = 'आधी वैध प्रवासाचे अंतर भरा.'; });
+      return;
+    }
+    setState(() { _quoteLoading = true; _quoteError = null; });
+    try {
+      final tripPlan = switch (_bookingOptions.tripPlan) {
+        TripPlan.oneWay => 'one_way',
+        TripPlan.roundTrip => 'round_trip',
+        TripPlan.multiCity => 'multi_city',
+      };
+      final quote = await PaymentApi().getFareQuote(
+        serviceType: widget.goods ? 'goods' : 'ride',
+        vehicle: vehicle,
+        distanceKm: distance,
+        tripType: _bookingOptions.tripType == TripType.outstation ? 'outstation' : 'local',
+        bookingMode: _bookingOptions.bookingMode == BookingMode.scheduled ? 'scheduled' : 'now',
+        tripPlan: tripPlan,
+        goodsDetails: {
+          'loadingHelp': loadingHelp,
+          'unloadingHelp': unloadingHelp,
+        },
+      );
+      if (!mounted) return;
+      setState(() { _fareQuote = quote; _quoteError = null; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _fareQuote = null; _quoteError = error.toString(); });
+    } finally {
+      if (mounted) setState(() => _quoteLoading = false);
     }
   }
 
@@ -912,6 +954,10 @@ class _BookingScreenState extends State<BookingScreen> {
     final distance = double.tryParse(distanceKm.text.trim());
     if (distance == null || distance <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('प्रवासाचे अंदाजे अंतर (km) योग्य भरा.')));
+      return;
+    }
+    if (_fareQuote == null || (_fareQuote!.distanceKm - distance).abs() > 0.01) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंगपूर्वी भाड्याचा अंदाज तपासा.')));
       return;
     }
     final optionsError = _bookingOptions.validationError(now: DateTime.now());
@@ -989,7 +1035,12 @@ class _BookingScreenState extends State<BookingScreen> {
             child: RadioListTile<String>(
               value: doc.id,
               groupValue: selectedGoodsVehicleId,
-              onChanged: (value) => setState(() => selectedGoodsVehicleId = value),
+              onChanged: (value) => setState(() {
+                selectedGoodsVehicleId = value;
+                final selected = vehicles.where((item) => item.id == value).firstOrNull;
+                if (selected != null) vehicle = (selected.data()['vehicleType'] ?? 'Pickup').toString();
+                _fareQuote = null;
+              }),
               title: Text('${doc.data()['vehicleType']} • ${doc.data()['registration']}'),
               subtitle: Text('क्षमता: ${doc.data()['capacityKg']} kg'),
             ),
@@ -1014,7 +1065,7 @@ class _BookingScreenState extends State<BookingScreen> {
           Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(goods ? 'goods_intro' : 'booking_intro'),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
-          BookingOptionsPanel(onChanged: (options) => setState(() => _bookingOptions = options)),
+          BookingOptionsPanel(onChanged: (options) => setState(() { _bookingOptions = options; _fareQuote = null; })),
           const SizedBox(height: 16),
           _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded, onChanged: (_) => setState(() => _routeResult = null)),
           const SizedBox(height: 12),
@@ -1050,6 +1101,7 @@ class _BookingScreenState extends State<BookingScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: distanceKm,
+            onChanged: (_) => setState(() => _fareQuote = null),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('distance'),
@@ -1060,6 +1112,29 @@ class _BookingScreenState extends State<BookingScreen> {
               fillColor: Colors.white,
             ),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _quoteLoading ? null : _getFareEstimate,
+            icon: _quoteLoading
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.currency_rupee_rounded),
+            label: const Text('अंदाजे भाडे पाहा'),
+          ),
+          if (_quoteError != null) Text(_quoteError!, style: const TextStyle(color: Colors.deepOrange, fontSize: 12)),
+          if (_fareQuote != null) Card(
+            color: const Color(0xFFEFF8FF),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('अंदाजे भाडे', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text('₹${_fareQuote!.totalFare}', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                Text('अंतर ${_fareQuote!.distanceKm.toStringAsFixed(1)} km · दर आवृत्ती ${_fareQuote!.settingsVersion}'),
+                for (final entry in _fareQuote!.breakdown.entries)
+                  if (entry.value is num && (entry.value as num) > 0)
+                    Text('${entry.key}: ₹${(entry.value as num).round()}'),
+              ]),
+            ),
+          ),
           const SizedBox(height: 20),
           if (goods) ...[
             TextField(controller: category, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category'), hintText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category_hint'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
@@ -1067,8 +1142,8 @@ class _BookingScreenState extends State<BookingScreen> {
             TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_weight'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() => selectedGoodsVehicleId = null)),
             const SizedBox(height: 12),
             TextField(controller: dimensions, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_dimensions'), hintText: 'e.g. 2m x 1m', border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_help')), value: loadingHelp, onChanged: (v) => setState(() => loadingHelp = v ?? false)),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('unloading_help')), value: unloadingHelp, onChanged: (v) => setState(() => unloadingHelp = v ?? false)),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_help')), value: loadingHelp, onChanged: (v) => setState(() { loadingHelp = v ?? false; _fareQuote = null; })),
+            CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('unloading_help')), value: unloadingHelp, onChanged: (v) => setState(() { unloadingHelp = v ?? false; _fareQuote = null; })),
             const SizedBox(height: 12),
             _goodsVehicleSelector(),
           ] else ...[
@@ -1078,7 +1153,7 @@ class _BookingScreenState extends State<BookingScreen> {
               value: vehicle,
               decoration: const InputDecoration(border: OutlineInputBorder(), filled: true, fillColor: Colors.white),
               items: ['Auto', 'Hatchback', 'Sedan', 'SUV', 'Premium'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-              onChanged: (v) => setState(() => vehicle = v ?? vehicle),
+              onChanged: (v) => setState(() { vehicle = v ?? vehicle; _fareQuote = null; }),
             ),
           ],
           const SizedBox(height: 20),
