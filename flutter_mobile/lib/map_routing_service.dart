@@ -29,10 +29,23 @@ class MapRoutingService {
   final String nominatimEndpoint;
   final String routingEndpoint;
   final String userAgent;
+  DateTime? _lastNominatimRequestAt;
+
+  Future<void> _respectNominatimRateLimit() async {
+    final last = _lastNominatimRequestAt;
+    if (last != null) {
+      final elapsed = DateTime.now().difference(last);
+      if (elapsed < const Duration(seconds: 1)) {
+        await Future<void>.delayed(const Duration(seconds: 1) - elapsed);
+      }
+    }
+    _lastNominatimRequestAt = DateTime.now();
+  }
 
   Future<LatLng> geocodePlace(String place) async {
     final query = place.trim();
     if (query.isEmpty) throw const MapServiceException('ठिकाणाचे नाव भरा.');
+    await _respectNominatimRateLimit();
     final uri = Uri.parse(nominatimEndpoint).replace(queryParameters: {
       'q': query, 'format': 'jsonv2', 'limit': '1', 'countrycodes': 'in',
     });
