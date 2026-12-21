@@ -7,12 +7,54 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'payment_api.dart';
 
 class RazorpayCheckout {
-  Future<void> pay({
+  String _fareLineLabel(String key) => switch (key) {
+    'baseFare' => 'बेस भाडे',
+    'distanceFare' => 'अंतराचे भाडे',
+    'minimumFareAdjustment' => 'किमान भाडे समायोजन',
+    'scheduledFee' => 'नियोजित बुकिंग शुल्क',
+    'loadingFee' => 'लोडिंग शुल्क',
+    'unloadingFee' => 'अनलोडिंग शुल्क',
+    'waitingFee' => 'प्रतीक्षा शुल्क',
+    _ => key,
+  };
+
+  Future<bool> pay({
+    required BuildContext context,
     required User user,
     required String bookingId,
   }) async {
     final api = PaymentApi();
     final order = await api.createOrder(bookingId);
+    if (!context.mounted) return false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('पेमेंटपूर्वी भाडे तपासा'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('एकूण भाडे: ₹${order.quote?.totalFare ?? (order.amount / 100).round()}',
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            if (order.quote != null) ...[
+              const SizedBox(height: 8),
+              Text('अंतर: ${order.quote!.distanceKm.toStringAsFixed(1)} km'),
+              Text('दर आवृत्ती: ${order.quote!.settingsVersion}'),
+              for (final entry in order.quote!.breakdown.entries)
+                if (entry.value is num && (entry.value as num) > 0)
+                  Text('${_fareLineLabel(entry.key)}: ₹${(entry.value as num).round()}'),
+            ],
+            const SizedBox(height: 8),
+            const Text('ही रक्कम सर्व्हरने पुन्हा तपासली आहे. पुढे गेल्यावर Razorpay पेमेंट उघडेल.'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('आता नको')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('पेमेंट सुरू करा')),
+        ],
+      ),
+    );
+    if (confirmed != true) return false;
     final razorpay = Razorpay();
     final completer = Completer<void>();
 
@@ -64,6 +106,7 @@ class RazorpayCheckout {
         'theme': {'color': '#155EEF'},
       });
       await completer.future;
+      return true;
     } finally {
       razorpay.clear();
     }
@@ -93,11 +136,13 @@ class _PayForBookingButtonState extends State<PayForBookingButton> {
       onPressed: paying ? null : () async {
         setState(() => paying = true);
         try {
-          await RazorpayCheckout().pay(user: widget.user, bookingId: widget.bookingId);
-          if (mounted) {
+          final paid = await RazorpayCheckout().pay(context: context, user: widget.user, bookingId: widget.bookingId);
+          if (mounted && paid) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('पेमेंट यशस्वी! सर्व्हरकडून पडताळणी पूर्ण झाली.')),
             );
+          } else if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('पेमेंट सुरू केलेले नाही.')));
           }
         } catch (error) {
           if (mounted) {
