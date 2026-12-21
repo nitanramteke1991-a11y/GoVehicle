@@ -8,11 +8,32 @@ import 'payment_api.dart';
 
 class RazorpayCheckout {
   Future<void> pay({
+    required BuildContext context,
     required User user,
     required String bookingId,
   }) async {
     final api = PaymentApi();
     final order = await api.createOrder(bookingId);
+    if (!context.mounted) throw StateError('पेमेंट स्क्रीन उपलब्ध नाही.');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('अंतिम भाडे पुष्टी करा'),
+        content: Text('या बुकिंगसाठी सर्व्हरने निश्चित केलेले भाडे ₹${(order.amount / 100).toStringAsFixed(2)} आहे. पुढे जाऊन Razorpay पेमेंट करायचे आहे का?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('रद्द करा'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('पेमेंट करा'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) throw StateError('तुम्ही पेमेंट सुरू करण्यापूर्वी रद्द केले.');
     final razorpay = Razorpay();
     final completer = Completer<void>();
 
@@ -93,7 +114,7 @@ class _PayForBookingButtonState extends State<PayForBookingButton> {
       onPressed: paying ? null : () async {
         setState(() => paying = true);
         try {
-          await RazorpayCheckout().pay(user: widget.user, bookingId: widget.bookingId);
+          await RazorpayCheckout().pay(context: context, user: widget.user, bookingId: widget.bookingId);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('पेमेंट यशस्वी! सर्व्हरकडून पडताळणी पूर्ण झाली.')),
