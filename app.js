@@ -300,12 +300,14 @@ async function loadDriver(){if(!db||!user)return;try{const profile=await db.coll
    const current=window.GV_CURRENT_FARE_SETTINGS||window.GoVehicleFarePricing.createDefaultFareSettings();
    const settings=JSON.parse(JSON.stringify(current));
    document.querySelectorAll("[data-fare-service]").forEach(input=>{
-    const value=Number(input.value),service=input.dataset.fareService,vehicle=input.dataset.fareVehicle,field=input.dataset.fareField;
+    const raw=input.value.trim(),service=input.dataset.fareService,vehicle=input.dataset.fareVehicle,field=input.dataset.fareField;
+    if(field==="outstationPerKm"&&raw===""){delete settings.rates[service][vehicle][field];return;}
+    const value=Number(raw);
     if(!Number.isFinite(value)||value<0)throw new Error("सर्व दर शून्य किंवा त्यापेक्षा जास्त असावेत.");
     settings.rates[service][vehicle][field]=value;
    });
    settings.multipliers={outstation:Number(val("fareOutstationMultiplier")),roundTrip:Number(val("fareRoundTripMultiplier"))};
-   settings.fees={scheduled:Number(val("fareScheduledFee")),loading:Number(val("fareLoadingFee")),unloading:Number(val("fareUnloadingFee"))};
+   settings.fees={scheduled:Number(val("fareScheduledFee")),loading:Number(val("fareLoadingFee")),unloading:Number(val("fareUnloadingFee")),waitingPerMinute:Number(val("fareWaitingFee"))};
    if(Object.values(settings.multipliers).some(v=>!Number.isFinite(v)||v<1)||Object.values(settings.fees).some(v=>!Number.isFinite(v)||v<0))throw new Error("गुणक किमान 1 आणि शुल्क शून्य किंवा त्यापेक्षा जास्त असावे.");
    settings.version=Number(current.version||0)+1;
    settings.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
