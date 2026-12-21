@@ -3,9 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const createOrder = require('../netlify/functions/payments-create-order.js');
-const verifyPayment = require('../netlify/functions/payments-verify-payment.js');
-const webhook = require('../netlify/functions/razorpay-webhook.js');
+const createOrder = require('../netlify/functions/payments-create-order.js').handler;
+const verifyPayment = require('../netlify/functions/payments-verify-payment.js').handler;
+const webhook = require('../netlify/functions/razorpay-webhook.js').handler;
 
 function event(method, body = '{}', headers = {}) {
   return { httpMethod: method, headers: { 'content-type': 'application/json', ...headers }, body, isBase64Encoded: false };
@@ -58,4 +58,11 @@ test('Netlify webhook rejects malformed base64 body safely', async () => {
     if (previous === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
     else process.env.RAZORPAY_WEBHOOK_SECRET = previous;
   }
+});
+
+test('Netlify health function returns a small readiness response', async () => {
+  const health = require('../netlify/functions/health.js').handler;
+  const response = await health({});
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(JSON.parse(response.body), { status: 'ok', service: 'GoVehicle payment API' });
 });
