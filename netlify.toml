@@ -6,6 +6,12 @@
   node_bundler = "esbuild"
 
 [[redirects]]
+  from = "/api/payments/quote"
+  to = "/.netlify/functions/payments-quote"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/payments/create-order"
   to = "/.netlify/functions/payments-create-order"
   status = 200
