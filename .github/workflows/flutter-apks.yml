@@ -73,6 +73,16 @@ jobs:
               if count != 1:
                   raise SystemExit("Could not insert Android location permissions")
               manifest.write_text(source)
+          required = [
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_LOCATION",
+              "android.permission.POST_NOTIFICATIONS",
+          ]
+          missing = [permission for permission in required if permission not in source]
+          if missing:
+              raise SystemExit("Missing Android location permissions: " + ", ".join(missing))
           print("Verified Android foreground location permissions.")
           PY
 
