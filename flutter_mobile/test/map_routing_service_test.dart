@@ -53,4 +53,26 @@ void main() {
       throwsA(isA<MapServiceException>()),
     );
   });
+  test('requests a road route through every supplied multi-city stop', () async {
+    late Uri requested;
+    final service = MapRoutingService(client: MockClient((request) async {
+      requested = request.url;
+      return http.Response(jsonEncode({
+        'code': 'Ok',
+        'routes': [{
+          'distance': 24000, 'duration': 2400,
+          'geometry': {'type': 'LineString', 'coordinates': [
+            [79.7, 19.6], [79.8, 19.7], [79.9, 19.8]
+          ]}
+        }]
+      }), 200);
+    }));
+    await service.getDrivingRoute(
+      pickup: const LatLng(19.6, 79.7),
+      stops: const [LatLng(19.7, 79.8)],
+      drop: const LatLng(19.8, 79.9),
+    );
+    expect(requested.path, contains('79.7,19.6;79.8,19.7;79.9,19.8'));
+  });
+
 }
