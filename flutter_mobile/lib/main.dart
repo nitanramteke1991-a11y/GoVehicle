@@ -873,6 +873,7 @@ class _BookingScreenState extends State<BookingScreen> {
     weight.dispose();
     dimensions.dispose();
     distanceKm.dispose();
+    _routingService.close();
     super.dispose();
   }
 
