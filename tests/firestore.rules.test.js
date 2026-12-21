@@ -729,3 +729,66 @@ test('only the booking customer may confirm a goods delivery and complete the bo
   await assertSucceeds(updateDoc(doc(customer, 'bookings', 'goods-customer-confirm'), update));
   await assertFails(updateDoc(doc(other, 'bookings', 'goods-customer-confirm'), update));
 });
+
+
+test('customer can create an SOS alert for their own account, but cannot create one for another user', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'customer-sos'), {
+      uid: 'customer-sos', email: 'sos@example.com', role: 'customer',
+    });
+  });
+  const db = env.authenticatedContext('customer-sos', { email: 'sos@example.com' }).firestore();
+  const alert = {
+    ownerUid: 'customer-sos', userRole: 'customer',
+    accountName: 'SOS Customer', accountEmail: 'sos@example.com',
+    contactName: 'Emergency Contact', contactPhone: '9876543210',
+    location: null, status: 'open', createdAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(db, 'sosAlerts', 'customer-own'), alert));
+  await assertFails(setDoc(doc(db, 'sosAlerts', 'customer-forged'), {
+    ...alert, ownerUid: 'another-user',
+  }));
+});
+
+test('approved Driver can create SOS and ordinary users cannot read SOS alerts', async () => {
+  const driverDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(driverDb, 'sosAlerts', 'driver-own'), {
+    ownerUid: 'driver-online', userRole: 'driver',
+    accountName: 'Approved Driver', accountEmail: 'online@example.com',
+    contactName: 'Emergency Contact', contactPhone: '9876543210',
+    location: { lat: 19.95, lng: 79.3, accuracyMeters: 20 },
+    status: 'open', createdAt: serverTimestamp(),
+  }));
+  const customerDb = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(getDoc(doc(customerDb, 'sosAlerts', 'driver-own')));
+  const adminDb = env.authenticatedContext('admin-sos', { admin: true }).firestore();
+  await assertSucceeds(getDoc(doc(adminDb, 'sosAlerts', 'driver-own')));
+});
+
+test('SOS rules reject invalid phone numbers, out-of-range coordinates, and unapproved drivers', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users', 'customer-sos'), {
+      uid: 'customer-sos', email: 'sos@example.com', role: 'customer',
+    });
+    await setDoc(doc(context.firestore(), 'users', 'driver-unapproved-sos'), {
+      uid: 'driver-unapproved-sos', email: 'bad-driver@example.com',
+      role: 'driver', driverApproved: false,
+    });
+  });
+  const customerDb = env.authenticatedContext('customer-sos', { email: 'sos@example.com' }).firestore();
+  const base = {
+    ownerUid: 'customer-sos', userRole: 'customer',
+    contactName: 'Emergency Contact', contactPhone: '9876543210',
+    location: null, status: 'open', createdAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(customerDb, 'sosAlerts', 'bad-phone'), {
+    ...base, contactPhone: '123',
+  }));
+  await assertFails(setDoc(doc(customerDb, 'sosAlerts', 'bad-location'), {
+    ...base, location: { lat: 190, lng: 79.3 },
+  }));
+  const unapprovedDb = env.authenticatedContext('driver-unapproved-sos', { email: 'bad-driver@example.com' }).firestore();
+  await assertFails(setDoc(doc(unapprovedDb, 'sosAlerts', 'unapproved-driver'), {
+    ...base, ownerUid: 'driver-unapproved-sos', userRole: 'driver',
+  }));
+});
