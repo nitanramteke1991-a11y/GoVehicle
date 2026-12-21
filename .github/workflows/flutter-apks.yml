@@ -49,6 +49,29 @@ jobs:
           cp -R flutter_mobile/lib build_src/lib
           if [ -d flutter_mobile/test ]; then cp -R flutter_mobile/test build_src/test; fi
 
+      - name: Configure Android trip location permissions
+        working-directory: build_src
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          permissions = """    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />"""
+          if "android.permission.ACCESS_FINE_LOCATION" not in source:
+              source, count = re.subn(r"(<manifest[^>]*>)", r"\\1\\n" + permissions, source, count=1)
+              if count != 1:
+                  raise SystemExit("Could not insert Android location permissions")
+              manifest.write_text(source)
+          print("Verified Android foreground location permissions.")
+          PY
+
       - name: Configure Firebase Gradle plugin
         working-directory: build_src
         shell: bash
