@@ -219,14 +219,14 @@ class MainActivity : AppCompatActivity() {
                 status.text = "Login बदलले. कृपया पुन्हा Login करा."
             } else {
                 db.collection("users").document(uid).get().addOnSuccessListener { profile ->
-                    val alert = hashMapOf<String, Any>(
+                    val alert = hashMapOf<String, Any?>(
                         "ownerUid" to uid,
                         "userRole" to "driver",
                         "accountName" to (user.displayName ?: profile.getString("name") ?: ""),
                         "accountEmail" to (user.email ?: ""),
                         "contactName" to contactName,
                         "contactPhone" to contactPhone,
-                        "location" to (location ?: null as Any?),
+                        "location" to location,
                         "status" to "open",
                         "createdAt" to FieldValue.serverTimestamp()
                     )
