@@ -40,6 +40,13 @@ test.beforeEach(async () => {
     await setDoc(doc(db, 'users', 'driver-offline'), {
       uid: 'driver-offline', email: 'offline@example.com', role: 'driver', driverApproved: true, isOnline: false,
     });
+    await setDoc(doc(db, 'users', 'customer-sos'), {
+      uid: 'customer-sos', email: 'sos@example.com', role: 'customer',
+    });
+    await setDoc(doc(db, 'users', 'driver-unapproved-sos'), {
+      uid: 'driver-unapproved-sos', email: 'bad-driver@example.com',
+      role: 'driver', driverApproved: false,
+    });
     for (const id of ['pending-1', 'pending-2']) {
       await setDoc(doc(db, 'bookings', id), {
         customerId: 'customer-1',
@@ -761,15 +768,6 @@ test('approved Driver can create SOS and ordinary users cannot read SOS alerts',
 });
 
 test('SOS rules reject invalid phone numbers, out-of-range coordinates, and unapproved drivers', async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), 'users', 'customer-sos'), {
-      uid: 'customer-sos', email: 'sos@example.com', role: 'customer',
-    });
-    await setDoc(doc(context.firestore(), 'users', 'driver-unapproved-sos'), {
-      uid: 'driver-unapproved-sos', email: 'bad-driver@example.com',
-      role: 'driver', driverApproved: false,
-    });
-  });
   const customerDb = env.authenticatedContext('customer-sos', { email: 'sos@example.com' }).firestore();
   const base = {
     ownerUid: 'customer-sos', userRole: 'customer',
