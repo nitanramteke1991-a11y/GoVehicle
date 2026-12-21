@@ -649,79 +649,145 @@ class HomeScreen extends StatelessWidget {
     ));
   }
 
-  Future<void> _openEmergencyHelp(BuildContext context) async {
-    final currentUser = user;
-    if (currentUser == null || currentUser.email == null) return;
-    final nameController = TextEditingController();
-    final phoneController = TextEditingController();
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('SOS – आपत्कालीन मदत'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('आपत्कालीन संपर्काचे नाव व मोबाईल नंबर भरा. SOS अलर्ट GoVehicle Admin कडे जाईल.'),
-            TextField(controller: nameController, decoration: const InputDecoration(labelText: 'संपर्काचे नाव')),
-            TextField(controller: phoneController, keyboardType: TextInputType.phone, maxLength: 10,
-              decoration: const InputDecoration(labelText: 'मोबाईल नंबर (10 अंक)')),
-          ],
-        ),
+  @override
+  Widget build(BuildContext context) {
+    final isDriver = role == 'driver';
+    final isAdmin = role == 'admin';
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('रद्द करा')),
-          FilledButton(
+          if (onLanguageChanged != null) _LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!),
+          IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded)),
+          if (user != null) IconButton(
+            tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
             onPressed: () async {
-              final contactName = nameController.text.trim();
-              final contactPhone = phoneController.text.trim();
-              if (contactName.isEmpty || contactPhone.length != 10 || int.tryParse(contactPhone) == null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('नाव आणि योग्य 10 अंकी मोबाईल नंबर भरा.')),
-                );
-                return;
-              }
-              try {
-                if (role == 'customer') {
-                  final profile = FirebaseFirestore.instance.collection('customerProfiles').doc(currentUser.uid);
-                  final profileSnapshot = await profile.get();
-                  if (!profileSnapshot.exists) {
-                    await profile.set({
-                      'uid': currentUser.uid,
-                      'email': currentUser.email,
-                      'preferredLanguage': Localizations.localeOf(context).languageCode,
-                      'createdAt': FieldValue.serverTimestamp(),
-                    });
-                  }
-                }
-                await FirebaseFirestore.instance.collection('sosAlerts').add({
-                  'ownerUid': currentUser.uid,
-                  'userRole': role == 'driver' ? 'driver' : 'customer',
-                  'contactName': contactName,
-                  'contactPhone': contactPhone,
-                  'status': 'open',
-                  'createdAt': FieldValue.serverTimestamp(),
-                });
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('SOS अलर्ट Admin कडे पाठवला आहे.')),
-                  );
-                }
-              } catch (error) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('SOS पाठवता आला नाही: $error')),
-                  );
-                }
-              }
+              await driverLocationService.stop();
+              await FirebaseAuth.instance.signOut();
+              await GoogleSignIn().signOut();
             },
-            child: const Text('SOS पाठवा'),
+            icon: const Icon(Icons.logout_rounded),
           ),
         ],
       ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                image: DecorationImage(
+                  image: NetworkImage(
+                    isAdmin
+                        ? 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=85'
+                        : isDriver
+                            ? 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=1200&q=85'
+                            : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&q=85',
+                  ),
+                  fit: BoxFit.cover,
+                  onError: (_, __) {},
+                ),
+                gradient: const LinearGradient(
+                  colors: [Color(0xDD102A56), Color(0xAA155EEF), Color(0x55155EEF)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(isAdmin ? 'Platform overview' : isDriver ? 'Your next trip starts here' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home_prompt'),
+                    style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                const SizedBox(height: 8),
+                Text(isAdmin ? 'Manage GoVehicle' : isDriver ? 'Drive. Earn. Grow.' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home_tagline'),
+                    style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.15, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 18),
+                Text(isAdmin ? 'Bookings • Partners • Payments' : isDriver ? 'Passenger rides • Goods • Outstation' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home_services'),
+                    style: const TextStyle(color: Colors.white, fontSize: 13)),
+              ]),
+            ),
+            const SizedBox(height: 18),
+            if (!isDriver && !isAdmin) SizedBox(
+              height: 126,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: const [
+                  _HomeImageTile(
+                    title: 'Passenger rides',
+                    subtitle: 'Comfortable city travel',
+                    imageUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=700&q=80',
+                  ),
+                  SizedBox(width: 12),
+                  _HomeImageTile(
+                    title: 'Goods transport',
+                    subtitle: 'Move goods with ease',
+                    imageUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=700&q=80',
+                  ),
+                  SizedBox(width: 12),
+                  _HomeImageTile(
+                    title: 'Outstation trips',
+                    subtitle: 'Plan your next journey',
+                    imageUrl: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=700&q=80',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            Text(isAdmin ? 'Admin tools' : isDriver ? 'Partner services' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('choose_service'),
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            if (!isDriver && !isAdmin) ...[
+              _ServiceTile(icon: Icons.directions_car_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_ride'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_subtitle'), onTap: () => _open(context, 'Passenger ride')),
+              _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_transport'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_subtitle'), onTap: () => _open(context, 'Goods transport')),
+              _ServiceTile(icon: Icons.route_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation_subtitle'), onTap: () => _open(context, 'Passenger ride')),
+            ] else if (isDriver) ...[
+              _ServiceTile(icon: Icons.assignment_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('available_bookings'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('view_accept_requests'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverBookingsScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.navigation_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('live_trip_navigation'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_partner_profile')),
+              _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('earnings_reports'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('track_trips_settlements')),
+              _ServiceTile(icon: Icons.verified_user_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('vehicle_documents'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_partner_profile')),
+              _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('register_goods_vehicle'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicle_intro'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
+            ] else ...[
+              _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.payments_rounded, title: 'Fare rate settings', subtitle: 'Admin कडून वाहननिहाय भाडेदर बदला', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 3, onLanguageChanged: onLanguageChanged)))),
+              const _ServiceTile(icon: Icons.analytics_rounded, title: 'Reports', subtitle: 'Daily operational summaries — next phase'),
+            ],
+            const SizedBox(height: 18),
+            const Text('GoVehicle • Maharashtra', style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: 0,
+        onDestinationSelected: (index) {
+          final currentUser = user;
+          if (index == 1 && role == 'customer' && currentUser != null) {
+            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: currentUser, onLanguageChanged: onLanguageChanged)));
+          } else if (index == 1 && role == 'customer') {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग पाहण्यासाठी Google Login करा.')));
+          }
+        },
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home')),
+          NavigationDestination(icon: const Icon(Icons.receipt_long_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings')),
+          NavigationDestination(icon: const Icon(Icons.account_balance_wallet_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('wallet')),
+          NavigationDestination(icon: const Icon(Icons.person_outline_rounded), label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('profile')),
+        ],
+      ),
     );
-    nameController.dispose();
-    phoneController.dispose();
   }
+}
+
+class _HomeImageTile extends StatelessWidget {
+  const _HomeImageTile({
+    required this.title,
+    required this.subtitle,
+    required this.imageUrl,
+  });
+
+  final String title;
+  final String subtitle;
+  final String imageUrl;
 
   @override
   Widget build(BuildContext context) {
