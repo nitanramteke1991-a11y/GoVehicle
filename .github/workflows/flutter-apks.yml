@@ -1,12 +1,12 @@
 name: GoVehicle Flutter APKs
-# Build three Firebase-enabled Flutter Android flavors and publish direct APK downloads.
-# Release runs publish three standalone APK assets (Customer, Driver, Admin).
-
-on:
 concurrency:
   group: govehicle-apks-${{ github.ref }}
   cancel-in-progress: true
 
+# Build three Firebase-enabled Flutter Android flavors and publish direct APK downloads.
+# Release runs publish three standalone APK assets (Customer, Driver, Admin).
+
+on:
   workflow_dispatch:
   pull_request:
     paths:
