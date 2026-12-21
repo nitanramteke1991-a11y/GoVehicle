@@ -770,8 +770,9 @@ test('customer profile is independent from an existing approved driver profile',
   }));
   await assertSucceeds(getDoc(doc(dualRoleUser, 'users', 'driver-online')));
   const driverProfile = await getDoc(doc(dualRoleUser, 'users', 'driver-online'));
-  assert.equal(driverProfile.data().role, 'driver');
-  assert.equal(driverProfile.data().driverApproved, true);
+  if (driverProfile.data().role !== 'driver' || driverProfile.data().driverApproved !== true) {
+    throw new Error('Customer profile creation changed the approved driver profile.');
+  }
 });
 
 test('customer profile cannot be created for another account or contain privileged fields', async () => {
