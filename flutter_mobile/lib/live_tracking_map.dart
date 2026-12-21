@@ -3,19 +3,21 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 class LiveTrackingMap extends StatelessWidget {
-  const LiveTrackingMap({super.key, required this.driverLocation});
+  const LiveTrackingMap({super.key, required this.driverLocation, this.showTiles = true});
 
   final LatLng driverLocation;
+  final bool showTiles;
 
   @override
   Widget build(BuildContext context) => Stack(children: [
     FlutterMap(
       options: MapOptions(initialCenter: driverLocation, initialZoom: 15),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'in.govehicle.customer',
-        ),
+        if (showTiles)
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'in.govehicle.customer',
+          ),
         MarkerLayer(markers: [
           Marker(
             point: driverLocation,
