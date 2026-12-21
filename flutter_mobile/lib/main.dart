@@ -12,6 +12,8 @@ import 'booking_options.dart';
 import 'payment_checkout.dart';
 import 'map_routing_service.dart';
 import 'booking_map.dart';
+import 'driver_location_service.dart';
+import 'live_tracking_map.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -657,6 +659,7 @@ class HomeScreen extends StatelessWidget {
           if (user != null) IconButton(
             tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
             onPressed: () async {
+              await DriverLocationService.instance.stop();
               await FirebaseAuth.instance.signOut();
               await GoogleSignIn().signOut();
             },
@@ -1204,6 +1207,7 @@ class _DriverBookingList extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                 const SizedBox(height: 6),
                 Text('${booking['vehicle'] ?? 'Vehicle'} · ${booking['date'] ?? ''} · ${booking['time'] ?? ''}'),
+                if (status == 'started') _DriverTripLocationStatus(bookingId: doc.id, driverUid: user.uid),
                 const SizedBox(height: 8),
                 Row(children: [
                   Chip(label: Text(status.toUpperCase())),
@@ -1354,6 +1358,7 @@ class MyBookingsScreen extends StatelessWidget {
                       isThreeLine: true,
                       trailing: Chip(label: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(status))),
                     ),
+                    if (status == 'started') _CustomerLiveTrackingCard(booking: booking),
                     if (status == 'pending' && booking['paymentRequired'] == true && booking['paymentStatus'] != 'paid')
                       Align(alignment: Alignment.centerRight, child: PayForBookingButton(user: user, bookingId: doc.id)),
                     if (waitingForCustomer)
@@ -1402,6 +1407,115 @@ class MyBookingsScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+
+class _DriverTripLocationStatus extends StatefulWidget {
+  const _DriverTripLocationStatus({required this.bookingId, required this.driverUid});
+  final String bookingId;
+  final String driverUid;
+
+  @override
+  State<_DriverTripLocationStatus> createState() => _DriverTripLocationStatusState();
+}
+
+class _DriverTripLocationStatusState extends State<_DriverTripLocationStatus> {
+  bool _loading = true;
+  bool _active = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTracking();
+  }
+
+  Future<void> _startTracking() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      await DriverLocationService.instance.startForBooking(
+        bookingId: widget.bookingId,
+        driverUid: widget.driverUid,
+        onError: (error) {
+          if (mounted) setState(() => _error = error.toString());
+        },
+      );
+      if (mounted) setState(() => _active = true);
+    } catch (error) {
+      if (mounted) setState(() { _active = false; _error = error.toString(); });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: const Color(0xFFEFF8FF),
+    child: ListTile(
+      dense: true,
+      leading: Icon(_error == null ? Icons.gps_fixed_rounded : Icons.location_disabled_rounded,
+        color: _error == null ? const Color(0xFF1570EF) : Colors.deepOrange),
+      title: Text(_loading ? 'Live Tracking सुरू करत आहे…' : (_active ? 'Live Tracking सुरू आहे' : 'Live Tracking सुरू झाले नाही')),
+      subtitle: Text(_error ?? 'Trip सुरू असताना तुमचे लोकेशन ग्राहकाला दिसेल.'),
+      trailing: IconButton(
+        tooltip: 'GPS पुन्हा सुरू करा',
+        onPressed: _loading ? null : _startTracking,
+        icon: const Icon(Icons.refresh_rounded),
+      ),
+    ),
+  );
+}
+
+class _CustomerLiveTrackingCard extends StatelessWidget {
+  const _CustomerLiveTrackingCard({required this.booking});
+  final Map<String, dynamic> booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final rawLocation = booking['driverLocation'];
+    final latitudeValue = rawLocation is Map ? rawLocation['lat'] : null;
+    final longitudeValue = rawLocation is Map ? rawLocation['lng'] : null;
+    final latitude = latitudeValue is num ? latitudeValue.toDouble() : null;
+    final longitude = longitudeValue is num ? longitudeValue.toDouble() : null;
+    final rawUpdatedAt = booking['driverLocationUpdatedAt'];
+    final updatedAt = rawUpdatedAt is Timestamp ? rawUpdatedAt.toDate() : null;
+    final isStale = updatedAt != null && DateTime.now().difference(updatedAt) > const Duration(minutes: 2);
+
+    if (latitude == null || longitude == null ||
+        !latitude.isFinite || !longitude.isFinite ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      return const Card(
+        child: ListTile(
+          leading: Icon(Icons.gps_not_fixed_rounded),
+          title: Text('Driver चे Live लोकेशन मिळत आहे…'),
+          subtitle: Text('Driver ने GPS सुरू केल्यानंतर नकाशा दिसेल.'),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        Text(isStale ? 'Driver लोकेशन अपडेट जुने आहे.' : 'Driver चे Live लोकेशन',
+          style: TextStyle(fontWeight: FontWeight.w700, color: isStale ? Colors.deepOrange : const Color(0xFF1570EF))),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 210,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: LiveTrackingMap(driverLocation: LatLng(latitude, longitude)),
+          ),
+        ),
+        if (updatedAt != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text('शेवटचे अपडेट: ${updatedAt.toLocal()}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF667085))),
+          ),
+      ],
     );
   }
 }
