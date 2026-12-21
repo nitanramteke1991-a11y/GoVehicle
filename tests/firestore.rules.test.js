@@ -799,3 +799,42 @@ test('customer can update only their own language preference', async () => {
     role: 'admin',
   }));
 });
+
+
+test('approved driver account can also create a customer booking without changing its driver role', async () => {
+  const db = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(db, 'customerProfiles', 'driver-online'), {
+    uid: 'driver-online',
+    email: 'online@example.com',
+    preferredLanguage: 'mr',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(db, 'bookings', 'same-account-customer-booking'), {
+    customerId: 'driver-online',
+    customerEmail: 'online@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    service: 'ride',
+    serviceType: 'ride',
+    tripType: 'local',
+    bookingMode: 'now',
+    scheduleAt: null,
+    tripPlan: 'one_way',
+    returnAt: null,
+    stops: [],
+    goodsDetails: null,
+    paymentRequired: true,
+    paymentStatus: 'unpaid',
+    distanceKm: 25,
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+    vehicle: 'Sedan',
+    date: '2026-12-21',
+    time: '14:05',
+    createdAt: serverTimestamp(),
+  }));
+  const driverProfile = await getDoc(doc(db, 'users', 'driver-online'));
+  if (driverProfile.data().role !== 'driver' || driverProfile.data().driverApproved !== true) {
+    throw new Error('Customer booking must not overwrite the approved driver profile.');
+  }
+});
