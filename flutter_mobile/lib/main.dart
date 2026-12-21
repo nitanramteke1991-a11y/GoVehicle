@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'booking_options.dart';
+import 'payment_checkout.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -665,8 +666,9 @@ class _BookingScreenState extends State<BookingScreen> {
     }
     setState(() => saving = true);
     try {
+      late final String bookingId;
       if (widget.goods) {
-        await PassengerBookingRepository().createGoodsBooking(
+        bookingId = await PassengerBookingRepository().createGoodsBooking(
           user: user,
           pickup: pickup.text,
           drop: drop.text,
@@ -679,7 +681,7 @@ class _BookingScreenState extends State<BookingScreen> {
           bookingOptions: _bookingOptions,
         );
       } else {
-        await PassengerBookingRepository().createBooking(
+        bookingId = await PassengerBookingRepository().createBooking(
           user: user,
           pickup: pickup.text,
           drop: drop.text,
@@ -688,7 +690,7 @@ class _BookingScreenState extends State<BookingScreen> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.goods ? 'मालवाहतूक बुकिंग विनंती सेव्ह झाली.' : 'बुकिंग विनंती सेव्ह झाली. Driver मिळेपर्यंत स्थिती Pending राहील.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('बुकिंग सेव्ह झाली. पेमेंट पूर्ण करण्यासाठी My Bookings मध्ये Pay now निवडा.')));
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => MyBookingsScreen(user: user)));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('बुकिंग सेव्ह झाली नाही: $e')));
@@ -1032,6 +1034,8 @@ class MyBookingsScreen extends StatelessWidget {
                       isThreeLine: true,
                       trailing: Chip(label: Text(status.toUpperCase())),
                     ),
+                    if (status == 'pending' && booking['paymentRequired'] == true && booking['paymentStatus'] != 'paid')
+                      Align(alignment: Alignment.centerRight, child: PayForBookingButton(user: user, bookingId: doc.id)),
                     if (waitingForCustomer)
                       Wrap(spacing: 8, children: [
                         FilledButton(
@@ -1257,7 +1261,7 @@ class _AdminBookingsTab extends StatelessWidget {
             for (final doc in docs)
               Card(child: ListTile(
                 title: Text('${doc.data()['pickup'] ?? 'Pickup'} → ${doc.data()['drop'] ?? 'Drop'}'),
-                subtitle: Text('${doc.data()['serviceType'] ?? 'ride'} • ${doc.data()['vehicle'] ?? 'Vehicle'} • ${doc.data()['status'] ?? 'unknown'}'),
+                subtitle: Text('${doc.data()['serviceType'] ?? 'ride'} • ${doc.data()['vehicle'] ?? 'Vehicle'} • ${doc.data()['status'] ?? 'unknown'} • Payment: ${doc.data()['paymentStatus'] ?? 'unpaid'}'),
                 trailing: const Icon(Icons.chevron_right_rounded),
               )),
             if (docs.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('अद्याप बुकिंग उपलब्ध नाही.', textAlign: TextAlign.center)),
