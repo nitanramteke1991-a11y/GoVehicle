@@ -287,7 +287,7 @@ service cloud.firestore {
         // Client-created documents must not forge driver/system-owned fields.
         && !request.resource.data.keys().hasAny([
           "driverEmail", "acceptedAt", "driverLocation",
-          "driverLocationUpdatedAt", "updatedAt",
+          "driverLocationUpdatedAt", "updatedAt", "waitingMinutes", "waitingFee",
           "deliveryStatus", "deliveryMarkedAt", "deliveryMarkedBy",
           "deliveryConfirmedAt", "deliveryConfirmedBy"
         ])
