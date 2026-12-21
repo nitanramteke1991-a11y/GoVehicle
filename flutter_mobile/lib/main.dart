@@ -12,6 +12,9 @@ import 'payment_checkout.dart';
 import 'map_routing_service.dart';
 import 'booking_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'driver_location_service.dart';
+
+final DriverLocationService driverLocationService = DriverLocationService();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -657,6 +660,7 @@ class HomeScreen extends StatelessWidget {
           if (user != null) IconButton(
             tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
             onPressed: () async {
+              await driverLocationService.stop();
               await FirebaseAuth.instance.signOut();
               await GoogleSignIn().signOut();
             },
@@ -1188,6 +1192,34 @@ class _DriverBookingList extends StatelessWidget {
       ));
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
       final docs = snapshot.data!.docs;
+      if (!available) {
+        final activeTrips = docs.where((doc) {
+          final data = doc.data();
+          return data['status'] == 'started' && data['assignedDriverId'] == user.uid;
+        }).toList();
+        if (activeTrips.isNotEmpty && !driverLocationService.isTracking) {
+          final activeTrip = activeTrips.first;
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            if (!context.mounted || driverLocationService.isTracking) return;
+            try {
+              await driverLocationService.startForBooking(
+                bookingId: activeTrip.id,
+                driverUid: user.uid,
+              );
+            } catch (error) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Live Location सुरू झाले नाही: $error')),
+                );
+              }
+            }
+          });
+        } else if (activeTrips.isEmpty && driverLocationService.isTracking) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            driverLocationService.stop();
+          });
+        }
+      }
       if (docs.isEmpty) return Center(child: Text(
         GoVehicleStrings(Localizations.localeOf(context).languageCode).text(available ? 'no_new_bookings' : 'no_accepted_bookings'),
       ));
