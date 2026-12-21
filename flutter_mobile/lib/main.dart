@@ -1037,8 +1037,8 @@ class _BookingScreenState extends State<BookingScreen> {
               groupValue: selectedGoodsVehicleId,
               onChanged: (value) => setState(() {
                 selectedGoodsVehicleId = value;
-                final selected = vehicles.where((item) => item.id == value).firstOrNull;
-                if (selected != null) vehicle = (selected.data()['vehicleType'] ?? 'Pickup').toString();
+                final matches = vehicles.where((item) => item.id == value);
+                if (matches.isNotEmpty) vehicle = (matches.first.data()['vehicleType'] ?? 'Pickup').toString();
                 _fareQuote = null;
               }),
               title: Text('${doc.data()['vehicleType']} • ${doc.data()['registration']}'),
@@ -1067,7 +1067,7 @@ class _BookingScreenState extends State<BookingScreen> {
           const SizedBox(height: 16),
           BookingOptionsPanel(onChanged: (options) => setState(() { _bookingOptions = options; _fareQuote = null; })),
           const SizedBox(height: 16),
-          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded, onChanged: (_) => setState(() => _routeResult = null)),
+          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded, onChanged: (_) => setState(() { _routeResult = null; _fareQuote = null; })),
           const SizedBox(height: 12),
           _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined, onChanged: (_) => setState(() => _routeResult = null)),
           const SizedBox(height: 12),
@@ -1101,7 +1101,7 @@ class _BookingScreenState extends State<BookingScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: distanceKm,
-            onChanged: (_) => setState(() => _fareQuote = null),
+            onChanged: (_) => setState(() { _fareQuote = null; _routeResult = null; }),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('distance'),
@@ -1139,7 +1139,7 @@ class _BookingScreenState extends State<BookingScreen> {
           if (goods) ...[
             TextField(controller: category, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category'), hintText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_category_hint'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
             const SizedBox(height: 12),
-            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_weight'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() => selectedGoodsVehicleId = null)),
+            TextField(controller: weight, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_weight'), border: const OutlineInputBorder(), filled: true, fillColor: Colors.white), onChanged: (_) => setState(() { selectedGoodsVehicleId = null; _fareQuote = null; })),
             const SizedBox(height: 12),
             TextField(controller: dimensions, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_dimensions'), hintText: 'e.g. 2m x 1m', border: const OutlineInputBorder(), filled: true, fillColor: Colors.white)),
             CheckboxListTile(contentPadding: EdgeInsets.zero, title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_help')), value: loadingHelp, onChanged: (v) => setState(() { loadingHelp = v ?? false; _fareQuote = null; })),
