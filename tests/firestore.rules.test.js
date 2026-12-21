@@ -838,3 +838,60 @@ test('approved driver account can also create a customer booking without changin
     throw new Error('Customer booking must not overwrite the approved driver profile.');
   }
 });
+
+
+test('only the assigned driver may publish GPS coordinates while the booking is started', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'bookings', 'gps-active'), {
+      customerId: 'customer-1',
+      customerEmail: 'customer@example.com',
+      status: 'started',
+      assignedDriverId: 'driver-online',
+      pickup: 'Gondpipari',
+      drop: 'Chandrapur',
+    });
+  });
+
+  const locationUpdate = {
+    driverLocation: { lat: 19.9, lng: 79.1 },
+    driverLocationUpdatedAt: Timestamp.now(),
+  };
+  const assignedDriver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const otherDriver = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+
+  await assertSucceeds(updateDoc(doc(assignedDriver, 'bookings', 'gps-active'), locationUpdate));
+  await assertFails(updateDoc(doc(otherDriver, 'bookings', 'gps-active'), locationUpdate));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'gps-active'), locationUpdate));
+});
+
+test('GPS publishing is denied for pending, accepted, completed and unassigned bookings', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const [id, status, assignedDriverId] of [
+      ['gps-pending', 'pending', null],
+      ['gps-accepted', 'accepted', 'driver-online'],
+      ['gps-completed', 'completed', 'driver-online'],
+      ['gps-unassigned', 'started', null],
+    ]) {
+      await setDoc(doc(db, 'bookings', id), {
+        customerId: 'customer-1',
+        customerEmail: 'customer@example.com',
+        status,
+        assignedDriverId,
+        pickup: 'Gondpipari',
+        drop: 'Chandrapur',
+      });
+    }
+  });
+
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const update = {
+    driverLocation: { lat: 19.9, lng: 79.1 },
+    driverLocationUpdatedAt: Timestamp.now(),
+  };
+  for (const id of ['gps-pending', 'gps-accepted', 'gps-completed', 'gps-unassigned']) {
+    await assertFails(updateDoc(doc(driver, 'bookings', id), update));
+  }
+});
