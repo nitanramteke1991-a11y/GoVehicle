@@ -33,7 +33,7 @@ class DriverLocationService {
     LocationWriter? locationWriter,
     CoordinateStreamFactory? coordinateStreamFactory,
     LocationPermissionGate? permissionGate,
-  })  : _firestore = firestore ?? FirebaseFirestore.instance,
+  })  : _firestore = firestore,
         _bookingLoader = bookingLoader,
         _bookingWatcher = bookingWatcher,
         _locationWriter = locationWriter,
@@ -42,7 +42,7 @@ class DriverLocationService {
 
   static final DriverLocationService instance = DriverLocationService();
 
-  final FirebaseFirestore _firestore;
+  final FirebaseFirestore? _firestore;
   final BookingLoader? _bookingLoader;
   final BookingWatcher? _bookingWatcher;
   final LocationWriter? _locationWriter;
@@ -59,18 +59,18 @@ class DriverLocationService {
 
   Future<Map<String, dynamic>?> _loadBooking(String bookingId) async {
     if (_bookingLoader != null) return _bookingLoader(bookingId);
-    final snapshot = await _firestore.collection('bookings').doc(bookingId).get();
+    final snapshot = await (_firestore ?? FirebaseFirestore.instance).collection('bookings').doc(bookingId).get();
     return snapshot.data();
   }
 
   Stream<Map<String, dynamic>?> _watchBooking(String bookingId) {
     if (_bookingWatcher != null) return _bookingWatcher(bookingId);
-    return _firestore.collection('bookings').doc(bookingId).snapshots().map((snapshot) => snapshot.data());
+    return (_firestore ?? FirebaseFirestore.instance).collection('bookings').doc(bookingId).snapshots().map((snapshot) => snapshot.data());
   }
 
   Future<void> _writeLocation(String bookingId, Map<String, dynamic> update) async {
     if (_locationWriter != null) return _locationWriter(bookingId, update);
-    await _firestore.collection('bookings').doc(bookingId).update(update);
+    await (_firestore ?? FirebaseFirestore.instance).collection('bookings').doc(bookingId).update(update);
   }
 
   Future<void> _ensurePermission() async {
