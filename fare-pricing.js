@@ -23,7 +23,7 @@
       }
     },
     multipliers: { outstation: 1.2, roundTrip: 2 },
-    fees: { scheduled: 0, loading: 100, unloading: 100 }
+    fees: { scheduled: 0, loading: 100, unloading: 100, waitingPerMinute: 0 }
   };
 
   function createDefaultFareSettings() {
@@ -50,12 +50,16 @@
     const minimumFare = finiteNonNegative(rate.minimumFare, 'किमान भाडे');
     const multipliers = config.multipliers || {};
     const fees = config.fees || {};
-    const outstationMultiplier = data.tripType === 'outstation'
+    const hasOutstationRate = data.tripType === 'outstation'
+      && rate.outstationPerKm !== undefined && rate.outstationPerKm !== null;
+    const outstationMultiplier = data.tripType === 'outstation' && !hasOutstationRate
       ? finiteNonNegative(multipliers.outstation, 'Outstation गुणक') : 1;
+    const appliedPerKmRate = hasOutstationRate
+      ? finiteNonNegative(rate.outstationPerKm, 'Outstation प्रति किलोमीटर दर') : perKm;
     const roundTripMultiplier = data.tripPlan === 'round_trip'
       ? finiteNonNegative(multipliers.roundTrip, 'Round Trip गुणक') : 1;
     const billableDistanceKm = Number((distanceKm * outstationMultiplier * roundTripMultiplier).toFixed(2));
-    const distanceFare = billableDistanceKm * perKm;
+    const distanceFare = billableDistanceKm * appliedPerKmRate;
     const beforeMinimum = baseFare + distanceFare;
     const minimumFareAdjustment = Math.max(0, minimumFare - beforeMinimum);
     const scheduledFee = data.bookingMode === 'scheduled' ? finiteNonNegative(fees.scheduled || 0, 'Scheduled शुल्क') : 0;
@@ -63,7 +67,11 @@
       ? finiteNonNegative(fees.loading || 0, 'Loading शुल्क') : 0;
     const unloadingFee = service === 'goods' && data.goodsDetails && data.goodsDetails.unloadingHelp
       ? finiteNonNegative(fees.unloading || 0, 'Unloading शुल्क') : 0;
-    const subtotal = Math.max(beforeMinimum, minimumFare) + scheduledFee + loadingFee + unloadingFee;
+    const waitingMinutes = data.waitingMinutes === undefined
+      ? 0 : finiteNonNegative(data.waitingMinutes, 'Waiting मिनिटे');
+    const waitingFeePerMinute = finiteNonNegative(fees.waitingPerMinute || 0, 'Waiting प्रति मिनिट शुल्क');
+    const waitingFee = waitingMinutes > 0 ? waitingMinutes * waitingFeePerMinute : 0;
+    const subtotal = Math.max(beforeMinimum, minimumFare) + scheduledFee + loadingFee + unloadingFee + waitingFee;
     const totalFare = Math.round(subtotal);
     return {
       currency: 'INR',
@@ -77,7 +85,8 @@
         minimumFareAdjustment: Math.round(minimumFareAdjustment),
         scheduledFee: Math.round(scheduledFee),
         loadingFee: Math.round(loadingFee),
-        unloadingFee: Math.round(unloadingFee)
+        unloadingFee: Math.round(unloadingFee),
+        waitingFee: Math.round(waitingFee)
       }
     };
   }
