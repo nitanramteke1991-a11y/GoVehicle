@@ -863,11 +863,11 @@ class _BookingScreenState extends State<BookingScreen> {
           TextField(
             controller: distanceKm,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('distance'),
               hintText: 'उदा. 25',
               prefixIcon: Icon(Icons.straighten_rounded),
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
               filled: true,
               fillColor: Colors.white,
             ),
