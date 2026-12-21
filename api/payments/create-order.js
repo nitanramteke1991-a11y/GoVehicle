@@ -32,7 +32,8 @@ module.exports = async function handler(req, res) {
     });
     return json(res, 200, {
       keyId: order.keyId, orderId: order.orderId, amount: order.amount,
-      currency: order.currency, bookingId, customerName: booking.customerName || '',
+      currency: order.currency, bookingId, quote: order.quote,
+      customerName: booking.customerName || '',
       customerEmail: booking.customerEmail || '', customerPhone: booking.customerPhone || ''
     });
   } catch (error) {
