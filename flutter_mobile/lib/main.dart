@@ -436,6 +436,7 @@ class GoVehicleApp extends StatefulWidget {
 
 class _GoVehicleAppState extends State<GoVehicleApp> {
   String _languageCode = 'mr';
+  final Set<String> _loadedLanguageProfiles = <String>{};
 
   @override
   void initState() {
@@ -448,6 +449,21 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
     final saved = preferences.getString('govehicle_language') ?? 'mr';
     if (mounted && supportedLanguageCodes.contains(saved)) {
       setState(() => _languageCode = saved);
+    }
+  }
+
+  Future<void> _restoreAccountLanguage(User user) async {
+    if (!_loadedLanguageProfiles.add(user.uid)) return;
+    try {
+      final snapshot = await FirebaseFirestore.instance.collection('customerProfiles').doc(user.uid).get();
+      final saved = snapshot.data()?['preferredLanguage'] as String?;
+      if (saved != null && supportedLanguageCodes.contains(saved) && mounted) {
+        setState(() => _languageCode = saved);
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString('govehicle_language', saved);
+      }
+    } catch (_) {
+      // Local language preference remains available when the profile is offline.
     }
   }
 
@@ -491,9 +507,12 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
           ? GoogleLoginGate(
               languageCode: _languageCode,
               onLanguageChanged: _changeLanguage,
-              childBuilder: (context, user) => HomeScreen(
-                role: role, title: title, user: user, onLanguageChanged: _changeLanguage,
-              ),
+              childBuilder: (context, user) {
+                _restoreAccountLanguage(user);
+                return HomeScreen(
+                  role: role, title: title, user: user, onLanguageChanged: _changeLanguage,
+                );
+              },
             )
           : HomeScreen(role: role, title: title, onLanguageChanged: _changeLanguage),
     );
