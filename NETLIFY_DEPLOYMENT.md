@@ -13,7 +13,7 @@ Netlify's Free plan currently includes 300 credits per month and has a hard usag
 3. Select `nitanramteke1991-a11y/GoVehicle`.
 4. Select branch `flutter-v2-foundation` (do not select `main` unless the changes have been merged).
 5. Keep the base directory empty. The repository's `netlify.toml` sets the publish directory to `netlify/public` and the functions directory to `netlify/functions`.
-6. Choose the Free plan and deploy. The first deploy may fail until runtime environment variables are configured; if so, add them and trigger **Deploy site** again.
+6. Choose the Free plan and deploy. The health endpoint can work before secrets are added; payment endpoints will remain unavailable until the runtime environment variables are configured. After adding them, trigger **Deploy site** again.
 
 After deploy, copy the site's primary URL, for example `https://your-site-name.netlify.app`. Check `https://your-site-name.netlify.app/healthz`; it should return JSON with `"status":"ok"`.
 
