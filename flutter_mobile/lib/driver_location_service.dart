@@ -163,7 +163,7 @@ class DriverLocationService {
           'driverLocationUpdatedAt': FieldValue.serverTimestamp(),
         });
       } catch (error) {
-        onError?.call(error is Object ? error : StateError('GPS लोकेशन अपडेट झाले नाही.'));
+        onError?.call(error);
       }
     }, onError: (Object error) {
       onError?.call(error);
