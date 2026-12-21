@@ -1,4 +1,6 @@
 // GoVehicle environment selector.
+// Add the Firebase Console Web Push certificate public key here before enabling background SOS push.
+window.GV_FIREBASE_VAPID_KEY = window.GV_FIREBASE_VAPID_KEY || "";
 // Test mode is opt-in via ?mode=test and NEVER falls back to production.
 (function () {
   const params = new URLSearchParams(window.location.search);
