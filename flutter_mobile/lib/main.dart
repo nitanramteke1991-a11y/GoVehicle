@@ -695,7 +695,7 @@ class HomeScreen extends StatelessWidget {
               const _ServiceTile(icon: Icons.navigation_rounded, title: ${tr}('live_trip_navigation'), subtitle: ${tr}('manage_partner_profile')),
               const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: ${tr}('earnings_reports'), subtitle: ${tr}('track_trips_settlements')),
               const _ServiceTile(icon: Icons.verified_user_rounded, title: ${tr}('vehicle_documents'), subtitle: ${tr}('manage_partner_profile')),
-              _ServiceTile(icon: Icons.local_shipping_rounded, title: 'Register goods vehicle', subtitle: 'Add Pickup, Mini Truck or Truck', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!)))),
+              _ServiceTile(icon: Icons.local_shipping_rounded, title: 'Register goods vehicle', subtitle: 'Add Pickup, Mini Truck or Truck', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
             ] else ...[
               _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
               _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1, onLanguageChanged: onLanguageChanged)))),
@@ -1305,8 +1305,9 @@ class AdminDashboardScreen extends StatelessWidget {
 
 
 class GoodsVehicleRegistrationScreen extends StatefulWidget {
-  const GoodsVehicleRegistrationScreen({super.key, required this.user});
+  const GoodsVehicleRegistrationScreen({super.key, required this.user, this.onLanguageChanged});
   final User user;
+  final ValueChanged<String>? onLanguageChanged;
   @override
   State<GoodsVehicleRegistrationScreen> createState() => _GoodsVehicleRegistrationScreenState();
 }
@@ -1326,20 +1327,23 @@ class _GoodsVehicleRegistrationScreenState extends State<GoodsVehicleRegistratio
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('register_goods_vehicle'))),
+    appBar: AppBar(
+      title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('register_goods_vehicle')),
+      actions: widget.onLanguageChanged == null ? [] : [_LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: widget.onLanguageChanged!)],
+    ),
     body: ListView(padding: const EdgeInsets.all(20), children: [
-      const Text('तुमचे मालवाहू वाहन नोंदवा. Admin मंजुरीनंतरच ते ग्राहकांना दिसेल.', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicle_intro'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       const SizedBox(height: 18),
       DropdownButtonFormField<String>(
         value: vehicleType,
-        decoration: const InputDecoration(labelText: 'Vehicle type', border: OutlineInputBorder()),
+        decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('vehicle_type'), border: const OutlineInputBorder()),
         items: ['Pickup', 'Mini Truck', 'Truck'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
         onChanged: (v) => setState(() => vehicleType = v ?? vehicleType),
       ),
       const SizedBox(height: 12),
-      TextField(controller: registration, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Vehicle registration number', hintText: 'MH34AB1234', border: OutlineInputBorder())),
+      TextField(controller: registration, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('vehicle_registration'), hintText: 'MH34AB1234', border: const OutlineInputBorder())),
       const SizedBox(height: 12),
-      TextField(controller: capacity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Load capacity (kg)', border: OutlineInputBorder())),
+      TextField(controller: capacity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('load_capacity'), border: const OutlineInputBorder())),
       const SizedBox(height: 18),
       FilledButton(
         onPressed: saving ? null : () async {
@@ -1361,7 +1365,7 @@ class _GoodsVehicleRegistrationScreenState extends State<GoodsVehicleRegistratio
             if (mounted) setState(() => saving = false);
           }
         },
-        child: Text(saving ? 'Saving...' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('submit')),
+        child: Text(saving ? GoVehicleStrings(Localizations.localeOf(context).languageCode).text('saving') : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('submit')),
       ),
       const SizedBox(height: 20),
       StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -1370,7 +1374,7 @@ class _GoodsVehicleRegistrationScreenState extends State<GoodsVehicleRegistratio
           if (snapshot.hasError) return Text('नोंदणीकृत वाहने लोड झाली नाहीत: ${snapshot.error}');
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('My goods vehicles', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('my_goods_vehicles'), style: const TextStyle(fontWeight: FontWeight.w800)),
             for (final doc in snapshot.data!.docs)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
