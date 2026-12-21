@@ -50,6 +50,7 @@ void main() {
     final service = DriverLocationService(
       store: store,
       currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
       permissionGranted: () async => true,
     );
@@ -73,6 +74,7 @@ void main() {
     final service = DriverLocationService(
       store: store,
       currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
       permissionGranted: () async => true,
       minInterval: Duration.zero,
@@ -108,6 +110,7 @@ void main() {
     final service = DriverLocationService(
       store: store,
       currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
       permissionGranted: () async => false,
     );
