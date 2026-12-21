@@ -664,13 +664,13 @@ class HomeScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(isAdmin ? 'Platform overview' : isDriver ? 'Your next trip starts here' : 'Where would you like to go?',
+                Text(isAdmin ? 'Platform overview' : isDriver ? 'Your next trip starts here' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home_prompt'),
                     style: const TextStyle(color: Colors.white70, fontSize: 14)),
                 const SizedBox(height: 8),
-                Text(isAdmin ? 'Manage GoVehicle' : isDriver ? 'Drive. Earn. Grow.' : 'Every journey, made easier.',
+                Text(isAdmin ? 'Manage GoVehicle' : isDriver ? 'Drive. Earn. Grow.' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home_tagline'),
                     style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.15, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 18),
-                Text(isAdmin ? 'Bookings • Partners • Payments' : isDriver ? 'Passenger rides • Goods • Outstation' : 'Rides • Goods • Outstation • Scheduled',
+                Text(isAdmin ? 'Bookings • Partners • Payments' : isDriver ? 'Passenger rides • Goods • Outstation' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('home_services'),
                     style: const TextStyle(color: Colors.white, fontSize: 13)),
               ]),
             ),
@@ -862,7 +862,7 @@ class _BookingScreenState extends State<BookingScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(goods ? 'माल सुरक्षितपणे पोहोचवण्यासाठी वाहन निवडा.' : 'Your journey starts with two locations.',
+          Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(goods ? 'goods_intro' : 'booking_intro'),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
           BookingOptionsPanel(onChanged: (options) => setState(() => _bookingOptions = options)),
