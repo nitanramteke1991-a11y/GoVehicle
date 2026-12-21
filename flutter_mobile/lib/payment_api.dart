@@ -3,6 +3,44 @@ import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+class FareQuote {
+  const FareQuote({
+    required this.totalFare,
+    required this.distanceKm,
+    required this.billableDistanceKm,
+    required this.settingsVersion,
+    required this.breakdown,
+  });
+
+  final int totalFare;
+  final double distanceKm;
+  final double billableDistanceKm;
+  final int settingsVersion;
+  final Map<String, dynamic> breakdown;
+
+  factory FareQuote.fromJson(Map<String, dynamic> json) {
+    final total = json['totalFare'];
+    final distance = json['distanceKm'];
+    final billable = json['billableDistanceKm'];
+    final version = json['settingsVersion'];
+    final breakdown = json['breakdown'];
+    if (json['currency'] != 'INR' ||
+        total is! num || !total.isFinite || total < 1 ||
+        distance is! num || !distance.isFinite || distance <= 0 ||
+        billable is! num || !billable.isFinite || billable <= 0 ||
+        version is! num || breakdown is! Map<String, dynamic>) {
+      throw const FormatException('Fare quote response is incomplete.');
+    }
+    return FareQuote(
+      totalFare: total.round(),
+      distanceKm: distance.toDouble(),
+      billableDistanceKm: billable.toDouble(),
+      settingsVersion: version.toInt(),
+      breakdown: Map<String, dynamic>.unmodifiable(breakdown),
+    );
+  }
+}
+
 class RazorpayOrder {
   const RazorpayOrder({
     required this.keyId,
@@ -113,6 +151,35 @@ class PaymentApi {
       );
     }
     return payload;
+  }
+
+  Future<FareQuote> getFareQuote({
+    required String serviceType,
+    required String vehicle,
+    required double distanceKm,
+    required String tripType,
+    required String bookingMode,
+    required String tripPlan,
+    Map<String, dynamic> goodsDetails = const {},
+  }) async {
+    final payload = await _post('/api/payments/quote', {
+      'serviceType': serviceType,
+      'vehicle': vehicle,
+      'distanceKm': distanceKm,
+      'tripType': tripType,
+      'bookingMode': bookingMode,
+      'tripPlan': tripPlan,
+      'goodsDetails': goodsDetails,
+    });
+    final quote = payload['quote'];
+    if (quote is! Map<String, dynamic> || payload['settingsVersion'] is! num) {
+      throw const FormatException('Fare quote response is incomplete.');
+    }
+    final parsed = FareQuote.fromJson(quote);
+    if (parsed.settingsVersion != (payload['settingsVersion'] as num).toInt()) {
+      throw const FormatException('Fare quote settings version does not match.');
+    }
+    return parsed;
   }
 
   Future<RazorpayOrder> createOrder(String bookingId) async {
