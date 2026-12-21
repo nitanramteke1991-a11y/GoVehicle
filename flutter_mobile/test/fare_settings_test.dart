@@ -26,4 +26,13 @@ void main() {
     draft['ride.Sedan.perKm'] = 'not-a-number';
     expect(() => buildFareSettingsFromDraft(draft), throwsA(isA<FormatException>()));
   });
+  test('supports optional per-vehicle outstation rates without changing local rates', () {
+    final draft = createDefaultFareDraft()
+      ..['ride.Sedan.outstationPerKm'] = '20';
+    final settings = buildFareSettingsFromDraft(draft);
+    expect(settings['rates']['ride']['Sedan']['perKm'], 16);
+    expect(settings['rates']['ride']['Sedan']['outstationPerKm'], 20);
+    expect(settings['rates']['ride']['Hatchback'].containsKey('outstationPerKm'), isFalse);
+  });
+
 }
