@@ -92,6 +92,29 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /customerProfiles/{uid} {
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly([
+          "uid", "email", "preferredLanguage", "createdAt", "updatedAt", "name", "phone"
+        ])
+        && (!request.resource.data.keys().hasAny(["preferredLanguage"])
+            || request.resource.data.preferredLanguage in ["mr", "hi", "en", "gu", "bn", "pa", "ta", "te", "kn", "ml"]);
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "preferredLanguage", "updatedAt", "name", "phone"
+        ])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["preferredLanguage"])
+            || request.resource.data.preferredLanguage in ["mr", "hi", "en", "gu", "bn", "pa", "ta", "te", "kn", "ml"]);
+      allow delete: if isAdmin();
+    }
+
     match /users/{uid} {
       allow create: if (signedIn()
             && request.auth.uid == uid
