@@ -9,6 +9,7 @@ void main() {
       pickup: ' Gondpipari ',
       drop: ' Chandrapur ',
       vehicle: 'Sedan',
+      distanceKm: 12.5,
       now: DateTime(2026, 12, 19, 14, 5),
     );
     expect(payload['customerId'], 'customer-123');
@@ -29,6 +30,7 @@ void main() {
     expect(payload['pickup'], 'Gondpipari');
     expect(payload['drop'], 'Chandrapur');
     expect(payload['vehicle'], 'Sedan');
+    expect(payload['distanceKm'], 12.5);
     expect(payload['date'], '2026-12-19');
     expect(payload['time'], '14:05');
   });
@@ -102,6 +104,7 @@ void main() {
       pickup: 'Gondpipari',
       drop: 'Chandrapur',
       vehicle: 'Pickup',
+      distanceKm: 24.0,
       goodsVehicleId: 'vehicle-1',
       goodsVehicleOwnerUid: 'driver-1',
       category: 'Furniture',
@@ -114,6 +117,7 @@ void main() {
     expect(payload['service'], 'goods');
     expect(payload['serviceType'], 'goods');
     expect(payload['goodsVehicleId'], 'vehicle-1');
+    expect(payload['distanceKm'], 24.0);
     expect(payload['goodsVehicleOwnerUid'], 'driver-1');
     expect(payload['goodsDetails'], {
       'category': 'Furniture',
