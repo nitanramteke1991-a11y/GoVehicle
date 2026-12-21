@@ -18,9 +18,6 @@ class BookingMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final route = routeGeometry.length >= 2
-        ? routeGeometry
-        : <LatLng>[pickup, drop];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
