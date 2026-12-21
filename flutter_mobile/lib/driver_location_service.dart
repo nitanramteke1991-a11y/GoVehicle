@@ -178,7 +178,7 @@ class DriverLocationService {
         : now.difference(_lastPublishedAt!);
     final movedMeters = previous == null
         ? double.infinity
-        : const Distance().as(LengthUnit.Meter, previous, point);
+        : Distance().as(LengthUnit.Meter, previous, point);
     if (previous != null &&
         elapsed != null &&
         elapsed < minInterval &&
