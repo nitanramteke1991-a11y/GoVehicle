@@ -6,6 +6,7 @@ on:
       - main
       - feature/google-cloud-run-hosting
       - flutter-v2-foundation
+      - feature/live-map-gps-fare
   pull_request:
     branches:
       - main
