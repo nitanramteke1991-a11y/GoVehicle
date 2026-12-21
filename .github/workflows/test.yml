@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/google-cloud-run-hosting
+      - flutter-v2-foundation
   pull_request:
     branches:
       - main
