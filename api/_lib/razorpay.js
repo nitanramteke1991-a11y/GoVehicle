@@ -49,7 +49,8 @@ async function getFareQuote(db, booking) {
     tripType: booking.tripType || 'local',
     tripPlan: booking.tripPlan || 'one_way',
     bookingMode: booking.bookingMode || 'now',
-    goodsDetails: booking.goodsDetails || {}
+    goodsDetails: booking.goodsDetails || {},
+    waitingMinutes: booking.waitingMinutes
   }, settings);
   return { quote, settingsVersion: quote.settingsVersion };
 }
