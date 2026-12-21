@@ -14,6 +14,7 @@ import 'map_routing_service.dart';
 import 'booking_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'driver_location_service.dart';
+import 'fare_settings.dart';
 import 'fare_settings_screen.dart';
 
 final DriverLocationService driverLocationService = DriverLocationService();
@@ -749,7 +750,7 @@ class HomeScreen extends StatelessWidget {
             ] else ...[
               _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
               _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1, onLanguageChanged: onLanguageChanged)))),
-              const _ServiceTile(icon: Icons.payments_rounded, title: 'Payments & commission', subtitle: 'Payment reporting will be enabled after gateway verification'),
+              _ServiceTile(icon: Icons.payments_rounded, title: 'Fare rate settings', subtitle: 'Admin कडून वाहननिहाय भाडेदर बदला', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 3, onLanguageChanged: onLanguageChanged)))),
               const _ServiceTile(icon: Icons.analytics_rounded, title: 'Reports', subtitle: 'Daily operational summaries — next phase'),
             ],
             const SizedBox(height: 18),
