@@ -61,8 +61,8 @@ class MapRoutingService {
         throw const RouteServiceException('हे ठिकाण सापडले नाही. नाव तपासा.');
       }
       final first = decoded.first as Map;
-      final lat = double.tryParse('\u0024{first['lat']}');
-      final lon = double.tryParse('\u0024{first['lon']}');
+      final lat = double.tryParse(first['lat'].toString());
+      final lon = double.tryParse(first['lon'].toString());
       if (lat == null || lon == null || !lat.isFinite || !lon.isFinite ||
           lat < -90 || lat > 90 || lon < -180 || lon > 180) {
         throw const RouteServiceException('ठिकाणाचे coordinates योग्य नाहीत.');
