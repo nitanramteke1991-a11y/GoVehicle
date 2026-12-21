@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
         emergencyPhoneInput = EditText(this).apply {
             hint = "Emergency Contact 10 अंकी मोबाईल"
             inputType = android.text.InputType.TYPE_CLASS_PHONE
-            singleLine = true
+            maxLines = 1
             textSize = 16f
         }
         val saveContact = Button(this).apply {
