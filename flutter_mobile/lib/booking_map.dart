@@ -18,6 +18,7 @@ class BookingMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fitPoints = routeGeometry.length >= 2 ? routeGeometry : <LatLng>[pickup, drop];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -27,8 +28,10 @@ class BookingMap extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             child: FlutterMap(
               options: MapOptions(
-                initialCenter: pickup,
-                initialZoom: 9,
+                initialCameraFit: CameraFit.bounds(
+                  bounds: LatLngBounds.fromPoints(fitPoints),
+                  padding: const EdgeInsets.all(36),
+                ),
               ),
               children: [
                 TileLayer(
