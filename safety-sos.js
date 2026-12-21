@@ -102,7 +102,7 @@
        :permission==='denied'
          ?'Notification बंद आहे. Browser Settings मधून GoVehicle साठी परवानगी द्या.'
          :'नवीन SOS अलर्टसाठी Notification परवानगी द्या.');
-     button.disabled=permission==='granted';
+     button.disabled=permission==='denied';
    };
    refresh();
    button.onclick=async()=>{
