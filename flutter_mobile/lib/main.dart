@@ -9,6 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_strings.dart';
 import 'booking_options.dart';
 import 'payment_checkout.dart';
+import 'map_routing_service.dart';
+import 'booking_map.dart';
+import 'package:latlong2/latlong.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -851,6 +854,10 @@ class _BookingScreenState extends State<BookingScreen> {
   bool unloadingHelp = false;
   BookingOptions _bookingOptions = BookingOptions.localNow();
   bool saving = false;
+  bool _routing = false;
+  LatLng? _pickupPoint;
+  LatLng? _dropPoint;
+  RouteResult? _route;
 
   @override
   void initState() {
@@ -867,6 +874,41 @@ class _BookingScreenState extends State<BookingScreen> {
     dimensions.dispose();
     distanceKm.dispose();
     super.dispose();
+  }
+
+  Future<void> _previewRoute() async {
+    if (pickup.text.trim().isEmpty || drop.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('आधी Pickup आणि Drop ठिकाण भरा.')),
+      );
+      return;
+    }
+    setState(() => _routing = true);
+    final service = MapRoutingService();
+    try {
+      final pickupPoint = await service.geocode(pickup.text);
+      final dropPoint = await service.geocode(drop.text);
+      final route = await service.getDrivingRoute(pickup: pickupPoint, drop: dropPoint);
+      if (!mounted) return;
+      setState(() {
+        _pickupPoint = pickupPoint;
+        _dropPoint = dropPoint;
+        _route = route;
+        distanceKm.text = route.distanceKm.toStringAsFixed(1);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('रस्त्याचे अंतर ${route.distanceKm.toStringAsFixed(1)} km • अंदाजे ${route.durationMinutes.round()} मिनिटे')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('मार्ग सापडला नाही. अंतर स्वतः भरू शकता. $error')),
+        );
+      }
+    } finally {
+      service.dispose();
+      if (mounted) setState(() => _routing = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -984,6 +1026,27 @@ class _BookingScreenState extends State<BookingScreen> {
           _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded),
           const SizedBox(height: 12),
           _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _routing ? null : _previewRoute,
+            icon: _routing
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.route_rounded),
+            label: Text(_routing ? 'रस्ता शोधत आहे...' : 'नकाशावर मार्ग व अंतर शोधा'),
+          ),
+          if (_route != null && _pickupPoint != null && _dropPoint != null) ...[
+            const SizedBox(height: 12),
+            BookingMap(
+              pickup: _pickupPoint!,
+              drop: _dropPoint!,
+              routeGeometry: _route!.geometry,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'रस्त्याचे अंतर: ${_route!.distanceKm.toStringAsFixed(1)} km • अंदाजे वेळ: ${_route!.durationMinutes.round()} मिनिटे',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: distanceKm,
