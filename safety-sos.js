@@ -72,6 +72,7 @@
    const driver=byId('driverSosButton');if(driver)driver.onclick=()=>sendSos('driver',driver,'driverSosStatus');
  }
  async function enableAdminPush(db,user){
+   if(window.GV_ENVIRONMENT==='test')return set('adminNotificationStatus','TEST MODE मध्ये Live Admin Push बंद आहे.');
    const vapidKey=String(window.GV_FIREBASE_VAPID_KEY||'').trim();
    if(!vapidKey)return set('adminNotificationStatus','Firebase Console मधील Web Push public key अजून सेट केलेली नाही.');
    if(!('serviceWorker' in navigator)||!firebase.messaging||!(await firebase.messaging.isSupported()))return set('adminNotificationStatus','या Browser मध्ये Firebase background push उपलब्ध नाही.');
