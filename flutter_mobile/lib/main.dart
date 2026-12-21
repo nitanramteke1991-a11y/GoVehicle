@@ -13,6 +13,7 @@ import 'map_routing_service.dart';
 import 'booking_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'driver_location_service.dart';
+import 'fare_settings_screen.dart';
 
 final DriverLocationService driverLocationService = DriverLocationService();
 
@@ -1487,8 +1488,8 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
-      initialIndex: initialTab,
+      length: 4,
+      initialIndex: initialTab.clamp(0, 3),
       child: Scaffold(
         appBar: AppBar(
           title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_govehicle'), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -1497,6 +1498,7 @@ class AdminDashboardScreen extends StatelessWidget {
             Tab(icon: const Icon(Icons.receipt_long_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings')),
             Tab(icon: const Icon(Icons.verified_user_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_approvals')),
             Tab(icon: const Icon(Icons.local_shipping_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicles')),
+            const Tab(icon: Icon(Icons.payments_rounded), text: 'भाडेदर'),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -1511,7 +1513,7 @@ class AdminDashboardScreen extends StatelessWidget {
                 child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('admin_claim_missing'), textAlign: TextAlign.center),
               ));
             }
-            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab()]);
+            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab(), FareSettingsScreen()]);
           },
         ),
       ),
