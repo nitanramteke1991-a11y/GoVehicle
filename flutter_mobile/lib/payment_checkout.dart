@@ -1,0 +1,118 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
+
+import 'payment_api.dart';
+
+class RazorpayCheckout {
+  Future<void> pay({
+    required User user,
+    required String bookingId,
+  }) async {
+    final api = PaymentApi();
+    final order = await api.createOrder(bookingId);
+    final razorpay = Razorpay();
+    final completer = Completer<void>();
+
+    razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse response) async {
+      if (completer.isCompleted) return;
+      try {
+        final paymentId = response.paymentId;
+        final responseOrderId = response.orderId;
+        final signature = response.signature;
+        if (paymentId == null || responseOrderId == null || signature == null) {
+          throw const PaymentApiException('Razorpay कडून अपूर्ण पेमेंट प्रतिसाद मिळाला.');
+        }
+        if (responseOrderId != order.orderId) {
+          throw const PaymentApiException('पेमेंट ऑर्डर जुळत नाही.');
+        }
+        await api.verifyPayment(
+          bookingId: bookingId,
+          orderId: responseOrderId,
+          paymentId: paymentId,
+          signature: signature,
+        );
+        if (!completer.isCompleted) completer.complete();
+      } catch (error) {
+        if (!completer.isCompleted) completer.completeError(error);
+      }
+    });
+
+    razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse response) {
+      if (!completer.isCompleted) {
+        completer.completeError(
+          StateError(response.message ?? 'पेमेंट पूर्ण झाले नाही. पुन्हा प्रयत्न करा.'),
+        );
+      }
+    });
+
+    try {
+      razorpay.open({
+        'key': order.keyId,
+        'amount': order.amount,
+        'currency': order.currency,
+        'order_id': order.orderId,
+        'name': 'GoVehicle',
+        'description': 'Booking $bookingId',
+        'prefill': {
+          'name': order.customerName,
+          'email': order.customerEmail.isNotEmpty ? order.customerEmail : user.email ?? '',
+          'contact': order.customerPhone,
+        },
+        'theme': {'color': '#155EEF'},
+      });
+      await completer.future;
+    } finally {
+      razorpay.clear();
+    }
+  }
+}
+
+class PayForBookingButton extends StatefulWidget {
+  const PayForBookingButton({
+    super.key,
+    required this.user,
+    required this.bookingId,
+  });
+
+  final User user;
+  final String bookingId;
+
+  @override
+  State<PayForBookingButton> createState() => _PayForBookingButtonState();
+}
+
+class _PayForBookingButtonState extends State<PayForBookingButton> {
+  bool paying = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: paying ? null : () async {
+        setState(() => paying = true);
+        try {
+          await RazorpayCheckout().pay(user: widget.user, bookingId: widget.bookingId);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('पेमेंट यशस्वी! सर्व्हरकडून पडताळणी पूर्ण झाली.')),
+            );
+          }
+        } catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('पेमेंट पूर्ण झाले नाही: $error')),
+            );
+          }
+        } finally {
+          if (mounted) setState(() => paying = false);
+        }
+      },
+      icon: paying
+          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.lock_rounded),
+      label: Text(paying ? 'पेमेंट सुरू आहे...' : 'Pay now'),
+    );
+  }
+}
