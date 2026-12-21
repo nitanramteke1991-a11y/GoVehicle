@@ -170,6 +170,40 @@ void main() {
     });
   });
 
+  test('trip share text contains booking reference and only useful trip details', () {
+    final text = buildTripShareText(
+      bookingId: 'booking-123',
+      booking: {
+        'pickup': 'Gondpipari',
+        'drop': 'Chandrapur',
+        'vehicle': 'Sedan',
+        'serviceType': 'ride',
+        'date': '2026-12-21',
+        'time': '15:30',
+        'status': 'started',
+        'driverLocation': {'lat': 19.9, 'lng': 79.1},
+        'paymentStatus': 'paid',
+      },
+    );
+    expect(text, contains('booking-123'));
+    expect(text, contains('Gondpipari'));
+    expect(text, contains('Chandrapur'));
+    expect(text, contains('Sedan'));
+    expect(text, contains('प्रवास सुरू'));
+    expect(text, isNot(contains('19.9')));
+    expect(text, isNot(contains('paid')));
+  });
+
+  test('trip share text handles missing optional booking details safely', () {
+    final text = buildTripShareText(
+      bookingId: 'booking-456',
+      booking: {'pickup': 'Nagpur', 'drop': 'Wardha'},
+    );
+    expect(text, contains('booking-456'));
+    expect(text, contains('Nagpur'));
+    expect(text, contains('Wardha'));
+  });
+
   testWidgets('customer can open passenger ride booking in default Marathi', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
