@@ -141,7 +141,7 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
           DropdownButtonFormField<TripType>(
             value: _tripType,
             decoration: InputDecoration(labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_type'), border: const OutlineInputBorder()),
-            items: const [
+            items: [
               DropdownMenuItem(value: TripType.local, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('local_trip'))),
               DropdownMenuItem(value: TripType.outstation, child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation_trip'))),
             ],
@@ -228,7 +228,7 @@ class _BookingOptionsPanelState extends State<BookingOptionsPanel> {
               const SizedBox(height: 8),
               TextField(
                 controller: _stops,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('stops'),
                   hintText: 'उदा. Wardha, Nagpur',
                   border: OutlineInputBorder(),
