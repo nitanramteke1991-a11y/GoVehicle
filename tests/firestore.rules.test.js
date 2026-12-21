@@ -485,6 +485,40 @@ test('stale, declined, cancelled, or reassigned start requests cannot authorize 
 });
 
 
+
+test('customer can create only their own valid SOS alert', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'customerProfiles', 'customer-1'), {
+      uid: 'customer-1', email: 'customer@example.com', preferredLanguage: 'mr',
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(customer, 'sosAlerts', 'customer-sos'), {
+    ownerUid: 'customer-1', userRole: 'customer', contactName: 'Family',
+    contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(customer, 'sosAlerts', 'spoofed-sos'), {
+    ownerUid: 'another-user', userRole: 'customer', contactName: 'Family',
+    contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(customer, 'sosAlerts', 'invalid-phone'), {
+    ownerUid: 'customer-1', userRole: 'customer', contactName: 'Family',
+    contactPhone: '123', status: 'open', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(customer, 'sosAlerts', 'extra-fields'), {
+    ownerUid: 'customer-1', userRole: 'customer', contactName: 'Family',
+    contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(), admin: true,
+  }));
+});
+
+test('customer without their own profile cannot create an SOS alert', async () => {
+  const customer = env.authenticatedContext('customer-no-profile', { email: 'noprofile@example.com' }).firestore();
+  await assertFails(setDoc(doc(customer, 'sosAlerts', 'no-profile'), {
+    ownerUid: 'customer-no-profile', userRole: 'customer', contactName: 'Family',
+    contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(),
+  }));
+});
+
 test('only Admin can read SOS alerts', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'sosAlerts', 'sos-private'), {
