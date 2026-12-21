@@ -3,6 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 test('Customer and Driver portals expose SOS controls and load the safety module',()=>{
  const customer=fs.readFileSync(path.join(root,'customer.html'),'utf8');
