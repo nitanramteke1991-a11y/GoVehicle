@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'booking_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,10 +20,13 @@ Map<String, dynamic> buildPassengerBookingData({
   required String pickup,
   required String drop,
   required String vehicle,
+  BookingOptions? bookingOptions,
   required DateTime now,
 }) {
-  final date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-  final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+  final options = bookingOptions ?? BookingOptions.localNow();
+  final bookingTime = options.bookingMode == BookingMode.scheduled ? options.scheduleAt! : now;
+  final date = '${bookingTime.year.toString().padLeft(4, '0')}-${bookingTime.month.toString().padLeft(2, '0')}-${bookingTime.day.toString().padLeft(2, '0')}';
+  final time = '${bookingTime.hour.toString().padLeft(2, '0')}:${bookingTime.minute.toString().padLeft(2, '0')}';
   return {
     'customerId': customerId,
     'customerEmail': customerEmail,
@@ -30,12 +34,7 @@ Map<String, dynamic> buildPassengerBookingData({
     'assignedDriverId': null,
     'service': 'ride',
     'serviceType': 'ride',
-    'tripType': 'local',
-    'bookingMode': 'now',
-    'scheduleAt': null,
-    'tripPlan': 'one_way',
-    'returnAt': null,
-    'stops': <String>[],
+    ...options.toFirestoreFields(),
     'goodsDetails': null,
     'paymentRequired': true,
     'paymentStatus': 'unpaid',
@@ -61,10 +60,13 @@ Map<String, dynamic> buildGoodsBookingData({
   required String dimensions,
   required bool loadingHelp,
   required bool unloadingHelp,
+  BookingOptions? bookingOptions,
   required DateTime now,
 }) {
-  final date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-  final time = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+  final options = bookingOptions ?? BookingOptions.localNow();
+  final bookingTime = options.bookingMode == BookingMode.scheduled ? options.scheduleAt! : now;
+  final date = '${bookingTime.year.toString().padLeft(4, '0')}-${bookingTime.month.toString().padLeft(2, '0')}-${bookingTime.day.toString().padLeft(2, '0')}';
+  final time = '${bookingTime.hour.toString().padLeft(2, '0')}:${bookingTime.minute.toString().padLeft(2, '0')}';
   return {
     'customerId': customerId,
     'customerEmail': customerEmail,
@@ -72,12 +74,7 @@ Map<String, dynamic> buildGoodsBookingData({
     'assignedDriverId': null,
     'service': 'goods',
     'serviceType': 'goods',
-    'tripType': 'local',
-    'bookingMode': 'now',
-    'scheduleAt': null,
-    'tripPlan': 'one_way',
-    'returnAt': null,
-    'stops': <String>[],
+    ...options.toFirestoreFields(),
     'goodsVehicleId': goodsVehicleId,
     'goodsVehicleOwnerUid': goodsVehicleOwnerUid,
     'goodsDetails': {
@@ -191,6 +188,7 @@ class PassengerBookingRepository {
     required String pickup,
     required String drop,
     required String vehicle,
+    BookingOptions? bookingOptions,
   }) async {
     final email = user.email;
     if (email == null || email.isEmpty) {
@@ -214,6 +212,7 @@ class PassengerBookingRepository {
       pickup: pickup,
       drop: drop,
       vehicle: vehicle,
+      bookingOptions: bookingOptions,
       now: DateTime.now(),
     );
     data['createdAt'] = FieldValue.serverTimestamp();
@@ -233,6 +232,7 @@ class PassengerBookingRepository {
     required String dimensions,
     required bool loadingHelp,
     required bool unloadingHelp,
+    BookingOptions? bookingOptions,
   }) async {
     final email = user.email;
     if (email == null || email.isEmpty) throw StateError('Google खात्याचा Gmail उपलब्ध नाही.');
@@ -265,6 +265,7 @@ class PassengerBookingRepository {
       dimensions: dimensions,
       loadingHelp: loadingHelp,
       unloadingHelp: unloadingHelp,
+      bookingOptions: bookingOptions,
       now: DateTime.now(),
     );
     payload['createdAt'] = FieldValue.serverTimestamp();
@@ -621,6 +622,7 @@ class _BookingScreenState extends State<BookingScreen> {
   String? selectedGoodsVehicleId;
   bool loadingHelp = false;
   bool unloadingHelp = false;
+  BookingOptions _bookingOptions = BookingOptions.localNow();
   bool saving = false;
 
   @override
@@ -642,6 +644,11 @@ class _BookingScreenState extends State<BookingScreen> {
   Future<void> _submit() async {
     if (pickup.text.trim().isEmpty || drop.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup आणि Drop ठिकाण भरा.')));
+      return;
+    }
+    final optionsError = _bookingOptions.validationError(now: DateTime.now());
+    if (optionsError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(optionsError)));
       return;
     }
     final user = FirebaseAuth.instance.currentUser;
@@ -669,6 +676,7 @@ class _BookingScreenState extends State<BookingScreen> {
           dimensions: dimensions.text,
           loadingHelp: loadingHelp,
           unloadingHelp: unloadingHelp,
+          bookingOptions: _bookingOptions,
         );
       } else {
         await PassengerBookingRepository().createBooking(
@@ -676,6 +684,7 @@ class _BookingScreenState extends State<BookingScreen> {
           pickup: pickup.text,
           drop: drop.text,
           vehicle: vehicle,
+          bookingOptions: _bookingOptions,
         );
       }
       if (!mounted) return;
@@ -728,7 +737,9 @@ class _BookingScreenState extends State<BookingScreen> {
         children: [
           Text(goods ? 'माल सुरक्षितपणे पोहोचवण्यासाठी वाहन निवडा.' : 'Your journey starts with two locations.',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          BookingOptionsPanel(onChanged: (options) => setState(() => _bookingOptions = options)),
+          const SizedBox(height: 16),
           _LocationField(controller: pickup, label: 'Pickup location', icon: Icons.my_location_rounded),
           const SizedBox(height: 12),
           _LocationField(controller: drop, label: 'Drop location', icon: Icons.location_on_outlined),
