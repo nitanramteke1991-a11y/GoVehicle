@@ -461,6 +461,13 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
         setState(() => _languageCode = saved);
         final preferences = await SharedPreferences.getInstance();
         await preferences.setString('govehicle_language', saved);
+      } else if (user.email != null) {
+        await FirebaseFirestore.instance.collection('customerProfiles').doc(user.uid).set({
+          'uid': user.uid,
+          'email': user.email,
+          'preferredLanguage': _languageCode,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
       }
     } catch (_) {
       // Local language preference remains available when the profile is offline.
