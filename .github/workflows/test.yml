@@ -1,6 +1,10 @@
 name: GoVehicle tests
 
 on:
+concurrency:
+  group: govehicle-tests-${{ github.ref }}
+  cancel-in-progress: true
+
   push:
     branches:
       - main
