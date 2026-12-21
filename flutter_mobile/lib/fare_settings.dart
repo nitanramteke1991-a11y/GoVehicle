@@ -39,6 +39,7 @@ Map<String, String> createDefaultFareDraft() {
       for (final field in ['baseFare', 'perKm', 'minimumFare']) {
         result[_fareDraftKey(service, entry.key, field)] = rate[field].toString();
       }
+      result[_fareDraftKey(service, entry.key, 'outstationPerKm')] = '';
     }
   }
   for (final section in ['multipliers', 'fees']) {
@@ -60,7 +61,7 @@ Map<String, String> fareSettingsToDraft(Map<String, dynamic> settings) {
       for (final vehicle in service == 'ride' ? rideFareVehicles : goodsFareVehicles) {
         final rate = serviceRates[vehicle];
         if (rate is! Map) continue;
-        for (final field in ['baseFare', 'perKm', 'minimumFare']) {
+        for (final field in ['baseFare', 'perKm', 'minimumFare', 'outstationPerKm']) {
           final value = rate[field];
           if (value is num) draft[_fareDraftKey(service, vehicle, field)] = value.toString();
         }
@@ -95,6 +96,8 @@ Map<String, dynamic> buildFareSettingsFromDraft(Map<String, String> draft) {
           'baseFare': readValue(_fareDraftKey(service, vehicle, 'baseFare')),
           'perKm': readValue(_fareDraftKey(service, vehicle, 'perKm')),
           'minimumFare': readValue(_fareDraftKey(service, vehicle, 'minimumFare')),
+          if ((draft[_fareDraftKey(service, vehicle, 'outstationPerKm')] ?? '').trim().isNotEmpty)
+            'outstationPerKm': readValue(_fareDraftKey(service, vehicle, 'outstationPerKm')),
         },
     };
   }
@@ -229,6 +232,7 @@ class _AdminFareSettingsTabState extends State<AdminFareSettingsTab> {
       _rateField(service, vehicle, 'baseFare', 'Base fare'),
       _rateField(service, vehicle, 'perKm', 'प्रति km दर'),
       _rateField(service, vehicle, 'minimumFare', 'किमान भाडे'),
+      _rateField(service, vehicle, 'outstationPerKm', 'Outstation प्रति km (ऐच्छिक)'),
     ],
   );
 
