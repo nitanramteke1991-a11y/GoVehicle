@@ -483,14 +483,16 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
     setState(() => _languageCode = languageCode);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString('govehicle_language', languageCode);
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null && user.email != null) {
-      await FirebaseFirestore.instance.collection('customerProfiles').doc(user.uid).set({
-        'uid': user.uid,
-        'email': user.email,
-        'preferredLanguage': languageCode,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+    if (widget.firebaseEnabled) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && user.email != null) {
+        await FirebaseFirestore.instance.collection('customerProfiles').doc(user.uid).set({
+          'uid': user.uid,
+          'email': user.email,
+          'preferredLanguage': languageCode,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
     }
   }
 
