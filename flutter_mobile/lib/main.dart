@@ -4,6 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'app_strings.dart';
 import 'booking_options.dart';
 import 'payment_checkout.dart';
 
@@ -423,17 +425,57 @@ class DriverBookingRepository {
   }
 }
 
-class GoVehicleApp extends StatelessWidget {
+class GoVehicleApp extends StatefulWidget {
   const GoVehicleApp({super.key, required this.role, this.firebaseEnabled = false});
   final String role;
   final bool firebaseEnabled;
 
   @override
+  State<GoVehicleApp> createState() => _GoVehicleAppState();
+}
+
+class _GoVehicleAppState extends State<GoVehicleApp> {
+  String _languageCode = 'mr';
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreLanguage();
+  }
+
+  Future<void> _restoreLanguage() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString('govehicle_language') ?? 'mr';
+    if (mounted && supportedLanguageCodes.contains(saved)) {
+      setState(() => _languageCode = saved);
+    }
+  }
+
+  Future<void> _changeLanguage(String languageCode) async {
+    if (!supportedLanguageCodes.contains(languageCode)) return;
+    setState(() => _languageCode = languageCode);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('govehicle_language', languageCode);
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && user.email != null) {
+      await FirebaseFirestore.instance.collection('customerProfiles').doc(user.uid).set({
+        'uid': user.uid,
+        'email': user.email,
+        'preferredLanguage': languageCode,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final role = widget.role;
     final title = role == 'admin' ? 'GoVehicle Admin' : role == 'driver' ? 'GoVehicle Partner' : 'GoVehicle';
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: title,
+      locale: Locale(_languageCode),
+      supportedLocales: supportedLanguageCodes.map((code) => Locale(code)).toList(),
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF155EEF)),
@@ -445,16 +487,49 @@ class GoVehicleApp extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
       ),
-      home: firebaseEnabled
-          ? GoogleLoginGate(childBuilder: (context, user) => HomeScreen(role: role, title: title, user: user))
-          : HomeScreen(role: role, title: title),
+      home: widget.firebaseEnabled
+          ? GoogleLoginGate(
+              languageCode: _languageCode,
+              onLanguageChanged: _changeLanguage,
+              childBuilder: (context, user) => HomeScreen(
+                role: role, title: title, user: user, onLanguageChanged: _changeLanguage,
+              ),
+            )
+          : HomeScreen(role: role, title: title, onLanguageChanged: _changeLanguage),
+    );
+  }
+}
+
+class _LanguageMenu extends StatelessWidget {
+  const _LanguageMenu({required this.languageCode, required this.onChanged});
+  final String languageCode;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: GoVehicleStrings(languageCode).text('language'),
+      icon: const Icon(Icons.translate_rounded),
+      onSelected: onChanged,
+      itemBuilder: (context) => supportedLanguageCodes.map((code) => PopupMenuItem<String>(
+        value: code,
+        child: Row(
+          children: [
+            if (code == languageCode) const Icon(Icons.check, size: 18),
+            if (code == languageCode) const SizedBox(width: 8),
+            Text(languageNames[code]!),
+          ],
+        ),
+      )).toList(),
     );
   }
 }
 
 class GoogleLoginGate extends StatelessWidget {
-  const GoogleLoginGate({super.key, required this.childBuilder});
+  const GoogleLoginGate({super.key, required this.childBuilder, required this.languageCode, required this.onLanguageChanged});
   final Widget Function(BuildContext, User) childBuilder;
+  final String languageCode;
+  final ValueChanged<String> onLanguageChanged;
 
   Future<void> _signIn(BuildContext context) async {
     try {
@@ -494,14 +569,16 @@ class GoogleLoginGate extends StatelessWidget {
                 children: [
                   const Icon(Icons.directions_car_filled_rounded, size: 64, color: Color(0xFF155EEF)),
                   const SizedBox(height: 18),
-                  const Text('Welcome to GoVehicle', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                  Text(GoVehicleStrings(languageCode).text('welcome'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
-                  const Text('Continue securely with your Google account', textAlign: TextAlign.center),
+                  Text(GoVehicleStrings(languageCode).text('login_help'), textAlign: TextAlign.center),
                   const SizedBox(height: 24),
+                  _LanguageMenu(languageCode: languageCode, onChanged: onLanguageChanged),
+                  const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: () => _signIn(context),
                     icon: const Icon(Icons.login),
-                    label: const Text('Continue with Google'),
+                    label: Text(GoVehicleStrings(languageCode).text('login')),
                   ),
                 ],
               ),
@@ -514,10 +591,11 @@ class GoogleLoginGate extends StatelessWidget {
 }
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.role, required this.title, this.user});
+  const HomeScreen({super.key, required this.role, required this.title, this.user, this.onLanguageChanged});
   final String role;
   final String title;
   final User? user;
+  final ValueChanged<String>? onLanguageChanged;
 
   void _open(BuildContext context, String service) {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -533,9 +611,10 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          if (onLanguageChanged != null) _LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!),
           IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded)),
           if (user != null) IconButton(
-            tooltip: 'Logout',
+            tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
             onPressed: () async {
               await FirebaseAuth.instance.signOut();
               await GoogleSignIn().signOut();
@@ -566,13 +645,13 @@ class HomeScreen extends StatelessWidget {
               ]),
             ),
             const SizedBox(height: 22),
-            Text(isAdmin ? 'Admin tools' : isDriver ? 'Partner services' : 'Choose a service',
+            Text(isAdmin ? 'Admin tools' : isDriver ? 'Partner services' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('choose_service'),
                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
             if (!isDriver && !isAdmin) ...[
-              _ServiceTile(icon: Icons.directions_car_rounded, title: 'Passenger ride', subtitle: 'Book a car for your journey', onTap: () => _open(context, 'Passenger ride')),
-              _ServiceTile(icon: Icons.local_shipping_rounded, title: 'Goods transport', subtitle: 'Move parcels and heavy loads', onTap: () => _open(context, 'Goods transport')),
-              _ServiceTile(icon: Icons.route_rounded, title: 'Outstation & scheduled', subtitle: 'Plan trips in advance', onTap: () => _open(context, 'Passenger ride')),
+              _ServiceTile(icon: Icons.directions_car_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_ride'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_subtitle'), onTap: () => _open(context, 'Passenger ride')),
+              _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_transport'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_subtitle'), onTap: () => _open(context, 'Goods transport')),
+              _ServiceTile(icon: Icons.route_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation_subtitle'), onTap: () => _open(context, 'Passenger ride')),
             ] else if (isDriver) ...[
               _ServiceTile(icon: Icons.assignment_rounded, title: 'Available bookings', subtitle: 'View and accept trip requests', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverBookingsScreen(user: user!)))),
               const _ServiceTile(icon: Icons.navigation_rounded, title: 'Live trip & navigation', subtitle: 'Manage your active journey'),
@@ -749,7 +828,7 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget build(BuildContext context) {
     final goods = widget.goods;
     return Scaffold(
-      appBar: AppBar(title: Text(goods ? 'Book goods transport' : 'Book your ride')),
+      appBar: AppBar(title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(goods ? 'book_goods' : 'book_ride'))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -758,15 +837,15 @@ class _BookingScreenState extends State<BookingScreen> {
           const SizedBox(height: 16),
           BookingOptionsPanel(onChanged: (options) => setState(() => _bookingOptions = options)),
           const SizedBox(height: 16),
-          _LocationField(controller: pickup, label: 'Pickup location', icon: Icons.my_location_rounded),
+          _LocationField(controller: pickup, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup_location'), icon: Icons.my_location_rounded),
           const SizedBox(height: 12),
-          _LocationField(controller: drop, label: 'Drop location', icon: Icons.location_on_outlined),
+          _LocationField(controller: drop, label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop_location'), icon: Icons.location_on_outlined),
           const SizedBox(height: 12),
           TextField(
             controller: distanceKm,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(
-              labelText: 'अंदाजे प्रवासाचे अंतर (km)',
+              labelText: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('distance'),
               hintText: 'उदा. 25',
               prefixIcon: Icon(Icons.straighten_rounded),
               border: OutlineInputBorder(),
@@ -786,7 +865,7 @@ class _BookingScreenState extends State<BookingScreen> {
             const SizedBox(height: 12),
             _goodsVehicleSelector(),
           ] else ...[
-            const Text('Choose vehicle', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('choose_vehicle'), style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: vehicle,
@@ -801,7 +880,7 @@ class _BookingScreenState extends State<BookingScreen> {
             child: FilledButton(
               onPressed: saving ? null : _submit,
               child: saving ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Continue', style: TextStyle(fontWeight: FontWeight.w700)),
+                : Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('continue'), style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
           ),
           const SizedBox(height: 12),
