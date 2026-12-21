@@ -289,7 +289,8 @@ service cloud.firestore {
           "driverEmail", "acceptedAt", "driverLocation",
           "driverLocationUpdatedAt", "updatedAt",
           "deliveryStatus", "deliveryMarkedAt", "deliveryMarkedBy",
-          "deliveryConfirmedAt", "deliveryConfirmedBy"
+          "deliveryConfirmedAt", "deliveryConfirmedBy",
+          "waitingMinutes"
         ])
         // Customers cannot create payment-complete or payment-disabled bookings.
         // New service-model bookings must begin with payment required and unpaid.
