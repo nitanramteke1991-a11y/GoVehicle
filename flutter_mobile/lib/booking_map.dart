@@ -82,6 +82,20 @@ class BookingMap extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: Color(0xFF667085)),
           ),
         ),
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Row(
+            children: [
+              Icon(Icons.circle, color: Colors.green, size: 10),
+              SizedBox(width: 5),
+              Text('Pickup', style: TextStyle(fontSize: 12)),
+              SizedBox(width: 18),
+              Icon(Icons.circle, color: Colors.red, size: 10),
+              SizedBox(width: 5),
+              Text('Drop', style: TextStyle(fontSize: 12)),
+            ],
+          ),
+        ),
       ],
     );
   }
