@@ -117,19 +117,19 @@ jobs:
           base="https://govevehicle-api-staging.nitanramteke1991.workers.dev"
           allowed_origin="https://nitanramteke1991-a11y.github.io"
 
-          auth_status="$(curl --silent --show-error -o /tmp/gv-auth.json -w '%{http_code}' \\
+          auth_status="$(curl --silent --show-error -o /tmp/gv-auth.json -w '%{http_code}' \
             -H "Origin: $allowed_origin" "$base/api/profile")"
           cat /tmp/gv-auth.json
           test "$auth_status" = "401" || { echo "Expected unauthenticated profile request to return 401, got $auth_status"; exit 1; }
 
-          preflight_status="$(curl --silent --show-error -o /tmp/gv-preflight.txt -w '%{http_code}' -X OPTIONS \\
-            -H "Origin: $allowed_origin" \\
-            -H 'Access-Control-Request-Method: GET' \\
+          preflight_status="$(curl --silent --show-error -o /tmp/gv-preflight.txt -w '%{http_code}' -X OPTIONS \
+            -H "Origin: $allowed_origin" \
+            -H 'Access-Control-Request-Method: GET' \
             -H 'Access-Control-Request-Headers: authorization' "$base/api/profile")"
           test "$preflight_status" = "204" || { echo "Expected allowed CORS preflight to return 204, got $preflight_status"; exit 1; }
 
-          denied_status="$(curl --silent --show-error -o /tmp/gv-denied.txt -w '%{http_code}' -X OPTIONS \\
-            -H 'Origin: https://not-authorized.example' \\
+          denied_status="$(curl --silent --show-error -o /tmp/gv-denied.txt -w '%{http_code}' -X OPTIONS \
+            -H 'Origin: https://not-authorized.example' \
             -H 'Access-Control-Request-Method: GET' "$base/api/profile")"
           test "$denied_status" = "403" || { echo "Expected unapproved CORS origin to return 403, got $denied_status"; exit 1; }
           echo "Staging auth and CORS boundary checks passed."
