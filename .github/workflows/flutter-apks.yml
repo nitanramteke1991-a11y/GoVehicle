@@ -9,7 +9,7 @@ on:
       - "flutter_mobile/**"
       - ".github/workflows/flutter-apks.yml"
   push:
-    branches: [main, flutter-v2-foundation]
+    branches: [main, flutter-v2-foundation, feature/live-map-gps-fare]
     paths:
       - "flutter_mobile/**"
       - ".github/workflows/flutter-apks.yml"
