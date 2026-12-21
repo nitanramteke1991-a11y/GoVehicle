@@ -1730,14 +1730,14 @@ class _AdminFareSettingsTabState extends State<_AdminFareSettingsTab> {
     super.dispose();
   }
 
-  Widget _numberField(String label, TextEditingController controller, {bool optional = false}) => Padding(
+  Widget _numberField(String label, TextEditingController controller, {bool optional = false, bool currency = true}) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
         labelText: optional ? '$label (ऐच्छिक)' : label,
-        prefixText: '₹ ',
+        prefixText: currency ? '₹ ' : null,
         border: const OutlineInputBorder(),
         isDense: true,
       ),
@@ -1828,8 +1828,8 @@ class _AdminFareSettingsTabState extends State<_AdminFareSettingsTab> {
         ],
         const SizedBox(height: 8),
         const Text('प्रवास गुणक', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-        _numberField('Outstation गुणक', _controller('multiplier::outstation', (_settings['multipliers'] as Map)['outstation'])),
-        _numberField('Round Trip गुणक', _controller('multiplier::roundTrip', (_settings['multipliers'] as Map)['roundTrip'])),
+        _numberField('Outstation गुणक', _controller('multiplier::outstation', (_settings['multipliers'] as Map)['outstation']), currency: false),
+        _numberField('Round Trip गुणक', _controller('multiplier::roundTrip', (_settings['multipliers'] as Map)['roundTrip']), currency: false),
         const Text('अतिरिक्त शुल्क', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         _numberField('Scheduled शुल्क', _controller('fee::scheduled', (_settings['fees'] as Map)['scheduled'])),
         _numberField('Loading शुल्क', _controller('fee::loading', (_settings['fees'] as Map)['loading'])),
