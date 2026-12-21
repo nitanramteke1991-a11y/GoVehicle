@@ -65,7 +65,7 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />"""
           if "android.permission.ACCESS_FINE_LOCATION" not in source:
-              source, count = re.subn(r"(<manifest[^>]*>)", r"\\1\\n" + permissions, source, count=1)
+              source, count = re.subn(r"(<manifest[^>]*>)", r"\1\n" + permissions, source, count=1)
               if count != 1:
                   raise SystemExit("Could not insert Android location permissions")
               manifest.write_text(source)
