@@ -436,6 +436,7 @@ class GoVehicleApp extends StatefulWidget {
 
 class _GoVehicleAppState extends State<GoVehicleApp> {
   String _languageCode = 'mr';
+  bool _languageLoaded = false;
   final Set<String> _loadedLanguageProfiles = <String>{};
 
   @override
@@ -447,13 +448,16 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
   Future<void> _restoreLanguage() async {
     final preferences = await SharedPreferences.getInstance();
     final saved = preferences.getString('govehicle_language') ?? 'mr';
-    if (mounted && supportedLanguageCodes.contains(saved)) {
-      setState(() => _languageCode = saved);
+    if (mounted) {
+      setState(() {
+        if (supportedLanguageCodes.contains(saved)) _languageCode = saved;
+        _languageLoaded = true;
+      });
     }
   }
 
   Future<void> _restoreAccountLanguage(User user) async {
-    if (!_loadedLanguageProfiles.add(user.uid)) return;
+    if (!_languageLoaded || !_loadedLanguageProfiles.add(user.uid)) return;
     try {
       final snapshot = await FirebaseFirestore.instance.collection('customerProfiles').doc(user.uid).get();
       final saved = snapshot.data()?['preferredLanguage'] as String?;
