@@ -242,7 +242,7 @@ jobs:
           for ENTRY in "customer:in.govehicle.customer" "driver:in.govehicle.driver" "admin:in.govehicle.admin"; do
             FLAVOR="${ENTRY%%:*}"
             EXPECTED="${ENTRY#*:}"
-            APK="build/app/outputs/flutter-apk/app-${FLAVOR}-debug.apk"
+            APK="build/app/outputs/flutter-apk/app-${FLAVOR}-release.apk"
             echo "=== Actual APK verification: ${FLAVOR} ==="
             test -s "$APK"
             ACTUAL="$("$AAPT" dump badging "$APK" | awk -F"'" '/^package: name=/{print $2; exit}')"
@@ -281,6 +281,6 @@ jobs:
             These are signed with the CI debug key and are not Play Store production releases.
             Install the Customer, Driver, or Admin APK on Android.
           files: |
-            build_src/build/app/outputs/flutter-apk/app-customer-debug.apk
-            build_src/build/app/outputs/flutter-apk/app-driver-debug.apk
-            build_src/build/app/outputs/flutter-apk/app-admin-debug.apk
+            build_src/build/app/outputs/flutter-apk/app-customer-release.apk
+            build_src/build/app/outputs/flutter-apk/app-driver-release.apk
+            build_src/build/app/outputs/flutter-apk/app-admin-release.apk
