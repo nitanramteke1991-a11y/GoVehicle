@@ -685,14 +685,14 @@ class HomeScreen extends StatelessWidget {
               _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_transport'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_subtitle'), onTap: () => _open(context, 'Goods transport')),
               _ServiceTile(icon: Icons.route_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('outstation_subtitle'), onTap: () => _open(context, 'Passenger ride')),
             ] else if (isDriver) ...[
-              _ServiceTile(icon: Icons.assignment_rounded, title: 'Available bookings', subtitle: 'View and accept trip requests', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverBookingsScreen(user: user!)))),
-              const _ServiceTile(icon: Icons.navigation_rounded, title: 'Live trip & navigation', subtitle: 'Manage your active journey'),
-              const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: 'Earnings & reports', subtitle: 'Track trips and settlements'),
-              const _ServiceTile(icon: Icons.verified_user_rounded, title: 'Vehicle & documents', subtitle: 'Manage your partner profile'),
+              _ServiceTile(icon: Icons.assignment_rounded, title: ${tr}('available_bookings'), subtitle: ${tr}('view_accept_requests'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverBookingsScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
+              const _ServiceTile(icon: Icons.navigation_rounded, title: ${tr}('live_trip_navigation'), subtitle: ${tr}('manage_partner_profile')),
+              const _ServiceTile(icon: Icons.account_balance_wallet_rounded, title: ${tr}('earnings_reports'), subtitle: ${tr}('track_trips_settlements')),
+              const _ServiceTile(icon: Icons.verified_user_rounded, title: ${tr}('vehicle_documents'), subtitle: ${tr}('manage_partner_profile')),
               _ServiceTile(icon: Icons.local_shipping_rounded, title: 'Register goods vehicle', subtitle: 'Add Pickup, Mini Truck or Truck', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!)))),
             ] else ...[
-              _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!)))),
-              _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1)))),
+              _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1, onLanguageChanged: onLanguageChanged)))),
               const _ServiceTile(icon: Icons.payments_rounded, title: 'Payments & commission', subtitle: 'Payment reporting will be enabled after gateway verification'),
               const _ServiceTile(icon: Icons.analytics_rounded, title: 'Reports', subtitle: 'Daily operational summaries — next phase'),
             ],
@@ -931,14 +931,18 @@ class _BookingScreenState extends State<BookingScreen> {
 }
 
 class DriverBookingsScreen extends StatelessWidget {
-  const DriverBookingsScreen({super.key, required this.user});
+  const DriverBookingsScreen({super.key, required this.user, this.onLanguageChanged});
   final User user;
+  final ValueChanged<String>? onLanguageChanged;
 
   @override
   Widget build(BuildContext context) {
     final repository = DriverBookingRepository();
     return Scaffold(
-      appBar: AppBar(title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_partner'))),
+      appBar: AppBar(
+        title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_partner')),
+        actions: onLanguageChanged == null ? [] : [_LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!)],
+      ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: repository.watchDriverProfile(user.uid),
         builder: (context, profileSnapshot) {
@@ -957,8 +961,8 @@ class DriverBookingsScreen extends StatelessWidget {
           return Column(
             children: [
               SwitchListTile(
-                title: Text(online ? 'तुम्ही Online आहात' : 'तुम्ही Offline आहात'),
-                subtitle: Text(online ? 'नवीन Passenger बुकिंग दिसतील.' : 'बुकिंग पाहण्यासाठी Online व्हा.'),
+                title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(online ? 'online_now' : 'offline_now')),
+                subtitle: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(online ? 'new_passenger_bookings' : 'go_online_to_view')),
                 value: online,
                 onChanged: (value) async {
                   try {
@@ -972,16 +976,16 @@ class DriverBookingsScreen extends StatelessWidget {
               ),
               const Divider(height: 1),
               if (!online)
-                const Expanded(child: Center(child: Text('बुकिंग मिळवण्यासाठी Online स्विच सुरू करा.')))
+                Expanded(child: Center(child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('switch_online'))))
               else
                 Expanded(child: DefaultTabController(
                   length: 3,
                   child: Column(
                     children: [
-                      const TabBar(tabs: [
-                        Tab(text: 'Passenger'),
-                        Tab(text: 'Goods'),
-                        Tab(text: 'My Trips'),
+                      TabBar(tabs: [
+                        Tab(text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger')),
+                        Tab(text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods')),
+                        Tab(text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('my_trips')),
                       ]),
                       Expanded(child: TabBarView(children: [
                         _DriverBookingList(user: user, stream: repository.watchAvailableRideBookings(), available: true),
@@ -1016,7 +1020,7 @@ class _DriverBookingList extends StatelessWidget {
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
       final docs = snapshot.data!.docs;
       if (docs.isEmpty) return Center(child: Text(
-        available ? 'सध्या नवीन Passenger बुकिंग उपलब्ध नाही.' : 'तुम्ही अजून कोणतीही बुकिंग स्वीकारलेली नाही.',
+        GoVehicleStrings(Localizations.localeOf(context).languageCode).text(available ? 'no_new_bookings' : 'no_accepted_bookings'),
       ));
       return ListView.builder(
         padding: const EdgeInsets.all(16),
@@ -1253,9 +1257,10 @@ class _LocationField extends StatelessWidget {
 
 
 class AdminDashboardScreen extends StatelessWidget {
-  const AdminDashboardScreen({super.key, required this.user, this.initialTab = 0});
+  const AdminDashboardScreen({super.key, required this.user, this.initialTab = 0, this.onLanguageChanged});
   final User user;
   final int initialTab;
+  final ValueChanged<String>? onLanguageChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1264,11 +1269,12 @@ class AdminDashboardScreen extends StatelessWidget {
       initialIndex: initialTab,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Admin Control Centre', style: TextStyle(fontWeight: FontWeight.w800)),
-          bottom: const TabBar(tabs: [
-            Tab(icon: Icon(Icons.receipt_long_rounded), text: 'Bookings'),
-            Tab(icon: Icon(Icons.verified_user_rounded), text: 'Driver approvals'),
-            Tab(icon: Icon(Icons.local_shipping_rounded), text: 'Goods vehicles'),
+          title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_govehicle'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          actions: onLanguageChanged == null ? [] : [_LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!)],
+          bottom: TabBar(tabs: [
+            Tab(icon: const Icon(Icons.receipt_long_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings')),
+            Tab(icon: const Icon(Icons.verified_user_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_approvals')),
+            Tab(icon: const Icon(Icons.local_shipping_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicles')),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -1280,7 +1286,7 @@ class AdminDashboardScreen extends StatelessWidget {
             if (claim.data != true) {
               return const Center(child: Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('या Gmail खात्याला Firebase Admin custom claim दिलेला नाही. सुरक्षा कारणास्तव Admin माहिती दाखवता येणार नाही. Firebase Admin SDK मधून admin=true claim दिल्यानंतर पुन्हा Login करा.', textAlign: TextAlign.center),
+                child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('admin_claim_missing'), textAlign: TextAlign.center),
               ));
             }
             return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab()]);
