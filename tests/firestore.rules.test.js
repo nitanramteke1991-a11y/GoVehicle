@@ -732,11 +732,6 @@ test('only the booking customer may confirm a goods delivery and complete the bo
 
 
 test('customer can create an SOS alert for their own account, but cannot create one for another user', async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), 'users', 'customer-sos'), {
-      uid: 'customer-sos', email: 'sos@example.com', role: 'customer',
-    });
-  });
   const db = env.authenticatedContext('customer-sos', { email: 'sos@example.com' }).firestore();
   const alert = {
     ownerUid: 'customer-sos', userRole: 'customer',
