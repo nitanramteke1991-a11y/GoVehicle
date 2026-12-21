@@ -1,0 +1,125 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+
+import 'package:govehicle_mobile/driver_location_service.dart';
+
+class FakeDriverLocationStore implements DriverLocationStore {
+  FakeDriverLocationStore(this.booking);
+
+  Map<String, dynamic>? booking;
+  final controller = StreamController<Map<String, dynamic>?>.broadcast();
+  final updates = <Map<String, dynamic>>[];
+
+  @override
+  Future<Map<String, dynamic>?> readBooking(String bookingId) async => booking;
+
+  @override
+  Stream<Map<String, dynamic>?> watchBooking(String bookingId) => controller.stream;
+
+  @override
+  Future<void> publishLocation(String bookingId, double lat, double lng) async {
+    updates.add({'bookingId': bookingId, 'lat': lat, 'lng': lng});
+  }
+
+  Future<void> close() => controller.close();
+}
+
+Position position(double lat, double lng) => Position(
+  latitude: lat,
+  longitude: lng,
+  timestamp: DateTime(2026, 12, 21, 12),
+  accuracy: 5,
+  altitude: 0,
+  altitudeAccuracy: 0,
+  heading: 0,
+  headingAccuracy: 0,
+  speed: 0,
+  speedAccuracy: 0,
+  isMocked: false,
+);
+
+void main() {
+  test('refuses to start when the signed-in driver is not assigned to a started trip', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'another-driver',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      positionStream: () => positions.stream,
+      permissionGranted: () async => true,
+    );
+
+    await expectLater(
+      service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1'),
+      throwsA(isA<StateError>()),
+    );
+
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
+  test('publishes coordinates for the assigned driver during an active trip only', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      positionStream: () => positions.stream,
+      permissionGranted: () async => true,
+      minInterval: Duration.zero,
+      minDistanceMeters: 0,
+    );
+
+    await service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    positions.add(position(19.9, 79.1));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(store.updates, [
+      {'bookingId': 'booking-1', 'lat': 19.9, 'lng': 79.1},
+    ]);
+
+    store.booking = {'assignedDriverId': 'driver-1', 'status': 'completed'};
+    store.controller.add(store.booking);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    positions.add(position(20.0, 79.2));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(store.updates, hasLength(1));
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
+  test('does not start location publishing when permission is denied', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      positionStream: () => positions.stream,
+      permissionGranted: () async => false,
+    );
+
+    await expectLater(
+      service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1'),
+      throwsA(isA<StateError>()),
+    );
+
+    expect(service.isTracking, isFalse);
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+}
