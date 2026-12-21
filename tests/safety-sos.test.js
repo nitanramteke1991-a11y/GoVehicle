@@ -94,3 +94,10 @@ test('SOS push sender authenticates the SOS owner and targets Admin tokens only'
  assert.match(rules,/match \/adminNotificationTokens\/{uid}/);
  assert.match(rules,/allow create, update: if isAdmin\(\)/);
 });
+
+test('FCM API handler and background service worker are valid JavaScript',()=>{
+ const api=fs.readFileSync(path.join(root,'api/notifications/send-sos.js'),'utf8');
+ const worker=fs.readFileSync(path.join(root,'firebase-messaging-sw.js'),'utf8');
+ assert.doesNotThrow(()=>new vm.Script(api));
+ assert.doesNotThrow(()=>new vm.Script(worker));
+});
