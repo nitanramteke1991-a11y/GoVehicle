@@ -758,3 +758,43 @@ test('only the booking customer may confirm a goods delivery and complete the bo
   await assertSucceeds(updateDoc(doc(customer, 'bookings', 'goods-customer-confirm'), update));
   await assertFails(updateDoc(doc(other, 'bookings', 'goods-customer-confirm'), update));
 });
+
+
+test('customer profile is independent from an existing approved driver profile', async () => {
+  const dualRoleUser = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(dualRoleUser, 'customerProfiles', 'driver-online'), {
+    uid: 'driver-online',
+    email: 'online@example.com',
+    preferredLanguage: 'mr',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(dualRoleUser, 'users', 'driver-online')));
+  const driverProfile = await getDoc(doc(dualRoleUser, 'users', 'driver-online'));
+  assert.equal(driverProfile.data().role, 'driver');
+  assert.equal(driverProfile.data().driverApproved, true);
+});
+
+test('customer profile cannot be created for another account or contain privileged fields', async () => {
+  const user = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(setDoc(doc(user, 'customerProfiles', 'driver-online'), {
+    uid: 'driver-online', email: 'online@example.com',
+  }));
+  await assertFails(setDoc(doc(user, 'customerProfiles', 'customer-1'), {
+    uid: 'customer-1', email: 'customer@example.com', role: 'admin', driverApproved: true,
+  }));
+});
+
+test('customer can update only their own language preference', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'customerProfiles', 'customer-1'), {
+      uid: 'customer-1', email: 'customer@example.com', preferredLanguage: 'mr',
+    });
+  });
+  const user = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(user, 'customerProfiles', 'customer-1'), {
+    preferredLanguage: 'hi',
+  }));
+  await assertFails(updateDoc(doc(user, 'customerProfiles', 'customer-1'), {
+    role: 'admin',
+  }));
+});
