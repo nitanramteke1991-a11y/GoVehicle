@@ -68,15 +68,20 @@ service cloud.firestore {
 
     // SOS reports are created by the signed-in account and are visible only to Admin.
     match /sosAlerts/{alertId} {
-      allow create: if isDriver()
+      allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.status == "open"
         && request.resource.data.createdAt is timestamp
-        && request.resource.data.userRole in ["customer", "driver"]
         && request.resource.data.contactName is string
+        && request.resource.data.contactName.size() > 0
         && request.resource.data.contactPhone is string
         && request.resource.data.contactPhone.matches("^[0-9]{10}$")
-        && request.resource.data.keys().hasAll(["ownerUid", "userRole", "contactName", "contactPhone", "status", "createdAt"]);
+        && request.resource.data.keys().hasOnly(["ownerUid", "userRole", "contactName", "contactPhone", "status", "createdAt"])
+        && request.resource.data.keys().hasAll(["ownerUid", "userRole", "contactName", "contactPhone", "status", "createdAt"])
+        && ((request.resource.data.userRole == "customer"
+              && exists(/databases/$(database)/documents/customerProfiles/$(request.auth.uid))
+              && get(/databases/$(database)/documents/customerProfiles/$(request.auth.uid)).data.email == request.auth.token.email)
+            || (request.resource.data.userRole == "driver" && isDriver()));
       allow read: if isAdmin();
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "adminNote", "resolvedAt"])
