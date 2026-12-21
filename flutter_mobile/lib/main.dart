@@ -924,6 +924,17 @@ class _BookingScreenState extends State<BookingScreen> {
     }
   }
 
+  String _fareBreakdownLabel(String key) => switch (key) {
+    'baseFare' => 'मूळ भाडे',
+    'distanceFare' => 'अंतरानुसार भाडे',
+    'minimumFareAdjustment' => 'किमान भाडे समायोजन',
+    'scheduledFee' => 'Scheduled शुल्क',
+    'loadingFee' => 'माल चढवण्याचे शुल्क',
+    'unloadingFee' => 'माल उतरवण्याचे शुल्क',
+    'waitingFee' => 'प्रतीक्षा शुल्क',
+    _ => key,
+  };
+
   Future<void> _calculateFareQuote() async {
     final distance = double.tryParse(distanceKm.text.trim());
     if (pickup.text.trim().isEmpty || drop.text.trim().isEmpty ||
@@ -1153,6 +1164,10 @@ class _BookingScreenState extends State<BookingScreen> {
                   const SizedBox(height: 6),
                   Text('₹${_fareQuote!.totalFare}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
                   Text('अंतर: ${_fareQuote!.distanceKm.toStringAsFixed(1)} km • बिलिंग अंतर: ${_fareQuote!.billableDistanceKm.toStringAsFixed(1)} km'),
+                  const Divider(),
+                  for (final entry in _fareQuote!.breakdown.entries)
+                    if (entry.value is num && (entry.value as num) > 0)
+                      Text('${_fareBreakdownLabel(entry.key)}: ₹${(entry.value as num).round()}'),
                   Text('भाडे दर आवृत्ती: ${_fareQuote!.settingsVersion}', style: const TextStyle(fontSize: 11, color: Color(0xFF667085))),
                 ],
               ),
