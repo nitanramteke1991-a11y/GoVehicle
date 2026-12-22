@@ -421,16 +421,12 @@ test('only a started trip may publish driver GPS, and completed trips cannot kee
     });
   });
   const driverDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
-  const locationUpdate = {
-    driverLocation: { lat: 19.66226, lng: 79.73087 },
-    driverLocationUpdatedAt: serverTimestamp(),
-  };
-  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-accepted'), locationUpdate));
-  await assertSucceeds(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), locationUpdate));
-  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-completed'), locationUpdate));
-  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), {
-    driverLocation: { lat: 19.66226, lng: 79.73087, accuracy: 12 },
-    driverLocationUpdatedAt: serverTimestamp(),
+  const locationUpdate = { lat: 19.66226, lng: 79.73087, updatedAt: serverTimestamp() };
+  await assertFails(setDoc(doc(driverDb, 'bookingLocations', 'assigned-accepted'), locationUpdate));
+  await assertSucceeds(setDoc(doc(driverDb, 'bookingLocations', 'assigned-started'), locationUpdate));
+  await assertFails(setDoc(doc(driverDb, 'bookingLocations', 'assigned-completed'), locationUpdate));
+  await assertFails(setDoc(doc(driverDb, 'bookingLocations', 'assigned-started'), {
+    lat: 19.66226, lng: 79.73087, accuracy: 12, updatedAt: serverTimestamp(),
   }));
 });
 
@@ -938,17 +934,16 @@ test('only the assigned driver may publish GPS coordinates while the booking is 
     });
   });
 
-  const locationUpdate = {
-    driverLocation: { lat: 19.9, lng: 79.1 },
-    driverLocationUpdatedAt: Timestamp.now(),
-  };
+  const locationUpdate = { lat: 19.9, lng: 79.1, updatedAt: Timestamp.now() };
   const assignedDriver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
   const otherDriver = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
   const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
 
-  await assertSucceeds(updateDoc(doc(assignedDriver, 'bookings', 'gps-active'), locationUpdate));
-  await assertFails(updateDoc(doc(otherDriver, 'bookings', 'gps-active'), locationUpdate));
-  await assertFails(updateDoc(doc(customer, 'bookings', 'gps-active'), locationUpdate));
+  await assertSucceeds(setDoc(doc(assignedDriver, 'bookingLocations', 'gps-active'), locationUpdate));
+  await assertFails(setDoc(doc(otherDriver, 'bookingLocations', 'gps-active'), locationUpdate));
+  await assertFails(setDoc(doc(customer, 'bookingLocations', 'gps-active'), locationUpdate));
+  await assertSucceeds(getDoc(doc(customer, 'bookingLocations', 'gps-active')));
+  await assertFails(getDoc(doc(otherDriver, 'bookingLocations', 'gps-active')));
 });
 
 test('GPS publishing is denied for pending, accepted, completed and unassigned bookings', async () => {
@@ -972,11 +967,8 @@ test('GPS publishing is denied for pending, accepted, completed and unassigned b
   });
 
   const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
-  const update = {
-    driverLocation: { lat: 19.9, lng: 79.1 },
-    driverLocationUpdatedAt: Timestamp.now(),
-  };
+  const update = { lat: 19.9, lng: 79.1, updatedAt: Timestamp.now() };
   for (const id of ['gps-pending', 'gps-accepted', 'gps-completed', 'gps-unassigned']) {
-    await assertFails(updateDoc(doc(driver, 'bookings', id), update));
+    await assertFails(setDoc(doc(driver, 'bookingLocations', id), update));
   }
 });
