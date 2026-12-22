@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -16,11 +17,13 @@ import 'package:latlong2/latlong.dart';
 import 'driver_location_service.dart';
 import 'fare_settings.dart';
 import 'sos_help.dart';
+import 'admin_push_notifications.dart';
 import 'trip_share.dart';
 export 'trip_share.dart' show buildTripShareText;
 export 'sos_help.dart' show isValidEmergencyContact, sosAlertStatusLabel;
 
 final DriverLocationService driverLocationService = DriverLocationService();
+final GlobalKey<NavigatorState> _goVehicleNavigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -459,11 +462,44 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
   String _languageCode = 'mr';
   bool _languageLoaded = false;
   final Set<String> _loadedLanguageProfiles = <String>{};
+  StreamSubscription<User?>? _adminAuthSubscription;
 
   @override
   void initState() {
     super.initState();
     _restoreLanguage();
+    if (widget.firebaseEnabled && widget.role == 'admin') {
+      _adminAuthSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user == null) {
+          unawaited(AdminPushNotifications.instance.deactivate());
+        } else {
+          unawaited(AdminPushNotifications.instance.start(
+            user: user,
+            navigatorKey: _goVehicleNavigatorKey,
+            onSosAlert: _openAdminSosAlerts,
+          ));
+        }
+      });
+    }
+  }
+
+  void _openAdminSosAlerts(String alertId) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    _goVehicleNavigatorKey.currentState?.push(MaterialPageRoute<void>(
+      builder: (_) => AdminDashboardScreen(
+        user: user,
+        initialTab: 4,
+        onLanguageChanged: _changeLanguage,
+      ),
+    ));
+  }
+
+  @override
+  void dispose() {
+    _adminAuthSubscription?.cancel();
+    unawaited(AdminPushNotifications.instance.dispose());
+    super.dispose();
   }
 
   Future<void> _restoreLanguage() async {
@@ -523,6 +559,7 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
     final title = role == 'admin' ? 'GoVehicle Admin' : role == 'driver' ? 'GoVehicle Partner' : 'GoVehicle';
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      navigatorKey: _goVehicleNavigatorKey,
       title: title,
       locale: Locale(_languageCode),
       supportedLocales: supportedLanguageCodes.map((code) => Locale(code)).toList(),
@@ -676,6 +713,7 @@ class HomeScreen extends StatelessWidget {
             tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
             onPressed: () async {
               await driverLocationService.stop();
+              await AdminPushNotifications.instance.deactivate();
               await FirebaseAuth.instance.signOut();
               await GoogleSignIn().signOut();
             },
