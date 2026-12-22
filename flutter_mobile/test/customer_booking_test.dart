@@ -170,6 +170,14 @@ void main() {
     });
   });
 
+  test('SOS emergency contact validation accepts only a name and 10-digit phone', () {
+    expect(isValidEmergencyContact(' Family ', '9876543210'), isTrue);
+    expect(isValidEmergencyContact('', '9876543210'), isFalse);
+    expect(isValidEmergencyContact('Family', '98765'), isFalse);
+    expect(isValidEmergencyContact('Family', '987654321a'), isFalse);
+    expect(isValidEmergencyContact('Family', ' 9876543210 '), isTrue);
+  });
+
   test('trip share text contains booking reference and only useful trip details', () {
     final text = buildTripShareText(
       bookingId: 'booking-123',
