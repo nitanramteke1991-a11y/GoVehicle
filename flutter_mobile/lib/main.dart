@@ -1516,20 +1516,22 @@ class MyBookingsScreen extends StatelessWidget {
                     ),
                     if (status == 'started') ...[
                       const SizedBox(height: 8),
-                      Builder(builder: (context) {
-                        final rawLocation = booking['driverLocation'];
-                        final lat = rawLocation is Map ? (rawLocation['lat'] as num?)?.toDouble() : null;
-                        final lng = rawLocation is Map ? (rawLocation['lng'] as num?)?.toDouble() : null;
-                        final rawUpdatedAt = booking['driverLocationUpdatedAt'];
-                        final updatedAt = rawUpdatedAt is Timestamp ? rawUpdatedAt.toDate() : null;
-                        final point = lat != null && lng != null
-                            ? LatLng(lat, lng)
-                            : null;
-                        return LiveTripTrackingCard(
-                          driverLocation: point,
-                          updatedAt: updatedAt,
-                        );
-                      }),
+                      StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                        stream: FirebaseFirestore.instance
+                            .collection('bookingLocations').doc(doc.id).snapshots(),
+                        builder: (context, locationSnapshot) {
+                          final location = locationSnapshot.data?.data();
+                          final lat = (location?['lat'] as num?)?.toDouble();
+                          final lng = (location?['lng'] as num?)?.toDouble();
+                          final rawUpdatedAt = location?['updatedAt'];
+                          final updatedAt = rawUpdatedAt is Timestamp ? rawUpdatedAt.toDate() : null;
+                          final point = lat != null && lng != null ? LatLng(lat, lng) : null;
+                          return LiveTripTrackingCard(
+                            driverLocation: point,
+                            updatedAt: updatedAt,
+                          );
+                        },
+                      ),
                     ],
                     if (status == 'pending' && booking['paymentRequired'] == true && booking['paymentStatus'] != 'paid')
                       Align(alignment: Alignment.centerRight, child: PayForBookingButton(user: user, bookingId: doc.id)),
