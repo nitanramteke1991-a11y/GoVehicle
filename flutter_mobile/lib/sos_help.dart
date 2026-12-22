@@ -130,7 +130,7 @@ class SosHelpButton extends StatelessWidget {
                           if (dialogContext.mounted) Navigator.pop(dialogContext);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
+                              SnackBar(
                                 content: Text(notifiedDevices > 0
                                     ? 'SOS अलर्ट नोंदवला आणि Admin डिव्हाइसला Push सूचना पाठवली.'
                                     : 'SOS अलर्ट नोंदवला आहे; पण Admin Push सूचना पोहोचवता आली नाही. तातडीच्या मदतीसाठी 112 वर कॉल करा.'),
