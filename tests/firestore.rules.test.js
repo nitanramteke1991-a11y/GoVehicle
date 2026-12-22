@@ -422,12 +422,24 @@ test('only a started trip may publish driver GPS, and completed trips cannot kee
   });
   const driverDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
   const locationUpdate = {
-    driverLocation: { lat: 19.66226, lng: 79.73087, accuracy: 12 },
+    driverLocation: { lat: 19.66226, lng: 79.73087 },
     driverLocationUpdatedAt: serverTimestamp(),
   };
   await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-accepted'), locationUpdate));
   await assertSucceeds(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), locationUpdate));
   await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-completed'), locationUpdate));
+  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), {
+    driverLocation: { lat: 91, lng: 79.73087 },
+    driverLocationUpdatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), {
+    driverLocation: { lat: 19.66226, lng: 181 },
+    driverLocationUpdatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), {
+    driverLocation: { lat: 19.66226, lng: 79.73087, accuracy: 12 },
+    driverLocationUpdatedAt: serverTimestamp(),
+  }));
 });
 
 
