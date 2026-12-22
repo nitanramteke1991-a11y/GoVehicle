@@ -359,6 +359,18 @@ service cloud.firestore {
           "startRequestId", "startRequestAt", "startRequestBy",
           "customerStartDecision", "customerStartRespondedAt", "startedAt"
         ]))
+        // Customers may cancel only their own pending, unpaid, unassigned booking.
+        || (signedIn()
+            && resource.data.customerId == request.auth.uid
+            && resource.data.status == "pending"
+            && resource.data.assignedDriverId == null
+            && resource.data.paymentRequired == true
+            && resource.data.paymentStatus == "unpaid"
+            && request.resource.data.status == "cancelled"
+            && request.resource.data.cancelledBy == request.auth.uid
+            && request.resource.data.cancelledAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["status", "cancelledBy", "cancelledAt"]))
         // Only an online driver may claim an unassigned pending booking.
         || (isOnlineDriver()
             && resource.data.status == "pending"
