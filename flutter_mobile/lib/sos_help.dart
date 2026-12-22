@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'payment_api.dart';
 
 Uri emergencyCallUri() => Uri(scheme: 'tel', path: '112');
 
@@ -110,7 +111,7 @@ class SosHelpButton extends StatelessWidget {
                               });
                             }
                           }
-                          await FirebaseFirestore.instance
+                          final alert = await FirebaseFirestore.instance
                               .collection('sosAlerts')
                               .add({
                             'ownerUid': user.uid,
@@ -120,11 +121,19 @@ class SosHelpButton extends StatelessWidget {
                             'status': 'open',
                             'createdAt': FieldValue.serverTimestamp(),
                           });
+                          var notifiedDevices = 0;
+                          try {
+                            notifiedDevices = await PaymentApi().notifySosAlert(alert.id);
+                          } catch (_) {
+                            // The Firestore SOS record is retained even when push is unavailable.
+                          }
                           if (dialogContext.mounted) Navigator.pop(dialogContext);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('SOS अलर्ट Admin कडे पाठवला आहे.'),
+                                content: Text(notifiedDevices > 0
+                                    ? 'SOS अलर्ट नोंदवला आणि Admin डिव्हाइसला Push सूचना पाठवली.'
+                                    : 'SOS अलर्ट नोंदवला आहे; पण Admin Push सूचना पोहोचवता आली नाही. तातडीच्या मदतीसाठी 112 वर कॉल करा.'),
                               ),
                             );
                           }
