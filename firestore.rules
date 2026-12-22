@@ -283,6 +283,34 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+
+    // Live trip coordinates are isolated from the complex booking state machine.
+    match /bookingLocations/{bookingId} {
+      function linkedBooking() {
+        return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+      }
+
+      allow read: if isAdmin()
+        || (signedIn()
+            && (linkedBooking().customerId == request.auth.uid
+                || linkedBooking().assignedDriverId == request.auth.uid));
+
+      allow create, update: if isDriver()
+        && linkedBooking().assignedDriverId == request.auth.uid
+        && linkedBooking().status == "started"
+        && request.resource.data.keys().hasOnly(["lat", "lng", "updatedAt"])
+        && request.resource.data.keys().hasAll(["lat", "lng", "updatedAt"])
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= -90
+        && request.resource.data.lat <= 90
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= -180
+        && request.resource.data.lng <= 180
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
     match /bookings/{bookingId} {
       allow create: if signedIn()
         && request.resource.data.customerId == request.auth.uid
@@ -356,19 +384,7 @@ service cloud.firestore {
       // Keep GPS and transition authorization in one allow expression so
       // Firestore short-circuits after a valid GPS write instead of evaluating
       // both independent allow statements.
-      allow update: if (
-          isDriver()
-          && resource.data.assignedDriverId == request.auth.uid
-          && resource.data.status == "started"
-          && request.resource.data.status == resource.data.status
-          && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
-          && request.resource.data.driverLocation is map
-          && request.resource.data.driverLocation.keys().hasOnly(["lat", "lng"])
-          && request.resource.data.driverLocation.lat is number
-          && request.resource.data.driverLocation.lng is number
-          && request.resource.data.driverLocationUpdatedAt == request.time
-        ) || (resource != null && ((isAdmin()
+      allow update: if (isAdmin()
         && !(request.resource.data.status == "started" && resource.data.status != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
@@ -476,7 +492,7 @@ service cloud.firestore {
             && request.resource.data.status == "completed"
             && request.resource.data.updatedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]))));
+              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]));
 
       allow delete: if isAdmin();
     }
