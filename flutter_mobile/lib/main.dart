@@ -316,6 +316,14 @@ class PassengerBookingRepository {
     );
   }
 
+  Future<void> cancelUnpaidBooking({required String bookingId, required String customerId}) async {
+    await _firestore.collection('bookings').doc(bookingId).update({
+      'status': 'cancelled',
+      'cancelledBy': customerId,
+      'cancelledAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyBookings(String uid) {
     return _firestore.collection('bookings').where('customerId', isEqualTo: uid).snapshots();
   }
@@ -1525,6 +1533,54 @@ class MyBookingsScreen extends StatelessWidget {
                     ],
                     if (status == 'pending' && booking['paymentRequired'] == true && booking['paymentStatus'] != 'paid')
                       Align(alignment: Alignment.centerRight, child: PayForBookingButton(user: user, bookingId: doc.id)),
+                    if (status == 'pending' &&
+                        booking['paymentRequired'] == true &&
+                        booking['paymentStatus'] == 'unpaid' &&
+                        booking['assignedDriverId'] == null)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.cancel_outlined),
+                          label: const Text('बुकिंग रद्द करा'),
+                          onPressed: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: const Text('बुकिंग रद्द करायची?'),
+                                content: const Text('ही न भरलेली बुकिंग रद्द होईल. ही कृती परत करता येणार नाही.'),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(dialogContext, false),
+                                    child: const Text('नको'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => Navigator.pop(dialogContext, true),
+                                    child: const Text('हो, रद्द करा'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true || !context.mounted) return;
+                            try {
+                              await PassengerBookingRepository().cancelUnpaidBooking(
+                                bookingId: doc.id,
+                                customerId: user.uid,
+                              );
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('बुकिंग रद्द केली आहे.')),
+                                );
+                              }
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('बुकिंग रद्द करता आली नाही: $e')),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                      ),
                     if (waitingForCustomer)
                       Wrap(spacing: 8, children: [
                         FilledButton(
