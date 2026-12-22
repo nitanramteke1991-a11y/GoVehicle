@@ -6,13 +6,14 @@ const assert = require('node:assert/strict');
 const createOrder = require('../netlify/functions/payments-create-order.js').handler;
 const verifyPayment = require('../netlify/functions/payments-verify-payment.js').handler;
 const webhook = require('../netlify/functions/razorpay-webhook.js').handler;
+const notifySos = require('../netlify/functions/sos-notify.js').handler;
 
 function event(method, body = '{}', headers = {}) {
   return { httpMethod: method, headers: { 'content-type': 'application/json', ...headers }, body, isBase64Encoded: false };
 }
 
 test('Netlify payment functions reject unsupported methods', async () => {
-  for (const handler of [createOrder, verifyPayment, webhook]) {
+  for (const handler of [createOrder, verifyPayment, webhook, notifySos]) {
     const response = await handler(event('GET'));
     assert.equal(response.statusCode, 405);
     assert.match(JSON.parse(response.body).error, /Method not allowed/);
@@ -20,7 +21,7 @@ test('Netlify payment functions reject unsupported methods', async () => {
 });
 
 test('Netlify payment functions preserve authentication checks', async () => {
-  for (const handler of [createOrder, verifyPayment]) {
+  for (const handler of [createOrder, verifyPayment, notifySos]) {
     const response = await handler(event('POST'));
     assert.equal(response.statusCode, 401);
     assert.match(JSON.parse(response.body).error, /Authentication required/);
