@@ -9,6 +9,8 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const API_HANDLERS = {
   '/api/payments/create-order': require('./api/payments/create-order.js'),
   '/api/payments/verify-payment': require('./api/payments/verify-payment.js'),
+  '/api/payments/quote': require('./api/payments/quote.js'),
+  '/api/sos/notify': require('./api/sos/notify.js'),
   '/api/webhooks/razorpay': require('./api/webhooks/razorpay.js')
 };
 const STATIC_TYPES = {
