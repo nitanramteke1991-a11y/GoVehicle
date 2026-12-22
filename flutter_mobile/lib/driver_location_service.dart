@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 abstract class DriverLocationStore {
   Future<Map<String, dynamic>?> readBooking(String bookingId);
   Stream<Map<String, dynamic>?> watchBooking(String bookingId);
+  Stream<Map<String, dynamic>?> watchLocation(String bookingId);
   Future<void> publishLocation(String bookingId, double lat, double lng);
 }
 
@@ -21,6 +22,9 @@ class FirestoreDriverLocationStore implements DriverLocationStore {
   DocumentReference<Map<String, dynamic>> _booking(String id) =>
       _firestore.collection('bookings').doc(id);
 
+  DocumentReference<Map<String, dynamic>> _location(String id) =>
+      _firestore.collection('bookingLocations').doc(id);
+
   @override
   Future<Map<String, dynamic>?> readBooking(String bookingId) async =>
       (await _booking(bookingId).get()).data();
@@ -30,11 +34,16 @@ class FirestoreDriverLocationStore implements DriverLocationStore {
       _booking(bookingId).snapshots().map((snapshot) => snapshot.data());
 
   @override
+  Stream<Map<String, dynamic>?> watchLocation(String bookingId) =>
+      _location(bookingId).snapshots().map((snapshot) => snapshot.data());
+
+  @override
   Future<void> publishLocation(String bookingId, double lat, double lng) =>
-      _booking(bookingId).update({
-        'driverLocation': {'lat': lat, 'lng': lng},
-        'driverLocationUpdatedAt': FieldValue.serverTimestamp(),
-      });
+      _location(bookingId).set({
+        'lat': lat,
+        'lng': lng,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 }
 
 class DriverLocationService {
