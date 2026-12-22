@@ -178,6 +178,13 @@ void main() {
     expect(isValidEmergencyContact('Family', ' 9876543210 '), isTrue);
   });
 
+  test('SOS alert statuses have clear Marathi labels for Admin', () {
+    expect(sosAlertStatusLabel('open'), 'नवीन');
+    expect(sosAlertStatusLabel('acknowledged'), 'स्वीकारले');
+    expect(sosAlertStatusLabel('resolved'), 'निराकरण झाले');
+    expect(sosAlertStatusLabel('unexpected'), 'अज्ञात स्थिती');
+  });
+
   test('trip share text contains booking reference and only useful trip details', () {
     final text = buildTripShareText(
       bookingId: 'booking-123',
