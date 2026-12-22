@@ -73,6 +73,53 @@ test.after(async () => {
   if (env) await env.cleanup();
 });
 
+test('customer may cancel only their own pending unpaid unassigned booking', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'bookings', 'cancel-pending'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'pending', assignedDriverId: null,
+      paymentRequired: true, paymentStatus: 'unpaid',
+    });
+    await setDoc(doc(db, 'bookings', 'cancel-paid'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'pending', assignedDriverId: null,
+      paymentRequired: true, paymentStatus: 'paid',
+    });
+    await setDoc(doc(db, 'bookings', 'cancel-accepted'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      paymentRequired: true, paymentStatus: 'paid',
+    });
+    await setDoc(doc(db, 'bookings', 'cancel-started'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'started', assignedDriverId: 'driver-online',
+      paymentRequired: true, paymentStatus: 'paid',
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const other = env.authenticatedContext('other-customer', { email: 'other@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(customer, 'bookings', 'cancel-pending'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'cancel-paid'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'cancel-accepted'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'cancel-started'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(other, 'bookings', 'cancel-pending'), {
+    status: 'cancelled', cancelledBy: 'other-customer', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'cancel-pending'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+    paymentStatus: 'paid',
+  }));
+});
+
 test('customer can create a booking only for their own account', async () => {
   const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   await assertSucceeds(setDoc(doc(db, 'bookings', 'customer-booking'), {
