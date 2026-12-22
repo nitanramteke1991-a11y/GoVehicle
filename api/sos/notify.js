@@ -12,6 +12,7 @@ module.exports = async function notifySos(req, res) {
 
   let alertRef;
   let admin;
+  let dispatchClaimed = false;
   try {
     const user = await authenticate(req);
     const alertId = String(req.body?.alertId || '').trim();
@@ -47,6 +48,7 @@ module.exports = async function notifySos(req, res) {
     if (claim !== 'claimed') {
       return json(res, 200, { queued: claim === 'already_processing', alreadyProcessed: true, notifiedDevices: 0 });
     }
+    dispatchClaimed = true;
 
     const tokenSnapshot = await db.collection('adminDeviceTokens')
       .where('active', '==', true)
@@ -94,7 +96,7 @@ module.exports = async function notifySos(req, res) {
       notifiedDevices: result.successCount,
     });
   } catch (error) {
-    if (alertRef && admin) {
+    if (dispatchClaimed && alertRef && admin) {
       try {
         await alertRef.update({
           pushNotificationState: 'failed',
