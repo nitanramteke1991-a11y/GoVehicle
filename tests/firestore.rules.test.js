@@ -73,6 +73,35 @@ test.after(async () => {
   if (env) await env.cleanup();
 });
 
+test('only Admin can register and read their own mobile push tokens', async () => {
+  const admin = env.authenticatedContext('admin-1', { admin: true }).firestore();
+  const otherAdmin = env.authenticatedContext('admin-2', { admin: true }).firestore();
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const tokenRef = doc(admin, 'adminDeviceTokens', 'admin-1-device');
+  await assertSucceeds(setDoc(tokenRef, {
+    ownerUid: 'admin-1',
+    token: 'fcm-token-example',
+    active: true,
+    platform: 'android',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(tokenRef));
+  await assertFails(getDoc(doc(otherAdmin, 'adminDeviceTokens', 'admin-1-device')));
+  await assertFails(getDoc(doc(customer, 'adminDeviceTokens', 'admin-1-device')));
+  await assertFails(setDoc(doc(customer, 'adminDeviceTokens', 'customer-device'), {
+    ownerUid: 'customer-1',
+    token: 'forged-token',
+    active: true,
+    platform: 'android',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(tokenRef, { ownerUid: 'admin-2' }));
+  await assertSucceeds(updateDoc(tokenRef, {
+    active: false,
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test('customer may cancel only their own pending unpaid unassigned booking', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
