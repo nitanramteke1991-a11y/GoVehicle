@@ -1,0 +1,11 @@
+name: GoVehicle APK Build Launcher
+
+on:
+  workflow_dispatch:
+
+jobs:
+  launcher:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain build branch
+        run: echo "For the real GoVehicle APK build, select the flutter-v2-foundation branch in the Run workflow menu."
