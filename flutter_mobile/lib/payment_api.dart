@@ -188,6 +188,14 @@ class PaymentApi {
     return RazorpayOrder.fromJson(payload);
   }
 
+
+  Future<int> notifySosAlert(String alertId) async {
+    if (alertId.trim().isEmpty) throw ArgumentError.value(alertId, 'alertId');
+    final payload = await _post('/api/sos/notify', {'alertId': alertId});
+    final count = payload['notifiedDevices'];
+    return count is int && count > 0 ? count : 0;
+  }
+
   Future<void> verifyPayment({
     required String bookingId,
     required String orderId,
