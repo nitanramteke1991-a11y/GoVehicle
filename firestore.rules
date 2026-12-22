@@ -386,6 +386,17 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
         || (isDriver() && (
+            // GPS is the most frequent driver update; evaluate this narrow,
+            // low-cost path first to stay within Firestore's rule expression budget.
+            (resource.data.assignedDriverId == request.auth.uid
+              && resource.data.status == "started"
+              && request.resource.data.status == resource.data.status
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+              && request.resource.data.driverLocation.keys().hasOnly(["lat", "lng"])
+              && request.resource.data.driverLocation.lat is number
+              && request.resource.data.driverLocation.lng is number
+              && request.resource.data.driverLocationUpdatedAt == request.time)
             // Assigned approved driver creates a fresh, pending start request.
             (resource.data.status == "accepted"
               && resource.data.assignedDriverId == request.auth.uid
@@ -413,16 +424,6 @@ service cloud.firestore {
               && request.resource.data.updatedAt == request.time
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]))
-            // GPS may be published only after the driver starts the trip.
-            || (resource.data.assignedDriverId == request.auth.uid
-              && resource.data.status == "started"
-              && request.resource.data.status == resource.data.status
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
-              && request.resource.data.driverLocation.keys().hasOnly(["lat", "lng"])
-              && request.resource.data.driverLocation.lat is number
-              && request.resource.data.driverLocation.lng is number
-              && request.resource.data.driverLocationUpdatedAt == request.time)
             // The assigned driver can start only after the customer confirms this request.
             || (resource.data.assignedDriverId == request.auth.uid
               && resource.data.status == "accepted"
