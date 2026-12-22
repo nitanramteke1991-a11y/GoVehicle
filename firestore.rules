@@ -68,15 +68,20 @@ service cloud.firestore {
 
     // SOS reports are created by the signed-in account and are visible only to Admin.
     match /sosAlerts/{alertId} {
-      allow create: if isDriver()
+      allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.status == "open"
         && request.resource.data.createdAt is timestamp
-        && request.resource.data.userRole in ["customer", "driver"]
         && request.resource.data.contactName is string
+        && request.resource.data.contactName.size() > 0
         && request.resource.data.contactPhone is string
         && request.resource.data.contactPhone.matches("^[0-9]{10}$")
-        && request.resource.data.keys().hasAll(["ownerUid", "userRole", "contactName", "contactPhone", "status", "createdAt"]);
+        && request.resource.data.keys().hasOnly(["ownerUid", "userRole", "contactName", "contactPhone", "status", "createdAt"])
+        && request.resource.data.keys().hasAll(["ownerUid", "userRole", "contactName", "contactPhone", "status", "createdAt"])
+        && ((request.resource.data.userRole == "customer"
+              && exists(/databases/$(database)/documents/customerProfiles/$(request.auth.uid))
+              && get(/databases/$(database)/documents/customerProfiles/$(request.auth.uid)).data.email == request.auth.token.email)
+            || (request.resource.data.userRole == "driver" && isDriver()));
       allow read: if isAdmin();
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "adminNote", "resolvedAt"])
@@ -92,12 +97,40 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /users/{uid} {
+    match /customerProfiles/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role == "customer";
+        && request.resource.data.keys().hasOnly([
+          "uid", "email", "preferredLanguage", "createdAt", "updatedAt", "name", "phone"
+        ])
+        && (!request.resource.data.keys().hasAny(["preferredLanguage"])
+            || request.resource.data.preferredLanguage in ["mr", "hi", "en", "gu", "bn", "pa", "ta", "te", "kn", "ml"]);
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "preferredLanguage", "updatedAt", "name", "phone"
+        ])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["preferredLanguage"])
+            || request.resource.data.preferredLanguage in ["mr", "hi", "en", "gu", "bn", "pa", "ta", "te", "kn", "ml"]);
+      allow delete: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow create: if (signedIn()
+            && request.auth.uid == uid
+            && request.resource.data.uid == uid
+            && request.resource.data.email == request.auth.token.email
+            && request.resource.data.role == "customer")
+        || (isAdmin()
+            && request.resource.data.uid == uid
+            && request.resource.data.role == "driver"
+            && request.resource.data.driverApproved == true
+            && request.resource.data.isOnline == false);
 
       allow read: if signedIn()
         && (request.auth.uid == uid || isAdmin());
@@ -261,7 +294,8 @@ service cloud.firestore {
           "driverEmail", "acceptedAt", "driverLocation",
           "driverLocationUpdatedAt", "updatedAt",
           "deliveryStatus", "deliveryMarkedAt", "deliveryMarkedBy",
-          "deliveryConfirmedAt", "deliveryConfirmedBy"
+          "deliveryConfirmedAt", "deliveryConfirmedBy",
+          "waitingMinutes"
         ])
         // Customers cannot create payment-complete or payment-disabled bookings.
         // New service-model bookings must begin with payment required and unpaid.
@@ -285,6 +319,8 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(["serviceType"])
             || (request.resource.data.keys().hasAll(["serviceType", "tripType", "bookingMode", "scheduleAt", "tripPlan", "returnAt", "stops", "goodsDetails"])
                 && request.resource.data.serviceType in ["ride", "goods"]
+                && request.resource.data.distanceKm is number
+                && request.resource.data.distanceKm > 0
                 && request.resource.data["service"] == request.resource.data["serviceType"]
                 && request.resource.data.tripType in ["local", "outstation"]
                 && request.resource.data.bookingMode in ["now", "scheduled"]
@@ -323,6 +359,18 @@ service cloud.firestore {
           "startRequestId", "startRequestAt", "startRequestBy",
           "customerStartDecision", "customerStartRespondedAt", "startedAt"
         ]))
+        // Customers may cancel only their own pending, unpaid, unassigned booking.
+        || (signedIn()
+            && resource.data.customerId == request.auth.uid
+            && resource.data.status == "pending"
+            && resource.data.assignedDriverId == null
+            && resource.data.paymentRequired == true
+            && resource.data.paymentStatus == "unpaid"
+            && request.resource.data.status == "cancelled"
+            && request.resource.data.cancelledBy == request.auth.uid
+            && request.resource.data.cancelledAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["status", "cancelledBy", "cancelledAt"]))
         // Only an online driver may claim an unassigned pending booking.
         || (isOnlineDriver()
             && resource.data.status == "pending"
@@ -338,8 +386,19 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
         || (isDriver() && (
+            // GPS is the most frequent driver update; evaluate this narrow,
+            // low-cost path first to stay within Firestore's rule expression budget.
+            (resource.data.assignedDriverId == request.auth.uid
+              && resource.data.status == "started"
+              && request.resource.data.status == resource.data.status
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+              && request.resource.data.driverLocation.keys().hasOnly(["lat", "lng"])
+              && request.resource.data.driverLocation.lat is number
+              && request.resource.data.driverLocation.lng is number
+              && request.resource.data.driverLocationUpdatedAt == request.time)
             // Assigned approved driver creates a fresh, pending start request.
-            (resource.data.status == "accepted"
+            || (resource.data.status == "accepted"
               && resource.data.assignedDriverId == request.auth.uid
               && (!resource.data.keys().hasAny(["startRequestId"])
                   || resource.data.customerStartDecision == "declined")
@@ -365,15 +424,6 @@ service cloud.firestore {
               && request.resource.data.updatedAt == request.time
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]))
-            // GPS may be published only after the driver starts the trip.
-            || (resource.data.assignedDriverId == request.auth.uid
-              && resource.data.status == "started"
-              && request.resource.data.status == resource.data.status
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
-              && request.resource.data.driverLocation.lat is number
-              && request.resource.data.driverLocation.lng is number
-              && request.resource.data.driverLocationUpdatedAt is timestamp)
             // The assigned driver can start only after the customer confirms this request.
             || (resource.data.assignedDriverId == request.auth.uid
               && resource.data.status == "accepted"

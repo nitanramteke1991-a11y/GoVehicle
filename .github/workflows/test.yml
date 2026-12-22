@@ -5,9 +5,14 @@ on:
     branches:
       - main
       - feature/google-cloud-run-hosting
+      - flutter-v2-foundation
   pull_request:
     branches:
       - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

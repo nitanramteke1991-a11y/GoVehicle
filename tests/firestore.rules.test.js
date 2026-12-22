@@ -73,6 +73,53 @@ test.after(async () => {
   if (env) await env.cleanup();
 });
 
+test('customer may cancel only their own pending unpaid unassigned booking', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'bookings', 'cancel-pending'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'pending', assignedDriverId: null,
+      paymentRequired: true, paymentStatus: 'unpaid',
+    });
+    await setDoc(doc(db, 'bookings', 'cancel-paid'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'pending', assignedDriverId: null,
+      paymentRequired: true, paymentStatus: 'paid',
+    });
+    await setDoc(doc(db, 'bookings', 'cancel-accepted'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'accepted', assignedDriverId: 'driver-online',
+      paymentRequired: true, paymentStatus: 'paid',
+    });
+    await setDoc(doc(db, 'bookings', 'cancel-started'), {
+      customerId: 'customer-1', customerEmail: 'customer@example.com',
+      status: 'started', assignedDriverId: 'driver-online',
+      paymentRequired: true, paymentStatus: 'paid',
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const other = env.authenticatedContext('other-customer', { email: 'other@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(customer, 'bookings', 'cancel-pending'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'cancel-paid'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'cancel-accepted'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'cancel-started'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(other, 'bookings', 'cancel-pending'), {
+    status: 'cancelled', cancelledBy: 'other-customer', cancelledAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'cancel-pending'), {
+    status: 'cancelled', cancelledBy: 'customer-1', cancelledAt: serverTimestamp(),
+    paymentStatus: 'paid',
+  }));
+});
+
 test('customer can create a booking only for their own account', async () => {
   const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   await assertSucceeds(setDoc(doc(db, 'bookings', 'customer-booking'), {
@@ -82,6 +129,34 @@ test('customer can create a booking only for their own account', async () => {
     assignedDriverId: null,
     pickup: 'Gondpipari',
     drop: 'Chandrapur',
+  }));
+});
+
+test('customer can create a complete unpaid passenger booking using the mobile app schema', async () => {
+  const db = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(db, 'bookings', 'mobile-passenger-booking'), {
+    customerId: 'customer-1',
+    customerEmail: 'customer@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    service: 'ride',
+    serviceType: 'ride',
+    tripType: 'local',
+    bookingMode: 'now',
+    scheduleAt: null,
+    tripPlan: 'one_way',
+    returnAt: null,
+    stops: [],
+    goodsDetails: null,
+    paymentRequired: true,
+    paymentStatus: 'unpaid',
+    distanceKm: 100,
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+    vehicle: 'Sedan',
+    date: '2026-12-19',
+    time: '14:05',
+    createdAt: serverTimestamp(),
   }));
 });
 
@@ -347,12 +422,16 @@ test('only a started trip may publish driver GPS, and completed trips cannot kee
   });
   const driverDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
   const locationUpdate = {
-    driverLocation: { lat: 19.66226, lng: 79.73087, accuracy: 12 },
+    driverLocation: { lat: 19.66226, lng: 79.73087 },
     driverLocationUpdatedAt: serverTimestamp(),
   };
   await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-accepted'), locationUpdate));
   await assertSucceeds(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), locationUpdate));
   await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-completed'), locationUpdate));
+  await assertFails(updateDoc(doc(driverDb, 'bookings', 'assigned-started'), {
+    driverLocation: { lat: 19.66226, lng: 79.73087, accuracy: 12 },
+    driverLocationUpdatedAt: serverTimestamp(),
+  }));
 });
 
 
@@ -456,6 +535,40 @@ test('stale, declined, cancelled, or reassigned start requests cannot authorize 
   }
 });
 
+
+
+test('customer can create only their own valid SOS alert', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'customerProfiles', 'customer-1'), {
+      uid: 'customer-1', email: 'customer@example.com', preferredLanguage: 'mr',
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(customer, 'sosAlerts', 'customer-sos'), {
+    ownerUid: 'customer-1', userRole: 'customer', contactName: 'Family',
+    contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(customer, 'sosAlerts', 'spoofed-sos'), {
+    ownerUid: 'another-user', userRole: 'customer', contactName: 'Family',
+    contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(customer, 'sosAlerts', 'invalid-phone'), {
+    ownerUid: 'customer-1', userRole: 'customer', contactName: 'Family',
+    contactPhone: '123', status: 'open', createdAt: Timestamp.now(),
+  }));
+  await assertFails(setDoc(doc(customer, 'sosAlerts', 'extra-fields'), {
+    ownerUid: 'customer-1', userRole: 'customer', contactName: 'Family',
+    contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(), admin: true,
+  }));
+});
+
+test('customer without their own profile cannot create an SOS alert', async () => {
+  const customer = env.authenticatedContext('customer-no-profile', { email: 'noprofile@example.com' }).firestore();
+  await assertFails(setDoc(doc(customer, 'sosAlerts', 'no-profile'), {
+    ownerUid: 'customer-no-profile', userRole: 'customer', contactName: 'Family',
+    contactPhone: '9876543210', status: 'open', createdAt: Timestamp.now(),
+  }));
+});
 
 test('only Admin can read SOS alerts', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
@@ -589,6 +702,7 @@ function goodsBookingRecord(overrides = {}) {
     tripPlan: 'one_way',
     returnAt: null,
     stops: [],
+    distanceKm: 100,
     pickup: 'Gondpipari',
     drop: 'Chandrapur',
     goodsVehicleId: 'goods-vehicle-1',
@@ -728,4 +842,141 @@ test('only the booking customer may confirm a goods delivery and complete the bo
   };
   await assertSucceeds(updateDoc(doc(customer, 'bookings', 'goods-customer-confirm'), update));
   await assertFails(updateDoc(doc(other, 'bookings', 'goods-customer-confirm'), update));
+});
+
+
+test('customer profile is independent from an existing approved driver profile', async () => {
+  const dualRoleUser = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(dualRoleUser, 'customerProfiles', 'driver-online'), {
+    uid: 'driver-online',
+    email: 'online@example.com',
+    preferredLanguage: 'mr',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(doc(dualRoleUser, 'users', 'driver-online')));
+  const driverProfile = await getDoc(doc(dualRoleUser, 'users', 'driver-online'));
+  if (driverProfile.data().role !== 'driver' || driverProfile.data().driverApproved !== true) {
+    throw new Error('Customer profile creation changed the approved driver profile.');
+  }
+});
+
+test('customer profile cannot be created for another account or contain privileged fields', async () => {
+  const user = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(setDoc(doc(user, 'customerProfiles', 'driver-online'), {
+    uid: 'driver-online', email: 'online@example.com',
+  }));
+  await assertFails(setDoc(doc(user, 'customerProfiles', 'customer-1'), {
+    uid: 'customer-1', email: 'customer@example.com', role: 'admin', driverApproved: true,
+  }));
+});
+
+test('customer can update only their own language preference', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'customerProfiles', 'customer-1'), {
+      uid: 'customer-1', email: 'customer@example.com', preferredLanguage: 'mr',
+    });
+  });
+  const user = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(user, 'customerProfiles', 'customer-1'), {
+    preferredLanguage: 'hi',
+  }));
+  await assertFails(updateDoc(doc(user, 'customerProfiles', 'customer-1'), {
+    role: 'admin',
+  }));
+});
+
+
+test('approved driver account can also create a customer booking without changing its driver role', async () => {
+  const db = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(db, 'customerProfiles', 'driver-online'), {
+    uid: 'driver-online',
+    email: 'online@example.com',
+    preferredLanguage: 'mr',
+    createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(setDoc(doc(db, 'bookings', 'same-account-customer-booking'), {
+    customerId: 'driver-online',
+    customerEmail: 'online@example.com',
+    status: 'pending',
+    assignedDriverId: null,
+    service: 'ride',
+    serviceType: 'ride',
+    tripType: 'local',
+    bookingMode: 'now',
+    scheduleAt: null,
+    tripPlan: 'one_way',
+    returnAt: null,
+    stops: [],
+    goodsDetails: null,
+    paymentRequired: true,
+    paymentStatus: 'unpaid',
+    distanceKm: 25,
+    pickup: 'Gondpipari',
+    drop: 'Chandrapur',
+    vehicle: 'Sedan',
+    date: '2026-12-21',
+    time: '14:05',
+    createdAt: serverTimestamp(),
+  }));
+  const driverProfile = await getDoc(doc(db, 'users', 'driver-online'));
+  if (driverProfile.data().role !== 'driver' || driverProfile.data().driverApproved !== true) {
+    throw new Error('Customer booking must not overwrite the approved driver profile.');
+  }
+});
+
+
+test('only the assigned driver may publish GPS coordinates while the booking is started', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'bookings', 'gps-active'), {
+      customerId: 'customer-1',
+      customerEmail: 'customer@example.com',
+      status: 'started',
+      assignedDriverId: 'driver-online',
+      pickup: 'Gondpipari',
+      drop: 'Chandrapur',
+    });
+  });
+
+  const locationUpdate = {
+    driverLocation: { lat: 19.9, lng: 79.1 },
+    driverLocationUpdatedAt: Timestamp.now(),
+  };
+  const assignedDriver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const otherDriver = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+
+  await assertSucceeds(updateDoc(doc(assignedDriver, 'bookings', 'gps-active'), locationUpdate));
+  await assertFails(updateDoc(doc(otherDriver, 'bookings', 'gps-active'), locationUpdate));
+  await assertFails(updateDoc(doc(customer, 'bookings', 'gps-active'), locationUpdate));
+});
+
+test('GPS publishing is denied for pending, accepted, completed and unassigned bookings', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const [id, status, assignedDriverId] of [
+      ['gps-pending', 'pending', null],
+      ['gps-accepted', 'accepted', 'driver-online'],
+      ['gps-completed', 'completed', 'driver-online'],
+      ['gps-unassigned', 'started', null],
+    ]) {
+      await setDoc(doc(db, 'bookings', id), {
+        customerId: 'customer-1',
+        customerEmail: 'customer@example.com',
+        status,
+        assignedDriverId,
+        pickup: 'Gondpipari',
+        drop: 'Chandrapur',
+      });
+    }
+  });
+
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const update = {
+    driverLocation: { lat: 19.9, lng: 79.1 },
+    driverLocationUpdatedAt: Timestamp.now(),
+  };
+  for (const id of ['gps-pending', 'gps-accepted', 'gps-completed', 'gps-unassigned']) {
+    await assertFails(updateDoc(doc(driver, 'bookings', id), update));
+  }
 });

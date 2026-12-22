@@ -29,7 +29,7 @@ Do not put secret values in GitHub, source files, Docker build arguments, or cha
 
 1. Install and authenticate the Google Cloud CLI.
 2. Select the intended Google Cloud project and enable Cloud Run, Cloud Build, and Artifact Registry APIs.
-3. Create the three Secret Manager secrets above and add their values through the Google Cloud Console.
+3. Create all four Secret Manager secrets above and add their values through the Google Cloud Console.
 4. Ensure the Cloud Run runtime service account has Secret Manager Secret Accessor on those secrets. The Firebase service account JSON supplied above must have only the Firebase permissions required by this backend.
 5. From the repository root, deploy the current checked-out branch:
 
@@ -38,7 +38,7 @@ gcloud run deploy govehicle \
   --source . \
   --region asia-south1 \
   --allow-unauthenticated \
-  --set-secrets=RAZORPAY_KEY_ID=razorpay-key-id:latest,RAZORPAY_KEY_SECRET=razorpay-key-secret:latest,FIREBASE_SERVICE_ACCOUNT_JSON=firebase-service-account-json:latest \
+  --set-secrets=RAZORPAY_KEY_ID=razorpay-key-id:latest,RAZORPAY_KEY_SECRET=razorpay-key-secret:latest,FIREBASE_SERVICE_ACCOUNT_JSON=firebase-service-account-json:latest,RAZORPAY_WEBHOOK_SECRET=razorpay-webhook-secret:latest \
   --set-env-vars=GOVEHICLE_COMMISSION_PERCENT=10
 ```
 
@@ -48,6 +48,7 @@ Use the actual Secret Manager secret names if they differ. The service is public
 
 - Open `/healthz` and confirm it returns `ok`.
 - Open each portal: `/`, `/customer.html`, `/driver.html`, and `/admin.html`.
+- Build the Flutter APKs with `--dart-define=PAYMENT_API_BASE_URL=https://YOUR_CLOUD_RUN_URL`; without this value the mobile app deliberately refuses to start checkout.
 - Confirm unauthenticated payment API calls return HTTP 401.
 - In Razorpay Test Mode, test order creation, successful payment, cancelled/failed payment, signature mismatch, duplicate verification, and retry behavior.
 - Verify Firestore rules and booking ownership checks in a separate test Firebase project before production.

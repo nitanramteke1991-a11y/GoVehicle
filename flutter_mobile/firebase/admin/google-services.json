@@ -1,0 +1,63 @@
+{
+  "project_info": {
+    "project_number": "88374430246",
+    "project_id": "govehicle-911c0",
+    "storage_bucket": "govehicle-911c0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:88374430246:android:cfb81d0d489e5feee174e7",
+        "android_client_info": {
+          "package_name": "in.govehicle.admin"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "88374430246-292edvfe6mvt7i6sp3nsqaqj63jfv5of.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "in.govehicle.admin",
+            "certificate_hash": "c98cca89b79744c2f02a93772dc73016158a0efb"
+          }
+        },
+        {
+          "client_id": "88374430246-ie9au7ubpobgaincv58pmsb0f4caarsu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "in.govehicle.admin",
+            "certificate_hash": "12dc15f5f6284a884f9848e6d90c6c46c6920fdb"
+          }
+        },
+        {
+          "client_id": "88374430246-s43hutshcf8fqg1clik5f860nqs7mp1e.apps.googleusercontent.com",
+          "client_type": 3
+        },
+        {
+          "client_id": "88374430246-qn6qiddjf7i2qe6bqt9ceaa0r48l6lsg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "in.govehicle.admin",
+            "certificate_hash": "f7aef46f7142adc69d377661598674a3badd4fb2"
+          }
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0NtHXrbsvKex3fQjvgYxK-rbcIO8vv4Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "88374430246-s43hutshcf8fqg1clik5f860nqs7mp1e.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,290 @@
+name: GoVehicle Flutter APKs
+# Build three Firebase-enabled Flutter Android flavors and publish direct APK downloads.
+# Release runs publish three standalone APK assets (Customer, Driver, Admin).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "flutter_mobile/**"
+      - ".github/workflows/flutter-apks.yml"
+  push:
+    branches: [main, flutter-v2-foundation]
+    paths:
+      - "flutter_mobile/**"
+      - ".github/workflows/flutter-apks.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Reuse one debug signing key across CI builds so Firebase SHA-1 stays stable.
+      - name: Restore stable Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: govehicle-android-debug-keystore-v1
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        run: flutter create --platforms=android --org com.govehicle --project-name govehicle_mobile build_src
+
+      - name: Configure Android network and live-location permissions
+        working-directory: build_src
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          source = manifest.read_text()
+          permissions = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_LOCATION",
+              "android.permission.POST_NOTIFICATIONS",
+          ]
+          missing = [
+              f'    <uses-permission android:name="{name}" />'
+              for name in permissions
+              if name not in source
+          ]
+          if missing:
+              source = source.replace(
+                  "<application",
+                  "\n".join(missing) + "\n    <application",
+                  1,
+              )
+              manifest.write_text(source)
+          PY
+
+      - name: Add GoVehicle app code
+        run: |
+          cp flutter_mobile/pubspec.yaml build_src/pubspec.yaml
+          mkdir -p build_src/android/app/src/customer build_src/android/app/src/driver build_src/android/app/src/admin
+          cp flutter_mobile/firebase/customer/google-services.json build_src/android/app/src/customer/google-services.json
+          cp flutter_mobile/firebase/driver/google-services.json build_src/android/app/src/driver/google-services.json
+          cp flutter_mobile/firebase/admin/google-services.json build_src/android/app/src/admin/google-services.json
+          rm -rf build_src/lib build_src/test
+          cp -R flutter_mobile/lib build_src/lib
+          if [ -d flutter_mobile/test ]; then cp -R flutter_mobile/test build_src/test; fi
+
+      - name: Configure Firebase Gradle plugin
+        working-directory: build_src
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          settings = Path("android/settings.gradle.kts")
+          s = settings.read_text()
+          s = s.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1)
+          settings.write_text(s)
+          app = Path("android/app/build.gradle.kts")
+          s = app.read_text()
+          s = s.replace('    id("dev.flutter.flutter-gradle-plugin")', '    id("dev.flutter.flutter-gradle-plugin")\n    id("com.google.gms.google-services")')
+          app.write_text(s)
+          PY
+
+      - name: Configure separate app IDs
+        working-directory: build_src
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          s = s.replace(
+              '    defaultConfig {',
+              '''    flavorDimensions += "app"
+              productFlavors {
+                  create("customer") { dimension = "app"; applicationId = "in.govehicle.customer" }
+                  create("driver") { dimension = "app"; applicationId = "in.govehicle.driver" }
+                  create("admin") { dimension = "app"; applicationId = "in.govehicle.admin" }
+              }
+              signingConfigs {
+                  getByName("debug") {
+                      storeFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+                      storePassword = "android"
+                      keyAlias = "androiddebugkey"
+                      keyPassword = "android"
+                  }
+              }
+              buildTypes {
+                  getByName("debug") {
+                      signingConfig = signingConfigs.getByName("debug")
+                  }
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("debug")
+                      isMinifyEnabled = false
+                      isShrinkResources = false
+                  }
+              }
+              defaultConfig {'''
+          )
+          p.write_text(s)
+          PY
+
+      - name: Resolve Flutter packages
+        working-directory: build_src
+        run: flutter pub get
+
+      - name: Run Flutter tests
+        working-directory: build_src
+        run: flutter test
+
+      - name: Build Customer APK
+        working-directory: build_src
+        env:
+          PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
+        run: |
+          API_URL="${PAYMENT_API_BASE_URL:-https://govehicle.netlify.app}"
+          flutter build apk --release --flavor customer --dart-define=APP_ROLE=customer --dart-define=PAYMENT_API_BASE_URL="$API_URL"
+
+      - name: Build Driver APK
+        working-directory: build_src
+        env:
+          PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
+        run: |
+          API_URL="${PAYMENT_API_BASE_URL:-https://govehicle.netlify.app}"
+          flutter build apk --release --flavor driver --dart-define=APP_ROLE=driver --dart-define=PAYMENT_API_BASE_URL="$API_URL"
+
+      - name: Build Admin APK
+        working-directory: build_src
+        env:
+          PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
+        run: |
+          API_URL="${PAYMENT_API_BASE_URL:-https://govehicle.netlify.app}"
+          flutter build apk --release --flavor admin --dart-define=APP_ROLE=admin --dart-define=PAYMENT_API_BASE_URL="$API_URL"
+
+      - name: Verify Firebase resources for each app flavor
+        working-directory: build_src
+        shell: bash
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          generated = list(Path(".").rglob("values.xml"))
+          if not generated:
+              raise SystemExit("No generated values.xml files found after the three APK builds")
+
+          for flavor in ("customer", "driver", "admin"):
+              config_path = Path(f"../flutter_mobile/firebase/{flavor}/google-services.json")
+              config = json.loads(config_path.read_text())
+              client = config["client"][0]
+              expected_app_id = client["client_info"]["mobilesdk_app_id"]
+              expected_web_id = next(
+                  item["client_id"] for item in client.get("oauth_client", [])
+                  if item.get("client_type") == 3
+              )
+
+              matches = []
+              for path in generated:
+                  try:
+                      root = ET.parse(path).getroot()
+                      values = {item.attrib.get("name"): item.text for item in root.findall("string")}
+                      if values.get("google_app_id") == expected_app_id:
+                          matches.append((path, values))
+                  except ET.ParseError:
+                      continue
+
+              if not matches:
+                  raise SystemExit(
+                      f"{flavor}: no generated resource set found for app ID {expected_app_id}"
+                  )
+
+              for path, values in matches:
+                  actual_web_id = values.get("default_web_client_id")
+                  if actual_web_id != expected_web_id:
+                      raise SystemExit(
+                          f"{flavor}: default_web_client_id mismatch in {path}; "
+                          f"expected {expected_web_id}, got {actual_web_id}"
+                      )
+                  print(f"OK {flavor}: google_app_id={expected_app_id}")
+                  print(f"OK {flavor}: default_web_client_id={actual_web_id}")
+                  print(f"Verified generated resource: {path}")
+          PY
+
+      - name: Show APK signing certificate fingerprints
+        working-directory: build_src
+        shell: bash
+        run: |
+          echo "=== CI test signing certificate used by all three release flavors ==="
+          KEY_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | awk '/SHA1:/{print toupper($2); exit}' | tr -d ':')"
+          echo "Expected debug keystore SHA-1: $KEY_SHA1"
+          for APK in build/app/outputs/flutter-apk/app-customer-release.apk build/app/outputs/flutter-apk/app-driver-release.apk build/app/outputs/flutter-apk/app-admin-release.apk; do
+            echo "=== Verify $APK ==="
+            test -s "$APK"
+          done
+
+      - name: Verify actual APK package IDs and signing certificates
+        working-directory: build_src
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEY_SHA1="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | awk '/SHA1:/{print toupper($2); exit}' | tr -d ':')"
+          echo "Expected debug keystore SHA-1: $KEY_SHA1"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT="$BUILD_TOOLS/aapt"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          for ENTRY in "customer:in.govehicle.customer" "driver:in.govehicle.driver" "admin:in.govehicle.admin"; do
+            FLAVOR="${ENTRY%%:*}"
+            EXPECTED="${ENTRY#*:}"
+            APK="build/app/outputs/flutter-apk/app-${FLAVOR}-release.apk"
+            echo "=== Actual APK verification: ${FLAVOR} ==="
+            test -s "$APK"
+            ACTUAL="$("$AAPT" dump badging "$APK" | awk -F"'" '/^package: name=/{print $2; exit}')"
+            echo "Expected package: $EXPECTED"
+            echo "Actual package:   $ACTUAL"
+            test -n "$ACTUAL"
+            test "$ACTUAL" = "$EXPECTED"
+            CERT_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK" 2>&1)"
+            echo "$CERT_OUTPUT"
+            ACTUAL_SHA1="$(printf '%s\n' "$CERT_OUTPUT" | awk '/certificate SHA-1 digest:/{print toupper($NF); exit}' | tr -d ':')"
+            echo "Expected signing SHA-1: $KEY_SHA1"
+            echo "Actual APK SHA-1:      $ACTUAL_SHA1"
+            test -n "$ACTUAL_SHA1"
+            test "$ACTUAL_SHA1" = "$KEY_SHA1"
+            echo "APK package ID and signing certificate match: OK"
+          done
+
+      - name: Upload APKs as separate workflow files
+        uses: actions/upload-artifact@v4
+        with:
+          name: govehicle-flutter-v2-apks
+          path: |
+            build_src/build/app/outputs/flutter-apk/app-customer-release.apk
+            build_src/build/app/outputs/flutter-apk/app-driver-release.apk
+            build_src/build/app/outputs/flutter-apk/app-admin-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish direct APK downloads
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: govehicle-v2-${{ github.run_number }}
+          name: GoVehicle Android APKs - Build ${{ github.run_number }}
+          body: |
+            Optimized release-mode APKs for sideload testing.
+            These are signed with the CI debug key and are not Play Store production releases.
+            Install the Customer, Driver, or Admin APK on Android.
+          files: |
+            build_src/build/app/outputs/flutter-apk/app-customer-release.apk
+            build_src/build/app/outputs/flutter-apk/app-driver-release.apk
+            build_src/build/app/outputs/flutter-apk/app-admin-release.apk

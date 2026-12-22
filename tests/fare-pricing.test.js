@@ -47,3 +47,46 @@ test('Admin pricing editor and customer fare engine are included in the live pag
   assert.match(admin, /id="saveFareSettings"/);
   assert.ok(customer.indexOf('fare-pricing.js') < customer.indexOf('app.js'));
 });
+
+
+test('uses a separately configured outstation per-kilometre rate instead of the legacy multiplier', () => {
+  const settings = createDefaultFareSettings();
+  settings.rates.ride.Sedan.outstationPerKm = 20;
+  const quote = calculateFare({
+    serviceType: 'ride', vehicle: 'Sedan', distanceKm: 100,
+    tripType: 'outstation', tripPlan: 'one_way', bookingMode: 'now',
+  }, settings);
+  assert.equal(quote.billableDistanceKm, 100);
+  assert.equal(quote.breakdown.distanceFare, 2000);
+  assert.equal(quote.totalFare, 2070);
+});
+
+test('uses the legacy outstation multiplier when no separate rate is configured', () => {
+  const settings = createDefaultFareSettings();
+  const quote = calculateFare({
+    serviceType: 'ride', vehicle: 'Sedan', distanceKm: 100,
+    tripType: 'outstation', tripPlan: 'one_way', bookingMode: 'now',
+  }, settings);
+  assert.equal(quote.billableDistanceKm, 120);
+  assert.equal(quote.totalFare, 1990);
+});
+
+test('adds waiting fees only when a trusted positive waiting duration is supplied', () => {
+  const settings = createDefaultFareSettings();
+  settings.fees.waitingPerMinute = 5;
+  const noWaiting = calculateFare({
+    serviceType: 'ride', vehicle: 'Sedan', distanceKm: 10,
+    tripType: 'local', tripPlan: 'one_way', bookingMode: 'now',
+  }, settings);
+  const waited = calculateFare({
+    serviceType: 'ride', vehicle: 'Sedan', distanceKm: 10,
+    tripType: 'local', tripPlan: 'one_way', bookingMode: 'now',
+    waitingMinutes: 3,
+  }, settings);
+  assert.equal(noWaiting.totalFare, 230);
+  assert.equal(waited.breakdown.waitingFee, 15);
+  assert.equal(waited.totalFare, 245);
+  assert.throws(() => calculateFare({
+    serviceType: 'ride', vehicle: 'Sedan', distanceKm: 10, waitingMinutes: -1,
+  }, settings), /Waiting मिनिटे/);
+});

@@ -1,0 +1,213 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
+abstract class DriverLocationStore {
+  Future<Map<String, dynamic>?> readBooking(String bookingId);
+  Stream<Map<String, dynamic>?> watchBooking(String bookingId);
+  Future<void> publishLocation(String bookingId, double lat, double lng);
+}
+
+class FirestoreDriverLocationStore implements DriverLocationStore {
+  FirestoreDriverLocationStore({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _firestore;
+
+  DocumentReference<Map<String, dynamic>> _booking(String id) =>
+      _firestore.collection('bookings').doc(id);
+
+  @override
+  Future<Map<String, dynamic>?> readBooking(String bookingId) async =>
+      (await _booking(bookingId).get()).data();
+
+  @override
+  Stream<Map<String, dynamic>?> watchBooking(String bookingId) =>
+      _booking(bookingId).snapshots().map((snapshot) => snapshot.data());
+
+  @override
+  Future<void> publishLocation(String bookingId, double lat, double lng) =>
+      _booking(bookingId).update({
+        'driverLocation': {'lat': lat, 'lng': lng},
+        'driverLocationUpdatedAt': FieldValue.serverTimestamp(),
+      });
+}
+
+class DriverLocationService {
+  DriverLocationService({
+    DriverLocationStore? store,
+    String? Function()? currentUserId,
+    Stream<String?> Function()? authUserStream,
+    Stream<Position> Function()? positionStream,
+    Future<bool> Function()? permissionGranted,
+    this.minInterval = const Duration(seconds: 10),
+    this.minDistanceMeters = 30,
+    DateTime Function()? clock,
+  })  : _store = store ?? FirestoreDriverLocationStore(),
+        _currentUserId = currentUserId ?? _firebaseUserId,
+        _authUserStream = authUserStream ?? _firebaseAuthUserStream,
+        _positionStream = positionStream ?? _devicePositionStream,
+        _permissionGranted = permissionGranted ?? _requestLocationPermission,
+        _clock = clock ?? DateTime.now;
+
+  final DriverLocationStore _store;
+  final String? Function() _currentUserId;
+  final Stream<String?> Function() _authUserStream;
+  final Stream<Position> Function() _positionStream;
+  final Future<bool> Function() _permissionGranted;
+  final DateTime Function() _clock;
+  final Duration minInterval;
+  final double minDistanceMeters;
+
+  StreamSubscription<Position>? _positionSubscription;
+  StreamSubscription<Map<String, dynamic>?>? _bookingSubscription;
+  StreamSubscription<String?>? _authSubscription;
+  String? _activeBookingId;
+  String? _activeDriverUid;
+  DateTime? _lastPublishedAt;
+  LatLng? _lastPublishedPoint;
+
+  bool get isTracking => _activeBookingId != null;
+  String? get trackingBookingId => _activeBookingId;
+
+  static String? _firebaseUserId() => FirebaseAuth.instance.currentUser?.uid;
+
+  static Stream<String?> _firebaseAuthUserStream() =>
+      FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
+
+  static Future<bool> _requestLocationPermission() async {
+    if (!await Geolocator.isLocationServiceEnabled()) return false;
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    return permission == LocationPermission.whileInUse ||
+        permission == LocationPermission.always;
+  }
+
+  static Stream<Position> _devicePositionStream() {
+    if (Platform.isAndroid) {
+      return Geolocator.getPositionStream(
+        locationSettings: AndroidSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 25,
+          intervalDuration: const Duration(seconds: 10),
+          foregroundNotificationConfig: const ForegroundNotificationConfig(
+            notificationTitle: 'GoVehicle Trip सुरू आहे',
+            notificationText: 'तुमचे Live Location ग्राहकासोबत शेअर होत आहे.',
+            enableWakeLock: true,
+            setOngoing: true,
+          ),
+        ),
+      );
+    }
+    return Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 25,
+      ),
+    );
+  }
+
+  Future<void> startForBooking({
+    required String bookingId,
+    required String driverUid,
+  }) async {
+    if (isTracking && _activeBookingId == bookingId && _activeDriverUid == driverUid) {
+      return;
+    }
+    await stop();
+    if (_currentUserId() != driverUid) {
+      throw StateError('फक्त साइन-इन केलेला Driver स्वतःचे Live Location शेअर करू शकतो.');
+    }
+    final booking = await _store.readBooking(bookingId);
+    if (booking == null ||
+        booking['assignedDriverId'] != driverUid ||
+        booking['status'] != 'started') {
+      throw StateError('Live Location फक्त स्वतःला नेमलेल्या सुरू असलेल्या Trip साठी उपलब्ध आहे.');
+    }
+    if (!await _permissionGranted()) {
+      throw StateError('Live Location साठी फोनचे Location सुरू करून परवानगी द्या.');
+    }
+
+    _activeBookingId = bookingId;
+    _activeDriverUid = driverUid;
+    _bookingSubscription = _store.watchBooking(bookingId).listen((latest) {
+      if (latest == null ||
+          latest['status'] != 'started' ||
+          latest['assignedDriverId'] != driverUid) {
+        unawaited(stop());
+      }
+    }, onError: (_) => unawaited(stop()));
+
+    _authSubscription = _authUserStream().listen((uid) {
+      if (uid != driverUid) unawaited(stop());
+    }, onError: (_) => unawaited(stop()));
+
+    _positionSubscription = _positionStream().listen(
+      (position) => unawaited(_publishIfNeeded(position)),
+      onError: (_) => unawaited(stop()),
+    );
+  }
+
+  Future<void> _publishIfNeeded(Position position) async {
+    final bookingId = _activeBookingId;
+    final driverUid = _activeDriverUid;
+    if (bookingId == null || driverUid == null) return;
+    if (_currentUserId() != driverUid) {
+      await stop();
+      return;
+    }
+    final lat = position.latitude;
+    final lng = position.longitude;
+    if (!lat.isFinite || !lng.isFinite ||
+        lat < -90 || lat > 90 || lng < -180 || lng > 180 ||
+        !position.accuracy.isFinite || position.accuracy > 100) {
+      return;
+    }
+
+    final now = _clock();
+    final point = LatLng(lat, lng);
+    final previous = _lastPublishedPoint;
+    final elapsed = _lastPublishedAt == null
+        ? null
+        : now.difference(_lastPublishedAt!);
+    final movedMeters = previous == null
+        ? double.infinity
+        : Distance().as(LengthUnit.Meter, previous, point);
+    if (previous != null &&
+        elapsed != null &&
+        elapsed < minInterval &&
+        movedMeters < minDistanceMeters) {
+      return;
+    }
+
+    await _store.publishLocation(bookingId, lat, lng);
+    _lastPublishedAt = now;
+    _lastPublishedPoint = point;
+  }
+
+  Future<void> stop() async {
+    final position = _positionSubscription;
+    final booking = _bookingSubscription;
+    final auth = _authSubscription;
+    _positionSubscription = null;
+    _bookingSubscription = null;
+    _authSubscription = null;
+    _activeBookingId = null;
+    _activeDriverUid = null;
+    _lastPublishedAt = null;
+    _lastPublishedPoint = null;
+    await Future.wait([
+      if (position != null) position.cancel(),
+      if (booking != null) booking.cancel(),
+      if (auth != null) auth.cancel(),
+    ]);
+  }
+
+  Future<void> dispose() => stop();
+}
