@@ -419,15 +419,9 @@ service cloud.firestore {
               && request.resource.data.status == resource.data.status
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
-              && request.resource.data.driverLocation is map
               && request.resource.data.driverLocation.keys().hasOnly(["lat", "lng"])
-              && request.resource.data.driverLocation.keys().hasAll(["lat", "lng"])
               && request.resource.data.driverLocation.lat is number
-              && request.resource.data.driverLocation.lat >= -90
-              && request.resource.data.driverLocation.lat <= 90
               && request.resource.data.driverLocation.lng is number
-              && request.resource.data.driverLocation.lng >= -180
-              && request.resource.data.driverLocation.lng <= 180
               && request.resource.data.driverLocationUpdatedAt == request.time)
             // The assigned driver can start only after the customer confirms this request.
             || (resource.data.assignedDriverId == request.auth.uid
