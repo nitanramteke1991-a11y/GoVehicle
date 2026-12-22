@@ -34,7 +34,7 @@ async function authenticate(req) {
 function getRazorpayCredentials() {
   const keyId = process.env.RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keyId || !keySecret) throw new Error('Razorpay test credentials are not configured in Cloud Run.');
+  if (!keyId || !keySecret) throw new Error('Razorpay Test Mode credentials are not configured in the payment service environment.');
   return { keyId, keySecret };
 }
 
