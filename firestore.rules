@@ -66,6 +66,22 @@ service cloud.firestore {
     }
 
 
+    // FCM tokens are private to the Admin account that registered each device.
+    // Server-side notification dispatch uses the Admin SDK and bypasses client rules.
+    match /adminDeviceTokens/{tokenId} {
+      allow create, update: if isAdmin()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.token is string
+        && request.resource.data.token.size() > 0
+        && request.resource.data.active is bool
+        && request.resource.data.platform == "android"
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
+        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
+      allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
+      allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
+    }
+
     // SOS reports are created by the signed-in account and are visible only to Admin.
     match /sosAlerts/{alertId} {
       allow create: if signedIn()
