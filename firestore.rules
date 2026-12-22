@@ -350,6 +350,20 @@ service cloud.firestore {
                     && (resource.data.get("serviceType", "ride") != "goods"
                         || resource.data.get("goodsVehicleOwnerUid", "") == request.auth.uid))));
 
+      // Keep frequent GPS writes in a separate, narrow allow branch.
+      // A valid GPS update exits before evaluating the larger booking transition rules.
+      allow update: if isDriver()
+        && resource.data.assignedDriverId == request.auth.uid
+        && resource.data.status == "started"
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
+        && request.resource.data.driverLocation is map
+        && request.resource.data.driverLocation.keys().hasOnly(["lat", "lng"])
+        && request.resource.data.driverLocation.lat is number
+        && request.resource.data.driverLocation.lng is number
+        && request.resource.data.driverLocationUpdatedAt == request.time;
+
       // Admin may review booking data but cannot bypass customer approval to start a trip.
       // Keep each role gate outside its action alternatives so the driver
       // profile lookup is evaluated once rather than once per driver action.
@@ -386,19 +400,8 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
         || (isDriver() && (
-            // GPS is the most frequent driver update; evaluate this narrow,
-            // low-cost path first to stay within Firestore's rule expression budget.
-            (resource.data.assignedDriverId == request.auth.uid
-              && resource.data.status == "started"
-              && request.resource.data.status == resource.data.status
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(["driverLocation", "driverLocationUpdatedAt"])
-              && request.resource.data.driverLocation.keys().hasOnly(["lat", "lng"])
-              && request.resource.data.driverLocation.lat is number
-              && request.resource.data.driverLocation.lng is number
-              && request.resource.data.driverLocationUpdatedAt == request.time)
             // Assigned approved driver creates a fresh, pending start request.
-            || (resource.data.status == "accepted"
+            (resource.data.status == "accepted"
               && resource.data.assignedDriverId == request.auth.uid
               && (!resource.data.keys().hasAny(["startRequestId"])
                   || resource.data.customerStartDecision == "declined")
