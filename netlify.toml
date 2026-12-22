@@ -30,6 +30,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/sos/notify"
+  to = "/.netlify/functions/sos-notify"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/healthz"
   to = "/.netlify/functions/health"
   status = 200
