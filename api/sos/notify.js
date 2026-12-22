@@ -32,11 +32,7 @@ module.exports = async function notifySos(req, res) {
         throw Object.assign(new Error('Only a new SOS alert can trigger a notification.'), { status: 409 });
       }
       if (!canDispatchSosPush(alert.pushNotificationState)) {
-        const attempt = alert.pushNotificationAttemptAt;
-        const staleSending = alert.pushNotificationState === 'sending' &&
-          typeof attempt?.toMillis === 'function' &&
-          attempt.toMillis() < Date.now() - 60000;
-        if (!staleSending) return 'already_processing';
+        return alert.pushNotificationState === 'sent' ? 'sent' : 'already_processing';
       }
       transaction.update(alertRef, {
         pushNotificationState: 'sending',
@@ -45,8 +41,11 @@ module.exports = async function notifySos(req, res) {
       return 'claimed';
     });
 
+    if (claim === 'sent') {
+      return json(res, 200, { queued: true, alreadyProcessed: true, notifiedDevices: 1 });
+    }
     if (claim !== 'claimed') {
-      return json(res, 200, { queued: claim === 'already_processing', alreadyProcessed: true, notifiedDevices: 0 });
+      return json(res, 200, { queued: false, alreadyProcessed: true, notifiedDevices: 0 });
     }
     dispatchClaimed = true;
 
