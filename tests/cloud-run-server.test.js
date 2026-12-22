@@ -59,6 +59,33 @@ test('Cloud Run server dispatches payment API requests to existing handlers', as
   });
 });
 
+test('Cloud Run server dispatches fare quote API requests to the authenticated quote handler', async () => {
+  await withServer(async base => {
+    const response = await request(base + '/api/payments/quote', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        serviceType: 'ride', vehicle: 'Sedan', distanceKm: 12,
+        tripType: 'local', bookingMode: 'now', tripPlan: 'one_way'
+      })
+    });
+    assert.equal(response.status, 401);
+    assert.match(JSON.parse(response.body).error, /Authentication required/);
+  });
+});
+
+test('Cloud Run server dispatches SOS notification API requests to the authenticated handler', async () => {
+  await withServer(async base => {
+    const response = await request(base + '/api/sos/notify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ alertId: 'test-alert' })
+    });
+    assert.equal(response.status, 401);
+    assert.match(JSON.parse(response.body).error, /Authentication required/);
+  });
+});
+
 test('Cloud Run server rejects malformed JSON with a client error', async () => {
   await withServer(async base => {
     const response = await request(base + '/api/payments/create-order', {
