@@ -38,7 +38,6 @@ class AdminPushNotifications {
       );
       if (settings.authorizationStatus == AuthorizationStatus.denied) return;
 
-      _uid = user.uid;
       _navigatorKey = navigatorKey;
       _onSosAlert = onSosAlert;
 
@@ -46,8 +45,9 @@ class AdminPushNotifications {
       if (token != null && token.isNotEmpty) {
         await _saveToken(user.uid, token);
       }
+      _uid = user.uid;
       _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen(
-        (nextToken) => _saveToken(user.uid, nextToken),
+        (nextToken) => _saveToken(user.uid, nextToken).catchError((_) {}),
       );
       _messageOpened = FirebaseMessaging.onMessageOpenedApp.listen(_handleMessage);
       _foregroundMessage = FirebaseMessaging.onMessage.listen(_showForegroundMessage);
@@ -55,6 +55,7 @@ class AdminPushNotifications {
       final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
       if (initialMessage != null) _handleMessage(initialMessage);
     } catch (error) {
+      await deactivate();
       debugPrint('Admin push notification setup failed: $error');
     }
   }
@@ -64,6 +65,14 @@ class AdminPushNotifications {
     final ref = FirebaseFirestore.instance
         .collection('adminDeviceTokens')
         .doc('${uid}_${digest}');
+    if (_tokenDocument != null && _tokenDocument!.id != ref.id) {
+      try {
+        await _tokenDocument!.update({
+          'active': false,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+    }
     await ref.set({
       'ownerUid': uid,
       'token': token,
