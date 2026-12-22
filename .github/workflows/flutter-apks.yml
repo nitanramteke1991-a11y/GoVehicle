@@ -148,26 +148,20 @@ jobs:
 
       - name: Build Customer APK
         working-directory: build_src
-        env:
-          PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
         run: |
-          API_URL="${PAYMENT_API_BASE_URL:-https://govehicle-api-free.onrender.com}"
+          API_URL="https://govehicle-api-free.onrender.com"
           flutter build apk --release --flavor customer --dart-define=APP_ROLE=customer --dart-define=PAYMENT_API_BASE_URL="$API_URL"
 
       - name: Build Driver APK
         working-directory: build_src
-        env:
-          PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
         run: |
-          API_URL="${PAYMENT_API_BASE_URL:-https://govehicle-api-free.onrender.com}"
+          API_URL="https://govehicle-api-free.onrender.com"
           flutter build apk --release --flavor driver --dart-define=APP_ROLE=driver --dart-define=PAYMENT_API_BASE_URL="$API_URL"
 
       - name: Build Admin APK
         working-directory: build_src
-        env:
-          PAYMENT_API_BASE_URL: ${{ vars.PAYMENT_API_BASE_URL }}
         run: |
-          API_URL="${PAYMENT_API_BASE_URL:-https://govehicle-api-free.onrender.com}"
+          API_URL="https://govehicle-api-free.onrender.com"
           flutter build apk --release --flavor admin --dart-define=APP_ROLE=admin --dart-define=PAYMENT_API_BASE_URL="$API_URL"
 
       - name: Verify Firebase resources for each app flavor
