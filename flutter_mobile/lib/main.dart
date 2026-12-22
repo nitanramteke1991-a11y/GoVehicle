@@ -1664,8 +1664,8 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
-      initialIndex: initialTab < 0 ? 0 : (initialTab > 3 ? 3 : initialTab),
+      length: 5,
+      initialIndex: initialTab < 0 ? 0 : (initialTab > 4 ? 4 : initialTab),
       child: Scaffold(
         appBar: AppBar(
           title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_govehicle'), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -1675,6 +1675,7 @@ class AdminDashboardScreen extends StatelessWidget {
             Tab(icon: const Icon(Icons.verified_user_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_approvals')),
             Tab(icon: const Icon(Icons.local_shipping_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicles')),
             const Tab(icon: Icon(Icons.payments_rounded), text: 'भाडेदर'),
+            const Tab(icon: Icon(Icons.sos_rounded), text: 'SOS अलर्ट'),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -1689,7 +1690,7 @@ class AdminDashboardScreen extends StatelessWidget {
                 child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('admin_claim_missing'), textAlign: TextAlign.center),
               ));
             }
-            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab(), AdminFareSettingsTab()]);
+            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab(), AdminFareSettingsTab(), _AdminSosAlertsTab()]);
           },
         ),
       ),
@@ -1788,6 +1789,117 @@ class _GoodsVehicleRegistrationScreenState extends State<GoodsVehicleRegistratio
       ),
     ]),
   );
+}
+
+
+class _AdminSosAlertsTab extends StatelessWidget {
+  const _AdminSosAlertsTab();
+
+  Future<void> _setStatus(
+    BuildContext context,
+    QueryDocumentSnapshot<Map<String, dynamic>> alert,
+    String status,
+  ) async {
+    final update = <String, dynamic>{'status': status};
+    if (status == 'resolved') {
+      update['resolvedAt'] = FieldValue.serverTimestamp();
+    }
+    try {
+      await alert.reference.update(update);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(status == 'resolved' ? 'SOS अलर्ट निकाली काढला.' : 'SOS अलर्ट स्वीकारला.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('SOS स्थिती बदलता आली नाही: $error')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('sosAlerts')
+          .orderBy('createdAt', descending: true)
+          .limit(100)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text('SOS अलर्ट लोड झाले नाहीत: ${snapshot.error}'));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final alerts = snapshot.data!.docs;
+        final openCount = alerts.where((doc) => doc.data()['status'] == 'open').length;
+        if (alerts.isEmpty) {
+          return const Center(child: Text('सध्या कोणताही SOS अलर्ट नाही.'));
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.warning_amber_rounded, color: Colors.red),
+                title: const Text('आपत्कालीन SOS अलर्ट'),
+                subtitle: Text('एकूण ${alerts.length} • प्रलंबित ${openCount}'),
+              ),
+            ),
+            for (final alert in alerts)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.sos_rounded, color: Colors.red),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              alert.data()['contactName']?.toString() ?? 'आपत्कालीन संपर्क',
+                              style: const TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          Text(sosAlertStatusLabel(alert.data()['status']?.toString() ?? 'open')),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      SelectableText('मोबाईल: ${alert.data()['contactPhone'] ?? 'उपलब्ध नाही'}'),
+                      Text('वापरकर्ता: ${alert.data()['userRole'] ?? 'customer'}'),
+                      Text('खाते UID: ${alert.data()['ownerUid'] ?? '-'}'),
+                      if (alert.data()['status'] != 'resolved') ...[
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (alert.data()['status'] == 'open')
+                              OutlinedButton(
+                                onPressed: () => _setStatus(context, alert, 'acknowledged'),
+                                child: const Text('स्वीकारा'),
+                              ),
+                            FilledButton(
+                              onPressed: () => _setStatus(context, alert, 'resolved'),
+                              child: const Text('निराकरण झाले'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _AdminBookingsTab extends StatelessWidget {
