@@ -18,7 +18,7 @@ import 'fare_settings.dart';
 import 'sos_help.dart';
 import 'trip_share.dart';
 export 'trip_share.dart' show buildTripShareText;
-export 'sos_help.dart' show isValidEmergencyContact;
+export 'sos_help.dart' show isValidEmergencyContact, sosAlertStatusLabel;
 
 final DriverLocationService driverLocationService = DriverLocationService();
 
