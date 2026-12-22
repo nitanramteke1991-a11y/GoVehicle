@@ -2,7 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-String sosAlertStatusLabel(String status) => switch (status) {\n  'open' => 'नवीन',\n  'acknowledged' => 'स्वीकारले',\n  'resolved' => 'निराकरण झाले',\n  _ => 'अज्ञात स्थिती',\n};\n\nbool isValidEmergencyContact(String name, String phone) {
+String sosAlertStatusLabel(String status) => switch (status) {
+  'open' => 'नवीन',
+  'acknowledged' => 'स्वीकारले',
+  'resolved' => 'निराकरण झाले',
+  _ => 'अज्ञात स्थिती',
+};
+
+bool isValidEmergencyContact(String name, String phone) {
   return name.trim().isNotEmpty && RegExp(r'^[0-9]{10}$').hasMatch(phone.trim());
 }
 
