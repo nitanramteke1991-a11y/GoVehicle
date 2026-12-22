@@ -763,6 +763,7 @@ class HomeScreen extends StatelessWidget {
               _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
               _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1, onLanguageChanged: onLanguageChanged)))),
               _ServiceTile(icon: Icons.payments_rounded, title: 'Fare rate settings', subtitle: 'Admin कडून वाहननिहाय भाडेदर बदला', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 3, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.sos_rounded, title: 'SOS अलर्ट', subtitle: 'आपत्कालीन मदतीचे अलर्ट त्वरित तपासा', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 4, onLanguageChanged: onLanguageChanged)))),
               const _ServiceTile(icon: Icons.analytics_rounded, title: 'Reports', subtitle: 'Daily operational summaries — next phase'),
             ],
             const SizedBox(height: 18),
