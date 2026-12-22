@@ -398,7 +398,7 @@ service cloud.firestore {
               && request.resource.data.driverLocation.lng is number
               && request.resource.data.driverLocationUpdatedAt == request.time)
             // Assigned approved driver creates a fresh, pending start request.
-            (resource.data.status == "accepted"
+            || (resource.data.status == "accepted"
               && resource.data.assignedDriverId == request.auth.uid
               && (!resource.data.keys().hasAny(["startRequestId"])
                   || resource.data.customerStartDecision == "declined")
