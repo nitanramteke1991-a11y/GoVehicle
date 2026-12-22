@@ -1,6 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+Uri emergencyCallUri() => Uri(scheme: 'tel', path: '112');
 
 String sosAlertStatusLabel(String status) => switch (status) {
   'open' => 'नवीन',
@@ -34,7 +37,29 @@ class SosHelpButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'आपत्कालीन संपर्काचे नाव व मोबाईल नंबर भरा. SOS अलर्ट GoVehicle Admin कडे जाईल. तातडीच्या धोक्यात स्थानिक आपत्कालीन सेवेशी थेट संपर्क करा.',
+                  'आपत्कालीन संपर्काचे नाव व मोबाईल नंबर भरा. SOS अलर्ट GoVehicle Admin कडे जाईल. तातडीच्या धोक्यात 112 वर थेट कॉल करा.',
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final opened = await launchUrl(
+                      emergencyCallUri(),
+                      mode: LaunchMode.externalApplication,
+                    );
+                    if (!opened && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('फोन डायलर उघडता आला नाही. कृपया 112 स्वतः डायल करा.'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.call, color: Colors.red),
+                  label: const Text('112 वर कॉल करा'),
+                ),
+                const Text(
+                  'फोन डायलर उघडेल. कॉल करण्यासाठी तुम्हाला स्वतः Call दाबावे लागेल.',
+                  style: TextStyle(fontSize: 12),
                 ),
                 TextField(
                   controller: name,
