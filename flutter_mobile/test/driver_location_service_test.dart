@@ -10,6 +10,7 @@ class FakeDriverLocationStore implements DriverLocationStore {
 
   Map<String, dynamic>? booking;
   final controller = StreamController<Map<String, dynamic>?>.broadcast();
+  final locationController = StreamController<Map<String, dynamic>?>.broadcast();
   final updates = <Map<String, dynamic>>[];
 
   @override
@@ -19,11 +20,17 @@ class FakeDriverLocationStore implements DriverLocationStore {
   Stream<Map<String, dynamic>?> watchBooking(String bookingId) => controller.stream;
 
   @override
+  Stream<Map<String, dynamic>?> watchLocation(String bookingId) => locationController.stream;
+
+  @override
   Future<void> publishLocation(String bookingId, double lat, double lng) async {
     updates.add({'bookingId': bookingId, 'lat': lat, 'lng': lng});
   }
 
-  Future<void> close() => controller.close();
+  Future<void> close() async {
+    await controller.close();
+    await locationController.close();
+  }
 }
 
 Position position(double lat, double lng) => Position(
