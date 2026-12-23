@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { json, getAdmin, paymentMatchesOrderAmount, verifyWebhookSignature } = require('../_lib/razorpay');
+const { json, getAdmin, fetchCapturedPayment, paymentMatchesOrderAmount, verifyWebhookSignature } = require('../_lib/razorpay');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
@@ -44,6 +44,14 @@ module.exports = async function handler(req, res) {
     if (matches.size !== 1) return json(res, 409, { error: 'Payment order is linked to multiple bookings.' });
 
     const bookingRef = matches.docs[0].ref;
+    const initialBookingSnap = await bookingRef.get();
+    if (!initialBookingSnap.exists) return json(res, 404, { error: 'Booking not found.' });
+    const initialBooking = initialBookingSnap.data();
+    // Razorpay webhook payloads may omit fee/tax even when the payment record
+    // contains them. Fetch the canonical captured payment before amount checks.
+    const verifiedPayment = await fetchCapturedPayment(
+      payment.id, payment.order_id, initialBooking.paymentAmountPaise
+    );
     const eventRef = db.collection('razorpayWebhookEvents')
       .doc(crypto.createHash('sha256').update(eventId).digest('hex'));
     const now = admin.firestore.FieldValue.serverTimestamp();
@@ -54,9 +62,9 @@ module.exports = async function handler(req, res) {
       const bookingSnap = await transaction.get(bookingRef);
       if (!bookingSnap.exists) throw Object.assign(new Error('Booking not found.'), { status: 404 });
       const booking = bookingSnap.data();
-      if (booking.razorpayOrderId !== payment.order_id ||
-          !paymentMatchesOrderAmount(payment, booking.paymentAmountPaise) ||
-          booking.paymentCurrency !== payment.currency) {
+      if (booking.razorpayOrderId !== verifiedPayment.order_id ||
+          !paymentMatchesOrderAmount(verifiedPayment, booking.paymentAmountPaise) ||
+          booking.paymentCurrency !== verifiedPayment.currency) {
         throw Object.assign(new Error('Payment does not match the booking.'), { status: 409 });
       }
       if (booking.paymentStatus === 'paid') {
@@ -71,7 +79,7 @@ module.exports = async function handler(req, res) {
           paymentRequired: true,
           paymentStatus: 'paid',
           paymentProvider: 'razorpay',
-          razorpayPaymentId: payment.id,
+          razorpayPaymentId: verifiedPayment.id,
           razorpayWebhookVerified: true,
           paidAt: now,
           paymentUpdatedAt: now
@@ -80,8 +88,8 @@ module.exports = async function handler(req, res) {
       transaction.create(eventRef, {
         eventId,
         event: event.event,
-        paymentId: payment.id,
-        orderId: payment.order_id,
+        paymentId: verifiedPayment.id,
+        orderId: verifiedPayment.order_id,
         processedAt: now
       });
     });
