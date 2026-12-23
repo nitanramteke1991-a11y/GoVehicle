@@ -30,6 +30,12 @@ test('driver cannot accept a payment-required booking until paid', () => {
   assert.match(rules,/paymentRequired.*paymentStatus/);
 });
 
+test('webhook handler fetches canonical Razorpay payment details before fee-aware amount validation', () => {
+  const webhook = fs.readFileSync(path.join(__dirname,'..','api','webhooks','razorpay.js'),'utf8');
+  assert.match(webhook,/fetchCapturedPayment\(\s*payment\.id, payment\.order_id, initialBooking\.paymentAmountPaise\s*\)/);
+  assert.match(webhook,/paymentMatchesOrderAmount\(verifiedPayment, booking\.paymentAmountPaise\)/);
+});
+
 test('verifies Razorpay webhook HMAC against the exact raw request body', () => {
   const secret = 'webhook_test_secret';
   const rawBody = Buffer.from('{"event":"payment.captured","payload":{}}');
