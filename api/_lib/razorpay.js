@@ -91,12 +91,24 @@ async function createOrder({ bookingId, booking, db }) {
   };
 }
 
+function paymentMatchesOrderAmount(payment, expectedAmount) {
+  if (!payment || !Number.isSafeInteger(expectedAmount) || expectedAmount < 1) return false;
+  // When the customer bears Razorpay fees, the captured amount includes the
+  // processing fee and GST. Validate the original order amount after subtracting
+  // those explicitly reported fee components; never accept an arbitrary excess.
+  const fee = payment.fee;
+  const tax = payment.tax;
+  if (payment.amount === expectedAmount) return true;
+  return Number.isSafeInteger(fee) && fee >= 0 && Number.isSafeInteger(tax) && tax >= 0 &&
+    payment.amount === expectedAmount + fee + tax;
+}
+
 async function fetchCapturedPayment(paymentId, expectedOrderId, expectedAmount) {
   const { keyId, keySecret } = getRazorpayCredentials();
   const response = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), { headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') } });
   const payment = await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error('Razorpay payment status could not be confirmed.'), { status: 502 });
-  if (payment.order_id !== expectedOrderId || payment.amount !== expectedAmount || payment.currency !== 'INR') throw Object.assign(new Error('Payment details do not match the booking.'), { status: 400 });
+  if (payment.order_id !== expectedOrderId || !paymentMatchesOrderAmount(payment, expectedAmount) || payment.currency !== 'INR') throw Object.assign(new Error('Payment details do not match the booking.'), { status: 400 });
   if (payment.status !== 'captured') throw Object.assign(new Error('Payment is not captured yet. Please wait for confirmation.'), { status: 409 });
   return payment;
 }
@@ -115,4 +127,4 @@ function verifyWebhookSignature(rawBody, signature, secret) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, verifyCheckoutSignature, verifyWebhookSignature };
+module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
