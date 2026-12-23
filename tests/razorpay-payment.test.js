@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { verifyCheckoutSignature, verifyWebhookSignature } = require('../api/_lib/razorpay.js');
+const { paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature } = require('../api/_lib/razorpay.js');
 test('accepts a valid Razorpay Checkout HMAC signature', () => {
   const secret='test_secret', orderId='order_test_123', paymentId='pay_test_123';
   const signature=crypto.createHmac('sha256',secret).update(orderId+'|'+paymentId).digest('hex');
@@ -38,4 +38,14 @@ test('verifies Razorpay webhook HMAC against the exact raw request body', () => 
   assert.equal(verifyWebhookSignature(Buffer.from(rawBody.toString() + ' '), signature, secret), false);
   assert.equal(verifyWebhookSignature(rawBody, 'invalid', secret), false);
   assert.equal(verifyWebhookSignature(rawBody, signature, ''), false);
+});
+
+test('accepts exact order amount when customer bears no additional Razorpay fees', () => {
+  assert.equal(paymentMatchesOrderAmount({ amount: 101500 }, 101500), true);
+});
+test('accepts customer-paid Razorpay fee and GST only when they exactly explain the captured excess', () => {
+  assert.equal(paymentMatchesOrderAmount({ amount: 103896, fee: 2030, tax: 366 }, 101500), true);
+  assert.equal(paymentMatchesOrderAmount({ amount: 103897, fee: 2030, tax: 366 }, 101500), false);
+  assert.equal(paymentMatchesOrderAmount({ amount: 103896, fee: 2030 }, 101500), false);
+  assert.equal(paymentMatchesOrderAmount({ amount: 103896, fee: 2030, tax: 365 }, 101500), false);
 });
