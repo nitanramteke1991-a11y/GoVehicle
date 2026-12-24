@@ -2040,7 +2040,7 @@ class _AdminSosAlertsTab extends StatelessWidget {
         final alerts = snapshot.data!.docs;
         final openCount = alerts.where((doc) => doc.data()['status'] == 'open').length;
         if (alerts.isEmpty) {
-          return const Center(child: Text('सध्या कोणताही SOS अलर्ट नाही.'));
+          return Center(child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('no_sos_alerts')));
         }
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -2282,7 +2282,7 @@ class _DriverApprovalsTab extends StatelessWidget {
                   Text(d['name']?.toString() ?? 'Driver', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 5),
                   Text('${d['applicantEmail'] ?? ''} • ${d['phone'] ?? ''}'),
-                  Text('${d['vehicleType'] ?? ''} • ${d['registration'] ?? ''} • Capacity: ${d['capacity'] ?? '-'}'),
+                  Text('${d['vehicleType'] ?? ''} • ${d['registration'] ?? ''} • ${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('capacity')}: ${d['capacity'] ?? '-'}'),
                   const SizedBox(height: 12),
                   Row(children: [
                     Expanded(child: OutlinedButton(onPressed: () => _review(context, doc, false, adminUid), child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('reject')))),
@@ -2309,7 +2309,7 @@ class _GoodsVehicleApprovalsTab extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('goodsVehicles').where('approvalStatus', isEqualTo: 'pending').snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.hasError) return Center(child: Text('मालवाहू वाहन अर्ज लोड झाले नाहीत: ${snapshot.error}'));
+        if (snapshot.hasError) return Center(child: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_error')}: ${snapshot.error}'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
         if (docs.isEmpty) return Center(child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('no_goods_vehicle_applications')));
@@ -2328,7 +2328,7 @@ class _GoodsVehicleApprovalsTab extends StatelessWidget {
                 });
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(approve ? 'goods_vehicle_approved' : 'vehicle_application_rejected'))));
               } catch (e) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('कारवाई अयशस्वी: $e')));
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('action_failed')}: $e')));
               }
             }
             return Card(
