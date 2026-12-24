@@ -27,7 +27,7 @@ void main() {
     expect(captured.method, 'POST');
     expect(captured.url.toString(), 'https://payments.example.test/api/payments/create-order');
     expect(captured.headers['authorization'], 'Bearer firebase-id-token');
-    expect(jsonDecode(captured.body), {'bookingId': 'booking_123', 'paymentId': 'pay_captured_123'});
+    expect(jsonDecode(captured.body), {'bookingId': 'booking_123'});
     expect(order.orderId, 'order_123');
     expect(order.amount, 12500);
   });
