@@ -811,6 +811,11 @@ class HomeScreen extends StatelessWidget {
                 ]),
               ),
               const SizedBox(height: 18),
+              Text(
+                GoVehicleStrings(Localizations.localeOf(context).languageCode).text('choose_service'),
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFF102A56)),
+              ),
+              const SizedBox(height: 12),
               Row(children: [
                 Expanded(child: _CustomerServiceCard(
                   title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_ride'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_subtitle'),
@@ -861,9 +866,10 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 22),
             ] else
               const SizedBox(height: 18),
-            Text(isAdmin ? 'Admin tools' : isDriver ? 'Partner services' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('choose_service'),
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
+            if (isAdmin || isDriver)
+              Text(isAdmin ? 'Admin tools' : 'Partner services',
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            if (isAdmin || isDriver) const SizedBox(height: 12),
             if (!isDriver && !isAdmin) ...[
               _ServiceTile(icon: Icons.directions_car_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_ride'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_subtitle'), onTap: () => _open(context, 'Passenger ride')),
               _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_transport'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_subtitle'), onTap: () => _open(context, 'Goods transport')),
