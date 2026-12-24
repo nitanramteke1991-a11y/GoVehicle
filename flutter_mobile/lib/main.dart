@@ -918,7 +918,7 @@ class _CustomerServiceCard extends StatelessWidget {
     color: color.withValues(alpha: .09),
     borderRadius: BorderRadius.circular(20),
     child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(20), child: Container(
-      height: 142, padding: const EdgeInsets.all(13),
+      height: 154, padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: color.withValues(alpha: .35))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(height: 52, width: double.infinity, child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: color.withValues(alpha: .12), child: Icon(icon, color: color, size: 30))))),
