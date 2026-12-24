@@ -14,8 +14,10 @@ function isBookingPayable(booking) {\n  if (!booking || !['unpaid', 'created'].i
     if (!snap.exists) return json(res, 404, { error: 'Booking not found.' });
     const booking = snap.data();
     if (booking.customerId !== user.uid) return json(res, 403, { error: 'You cannot pay for this booking.' });
-    if (booking.status !== 'pending') return json(res, 409, { error: 'Only pending bookings can be paid.' });
-    if (booking.paymentStatus === 'paid') return json(res, 409, { error: 'This booking is already paid.' });
+    if (!isBookingPayable(booking)) {
+      if (booking.paymentStatus === 'paid') return json(res, 409, { error: 'This booking is already paid.' });
+      return json(res, 409, { error: 'This booking is not eligible for payment.' });
+    }
     const order = await createOrder({ bookingId, booking, db });
     await ref.update({
       paymentRequired: true,
