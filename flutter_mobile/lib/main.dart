@@ -881,11 +881,11 @@ class HomeScreen extends StatelessWidget {
               _ServiceTile(icon: Icons.verified_user_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('vehicle_documents'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_partner_profile')),
               _ServiceTile(icon: Icons.local_shipping_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('register_goods_vehicle'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicle_intro'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoodsVehicleRegistrationScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
             ] else ...[
-              _ServiceTile(icon: Icons.dashboard_rounded, title: 'Dashboard & bookings', subtitle: 'View platform bookings and status', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
-              _ServiceTile(icon: Icons.people_alt_rounded, title: 'Driver approvals', subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1, onLanguageChanged: onLanguageChanged)))),
-              _ServiceTile(icon: Icons.payments_rounded, title: 'Fare rate settings', subtitle: 'Admin कडून वाहननिहाय भाडेदर बदला', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 3, onLanguageChanged: onLanguageChanged)))),
-              _ServiceTile(icon: Icons.sos_rounded, title: 'SOS अलर्ट', subtitle: 'आपत्कालीन मदतीचे अलर्ट त्वरित तपासा', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 4, onLanguageChanged: onLanguageChanged)))),
-              const _ServiceTile(icon: Icons.analytics_rounded, title: 'Reports', subtitle: 'Daily operational summaries — next phase'),
+              _ServiceTile(icon: Icons.dashboard_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('platform_overview'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.people_alt_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_approvals'), subtitle: 'Review and approve partner applications', onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 1, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.payments_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('fare_rates'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('fare_rates'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 3, onLanguageChanged: onLanguageChanged)))),
+              _ServiceTile(icon: Icons.sos_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('sos_alerts'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('emergency_sos_alert'), onTap: user == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AdminDashboardScreen(user: user!, initialTab: 4, onLanguageChanged: onLanguageChanged)))),
+              const _ServiceTile(icon: Icons.analytics_rounded, title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('reports'), subtitle: 'Daily operational summaries — next phase'),
             ],
             const SizedBox(height: 18),
             const Text('GoVehicle • Maharashtra', style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
@@ -1876,8 +1876,8 @@ class AdminDashboardScreen extends StatelessWidget {
             Tab(icon: const Icon(Icons.receipt_long_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings')),
             Tab(icon: const Icon(Icons.verified_user_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_approvals')),
             Tab(icon: const Icon(Icons.local_shipping_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicles')),
-            const Tab(icon: Icon(Icons.payments_rounded), text: 'भाडेदर'),
-            const Tab(icon: Icon(Icons.sos_rounded), text: 'SOS अलर्ट'),
+            Tab(icon: const Icon(Icons.payments_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('fare_rates')),
+            Tab(icon: const Icon(Icons.sos_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('sos_alerts')),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -2010,13 +2010,13 @@ class _AdminSosAlertsTab extends StatelessWidget {
       await alert.reference.update(update);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(status == 'resolved' ? 'SOS अलर्ट निकाली काढला.' : 'SOS अलर्ट स्वीकारला.')),
+          SnackBar(content: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text(status == 'resolved' ? 'resolve_alert' : 'acknowledge'))),
         );
       }
     } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('SOS स्थिती बदलता आली नाही: $error')),
+          SnackBar(content: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('action_failed')}: $error')),
         );
       }
     }
@@ -2032,7 +2032,7 @@ class _AdminSosAlertsTab extends StatelessWidget {
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(child: Text('SOS अलर्ट लोड झाले नाहीत: ${snapshot.error}'));
+          return Center(child: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_error')}: ${snapshot.error}'));
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -2048,8 +2048,8 @@ class _AdminSosAlertsTab extends StatelessWidget {
             Card(
               child: ListTile(
                 leading: const Icon(Icons.warning_amber_rounded, color: Colors.red),
-                title: const Text('आपत्कालीन SOS अलर्ट'),
-                subtitle: Text('एकूण ${alerts.length} • प्रलंबित ${openCount}'),
+                title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('emergency_sos_alert')),
+                subtitle: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('total_bookings')}: ${alerts.length} • ${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pending')}: ${openCount}'),
               ),
             ),
             for (final alert in alerts)
@@ -2065,7 +2065,7 @@ class _AdminSosAlertsTab extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              alert.data()['contactName']?.toString() ?? 'आपत्कालीन संपर्क',
+                              alert.data()['contactName']?.toString() ?? GoVehicleStrings(Localizations.localeOf(context).languageCode).text('emergency_sos_alert'),
                               style: const TextStyle(fontWeight: FontWeight.w800),
                             ),
                           ),
@@ -2073,9 +2073,9 @@ class _AdminSosAlertsTab extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      SelectableText('मोबाईल: ${alert.data()['contactPhone'] ?? 'उपलब्ध नाही'}'),
-                      Text('वापरकर्ता: ${alert.data()['userRole'] ?? 'customer'}'),
-                      Text('खाते UID: ${alert.data()['ownerUid'] ?? '-'}'),
+                      SelectableText('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('phone')}: ${alert.data()['contactPhone'] ?? '—'}'),
+                      Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('user')}: ${alert.data()['userRole'] ?? 'customer'}'),
+                      Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('owner_uid')}: ${alert.data()['ownerUid'] ?? '-'}'),
                       if (alert.data()['status'] != 'resolved') ...[
                         const SizedBox(height: 10),
                         Wrap(
@@ -2084,11 +2084,11 @@ class _AdminSosAlertsTab extends StatelessWidget {
                             if (alert.data()['status'] == 'open')
                               OutlinedButton(
                                 onPressed: () => _setStatus(context, alert, 'acknowledged'),
-                                child: const Text('स्वीकारा'),
+                                child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('acknowledge')),
                               ),
                             FilledButton(
                               onPressed: () => _setStatus(context, alert, 'resolved'),
-                              child: const Text('निराकरण झाले'),
+                              child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('resolve_alert')),
                             ),
                           ],
                         ),
@@ -2112,7 +2112,7 @@ class _AdminBookingsTab extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('bookings').orderBy('createdAt', descending: true).limit(100).snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.hasError) return Center(child: Text('बुकिंग लोड झाली नाही: ${snapshot.error}'));
+        if (snapshot.hasError) return Center(child: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_error')}: ${snapshot.error}'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
         final pending = docs.where((d) => d.data()['status'] == 'pending').length;
@@ -2130,12 +2130,12 @@ class _AdminBookingsTab extends StatelessWidget {
             const SizedBox(height: 16),
             for (final doc in docs)
               Card(child: ListTile(
-                title: Text('${doc.data()['pickup'] ?? 'Pickup'} → ${doc.data()['drop'] ?? 'Drop'}'),
-                subtitle: Text('${doc.data()['serviceType'] ?? 'ride'} • ${doc.data()['vehicle'] ?? 'Vehicle'} • ${doc.data()['status'] ?? 'unknown'} • Payment: ${doc.data()['paymentStatus'] ?? 'unpaid'}'),
+                title: Text('${doc.data()['pickup'] ?? GoVehicleStrings(Localizations.localeOf(context).languageCode).text('pickup')} → ${doc.data()['drop'] ?? GoVehicleStrings(Localizations.localeOf(context).languageCode).text('drop')}'),
+                subtitle: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text(doc.data()['serviceType']?.toString() ?? 'ride')} • ${doc.data()['vehicle'] ?? GoVehicleStrings(Localizations.localeOf(context).languageCode).text('vehicle')} • ${GoVehicleStrings(Localizations.localeOf(context).languageCode).text(doc.data()['status']?.toString() ?? 'unknown')} • ${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('payment')}: ${GoVehicleStrings(Localizations.localeOf(context).languageCode).text(doc.data()['paymentStatus']?.toString() ?? 'unpaid')}'),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   final booking = doc.data();
-                  String value(String key, [String fallback = 'उपलब्ध नाही']) {
+                  String value(String key, [String fallback = '—']) {
                     final raw = booking[key];
                     if (raw == null || raw.toString().trim().isEmpty) return fallback;
                     return raw.toString();
@@ -2151,26 +2151,26 @@ class _AdminBookingsTab extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _AdminBookingDetailRow(label: 'Booking ID', value: doc.id, selectable: true),
-                              _AdminBookingDetailRow(label: 'स्थिती', value: value('status')),
-                              _AdminBookingDetailRow(label: 'सेवा', value: value('serviceType', 'ride')),
-                              _AdminBookingDetailRow(label: 'वाहन', value: value('vehicle')),
-                              _AdminBookingDetailRow(label: 'तारीख', value: value('date')),
-                              _AdminBookingDetailRow(label: 'वेळ', value: value('time')),
-                              _AdminBookingDetailRow(label: 'अंदाजे भाडे', value: value('estimatedFare', '₹—')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('booking_id'), value: doc.id, selectable: true),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('booking_status'), value: value('status')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('service'), value: value('serviceType', 'ride')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('vehicle'), value: value('vehicle')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('date'), value: value('date')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('time'), value: value('time')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('estimated_fare'), value: value('estimatedFare', '₹—')),
                               const Divider(),
-                              _AdminBookingDetailRow(label: 'पेमेंट स्थिती', value: value('paymentStatus', 'unpaid')),
-                              _AdminBookingDetailRow(label: 'पेमेंट आवश्यक', value: value('paymentRequired').toString()),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('payment_status'), value: value('paymentStatus', 'unpaid')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('payment_required'), value: value('paymentRequired').toString()),
                               _AdminBookingDetailRow(label: 'Razorpay Order ID', value: value('razorpayOrderId'), selectable: true),
                               _AdminBookingDetailRow(label: 'Payment ID', value: value('razorpayPaymentId', value('paymentId')), selectable: true),
                               const Divider(),
-                              _AdminBookingDetailRow(label: 'ग्राहक Gmail', value: value('customerEmail')),
-                              _AdminBookingDetailRow(label: 'Customer UID', value: value('customerId'), selectable: true),
-                              _AdminBookingDetailRow(label: 'Driver Gmail', value: value('driverEmail')),
-                              _AdminBookingDetailRow(label: 'Driver UID', value: value('assignedDriverId'), selectable: true),
-                              _AdminBookingDetailRow(label: 'स्वीकारण्याची वेळ', value: value('acceptedAt')),
-                              _AdminBookingDetailRow(label: 'प्रवास सुरू', value: value('startedAt')),
-                              _AdminBookingDetailRow(label: 'प्रवास पूर्ण', value: value('completedAt')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('customer_email'), value: value('customerEmail')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('customer_uid'), value: value('customerId'), selectable: true),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_email'), value: value('driverEmail')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_uid'), value: value('assignedDriverId'), selectable: true),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('accepted_at'), value: value('acceptedAt')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_started'), value: value('startedAt')),
+                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_completed'), value: value('completedAt')),
                             ],
                           ),
                         ),
@@ -2178,7 +2178,7 @@ class _AdminBookingsTab extends StatelessWidget {
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(dialogContext),
-                          child: const Text('बंद करा'),
+                          child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('close')),
                         ),
                       ],
                     ),
@@ -2265,7 +2265,7 @@ class _DriverApprovalsTab extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('driverApplications').where('status', isEqualTo: 'pending').snapshots(),
       builder: (context, snapshot) {
-        if (snapshot.hasError) return Center(child: Text('अर्ज लोड झाले नाहीत: ${snapshot.error}'));
+        if (snapshot.hasError) return Center(child: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_error')}: ${snapshot.error}'));
         if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
         final docs = snapshot.data!.docs;
         if (docs.isEmpty) return Center(child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('no_driver_applications')));
@@ -2335,12 +2335,12 @@ class _GoodsVehicleApprovalsTab extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${d['vehicleType'] ?? 'Goods vehicle'} • ${d['registration'] ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                  Text('मालक UID: ${d['ownerUid'] ?? ''}'),
-                  Text('क्षमता: ${d['capacityKg'] ?? '-'} kg'),
+                  Text('${d['vehicleType'] ?? GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods')} • ${d['registration'] ?? ''}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('owner_uid')}: ${d['ownerUid'] ?? ''}'),
+                  Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('capacity')}: ${d['capacityKg'] ?? '-'} kg'),
                   const SizedBox(height: 12),
                   Row(children: [
-                    Expanded(child: OutlinedButton(onPressed: () => review(false), child: const Text('Reject'))),
+                    Expanded(child: OutlinedButton(onPressed: () => review(false), child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('reject')))),
                     const SizedBox(width: 10),
                     Expanded(child: FilledButton(onPressed: () => review(true), child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('approve_vehicle')))),
                   ]),
