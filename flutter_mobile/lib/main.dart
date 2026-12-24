@@ -757,33 +757,93 @@ class HomeScreen extends StatelessWidget {
                     style: const TextStyle(color: Colors.white, fontSize: 13)),
               ]),
             ),
-            const SizedBox(height: 18),
-            if (!isDriver && !isAdmin) SizedBox(
-              height: 126,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: const [
-                  _HomeImageTile(
-                    title: 'Passenger rides',
-                    subtitle: 'Comfortable city travel',
-                    imageUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=700&q=80',
-                  ),
-                  SizedBox(width: 12),
-                  _HomeImageTile(
-                    title: 'Goods transport',
-                    subtitle: 'Move goods with ease',
-                    imageUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=700&q=80',
-                  ),
-                  SizedBox(width: 12),
-                  _HomeImageTile(
-                    title: 'Outstation trips',
-                    subtitle: 'Plan your next journey',
-                    imageUrl: 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=700&q=80',
-                  ),
-                ],
+            if (!isDriver && !isAdmin) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [BoxShadow(color: const Color(0xFF173B73).withValues(alpha: .08), blurRadius: 18, offset: const Offset(0, 7))],
+                ),
+                child: Column(children: [
+                  Row(children: [
+                    const Icon(Icons.location_on_rounded, color: Color(0xFF1769E8), size: 25),
+                    const SizedBox(width: 10),
+                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('कुठून जायचे?', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF102A56))),
+                      Text('उदा. पुणे / नागपूर', style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
+                    ])),
+                    Container(width: 1, height: 38, color: const Color(0xFFE4EAF4)),
+                    const SizedBox(width: 12),
+                    const Icon(Icons.location_on_rounded, color: Color(0xFFE4485D), size: 25),
+                    const SizedBox(width: 8),
+                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('कुठे जायचे?', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF102A56))),
+                      Text('उदा. मुंबई / चंद्रपूर', style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
+                    ])),
+                    const Icon(Icons.calendar_month_rounded, color: Color(0xFF1769E8), size: 25),
+                  ]),
+                  const SizedBox(height: 14),
+                  SizedBox(width: double.infinity, child: FilledButton.icon(
+                    onPressed: () => _open(context, 'Passenger ride'),
+                    icon: const Icon(Icons.search_rounded),
+                    label: const Text('गाड्या शोधा', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1769E8), padding: const EdgeInsets.symmetric(vertical: 15), shape: const StadiumBorder()),
+                  )),
+                ]),
               ),
-            ),
-            const SizedBox(height: 22),
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(child: _CustomerServiceCard(
+                  title: 'प्रवासी वाहतूक', subtitle: 'Car • SUV • Traveller • Bus',
+                  icon: Icons.directions_car_filled_rounded, color: const Color(0xFF1684E8),
+                  onTap: () => _open(context, 'Passenger ride'),
+                )),
+                const SizedBox(width: 12),
+                Expanded(child: _CustomerServiceCard(
+                  title: 'मालवाहतूक', subtitle: 'Pickup • Tempo • Truck',
+                  icon: Icons.local_shipping_rounded, color: const Color(0xFFF07816),
+                  onTap: () => _open(context, 'Goods transport'),
+                )),
+              ]),
+              const SizedBox(height: 20),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: const [
+                Text('⚡ झटपट सेवा', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF102A56))),
+                Text('सर्व सेवा पहा →', style: TextStyle(color: Color(0xFF1769E8), fontWeight: FontWeight.w800)),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                _QuickService(icon: Icons.place_rounded, label: 'लोकल\nबुकिंग', onTap: () => _open(context, 'Passenger ride')),
+                _QuickService(icon: Icons.flight_takeoff_rounded, label: 'आउटस्टेशन\nबुकिंग', onTap: () => _open(context, 'Passenger ride')),
+                _QuickService(icon: Icons.sync_alt_rounded, label: 'राउंड\nट्रिप', onTap: () => _open(context, 'Passenger ride')),
+                _QuickService(icon: Icons.route_rounded, label: 'वन वे\nट्रिप', onTap: () => _open(context, 'Passenger ride')),
+                _QuickService(icon: Icons.local_shipping_rounded, label: 'वाहन ट्रक\nकरा', onTap: () => _open(context, 'Goods transport')),
+              ]),
+              const SizedBox(height: 20),
+              const Text('⭐ लोकप्रिय वाहने', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF102A56))),
+              const SizedBox(height: 10),
+              SizedBox(height: 102, child: ListView(scrollDirection: Axis.horizontal, children: const [
+                _PopularVehicle(icon: Icons.directions_car_rounded, title: 'Sedan'),
+                _PopularVehicle(icon: Icons.directions_car_filled_rounded, title: 'SUV'),
+                _PopularVehicle(icon: Icons.airport_shuttle_rounded, title: 'Traveller'),
+                _PopularVehicle(icon: Icons.directions_bus_rounded, title: 'Bus'),
+                _PopularVehicle(icon: Icons.local_shipping_rounded, title: 'Pickup'),
+                _PopularVehicle(icon: Icons.fire_truck_rounded, title: 'Truck'),
+              ])),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+                decoration: BoxDecoration(color: const Color(0xFFE8F2FF), borderRadius: BorderRadius.circular(18)),
+                child: const Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+                  _TrustFeature(icon: Icons.verified_user_rounded, title: 'सुरक्षित', subtitle: 'बुकिंग'),
+                  _TrustFeature(icon: Icons.support_agent_rounded, title: '24×7 सपोर्ट', subtitle: 'आम्ही सेवेत'),
+                  _TrustFeature(icon: Icons.location_searching_rounded, title: 'लाईव्ह ट्रॅकिंग', subtitle: 'प्रवासावर लक्ष'),
+                ]),
+              ),
+              const SizedBox(height: 22),
+            ] else
+              const SizedBox(height: 18),
             Text(isAdmin ? 'Admin tools' : isDriver ? 'Partner services' : GoVehicleStrings(Localizations.localeOf(context).languageCode).text('choose_service'),
                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
@@ -828,6 +888,76 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CustomerServiceCard extends StatelessWidget {
+  const _CustomerServiceCard({required this.title, required this.subtitle, required this.icon, required this.color, required this.onTap});
+  final String title, subtitle;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Expanded(child: Material(
+    color: color.withValues(alpha: .09),
+    borderRadius: BorderRadius.circular(20),
+    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(20), child: Container(
+      height: 142, padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: color.withValues(alpha: .35))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: color, size: 32),
+        const Spacer(),
+        Text(title, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3),
+        Text(subtitle, maxLines: 2, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF344054))),
+        const SizedBox(height: 5),
+        Text('बुक करा →', style: TextStyle(color: color, fontWeight: FontWeight.w900)),
+      ]),
+    )),
+  ));
+}
+
+class _QuickService extends StatelessWidget {
+  const _QuickService({required this.icon, required this.label, required this.onTap});
+  final IconData icon; final String label; final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Expanded(child: Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 3),
+    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(14), child: Container(
+      height: 76, padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDCE6F5))),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, color: const Color(0xFF1769E8), size: 24),
+        const SizedBox(height: 3),
+        Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, height: 1.1, fontWeight: FontWeight.w800, color: Color(0xFF102A56))),
+      ]),
+    )),
+  ));
+}
+
+class _PopularVehicle extends StatelessWidget {
+  const _PopularVehicle({required this.icon, required this.title});
+  final IconData icon; final String title;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 82, margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFDCE6F5))),
+    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(icon, size: 34, color: const Color(0xFF1769E8)),
+      const SizedBox(height: 6),
+      Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+    ]),
+  );
+}
+
+class _TrustFeature extends StatelessWidget {
+  const _TrustFeature({required this.icon, required this.title, required this.subtitle});
+  final IconData icon; final String title, subtitle;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Icon(icon, color: const Color(0xFF1769E8), size: 23),
+    Text(title, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF102A56))),
+    Text(subtitle, style: const TextStyle(fontSize: 9, color: Color(0xFF667085))),
+  ]);
 }
 
 class _HomeImageTile extends StatelessWidget {
