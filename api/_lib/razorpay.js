@@ -113,6 +113,31 @@ async function fetchCapturedPayment(paymentId, expectedOrderId, expectedAmount) 
   return payment;
 }
 
+async function fetchCapturedPaymentForBooking(paymentId, bookingId, expectedAmount) {
+  if (typeof paymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(paymentId) ||
+      typeof bookingId !== 'string' || !bookingId) {
+    throw Object.assign(new Error('Valid Razorpay payment ID and booking ID are required.'), { status: 400 });
+  }
+  const { keyId, keySecret } = getRazorpayCredentials();
+  const auth = { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') };
+  const paymentResponse = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), { headers: auth });
+  const payment = await paymentResponse.json().catch(() => ({}));
+  if (!paymentResponse.ok || !payment.id || !payment.order_id) {
+    throw Object.assign(new Error('Razorpay payment could not be retrieved.'), { status: 502 });
+  }
+  if (payment.status !== 'captured' || payment.currency !== 'INR' ||
+      !paymentMatchesOrderAmount(payment, expectedAmount)) {
+    throw Object.assign(new Error('Captured payment amount or status does not match this booking.'), { status: 409 });
+  }
+  const orderResponse = await fetch('https://api.razorpay.com/v1/orders/' + encodeURIComponent(payment.order_id), { headers: auth });
+  const order = await orderResponse.json().catch(() => ({}));
+  if (!orderResponse.ok || order.id !== payment.order_id ||
+      order.notes?.bookingId !== bookingId || order.notes?.platform !== 'GoVehicle') {
+    throw Object.assign(new Error('Razorpay order notes do not match this GoVehicle booking.'), { status: 409 });
+  }
+  return payment;
+}
+
 async function fetchCapturedPaymentForOrder(orderId, expectedAmount) {
   const { keyId, keySecret } = getRazorpayCredentials();
   const response = await fetch('https://api.razorpay.com/v1/orders/' + encodeURIComponent(orderId) + '/payments', {
@@ -148,4 +173,4 @@ function verifyWebhookSignature(rawBody, signature, secret) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, fetchCapturedPaymentForOrder, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
+module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, fetchCapturedPaymentForOrder, fetchCapturedPaymentForBooking, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
