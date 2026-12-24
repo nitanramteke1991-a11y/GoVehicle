@@ -55,3 +55,16 @@ test('accepts customer-paid Razorpay fee and GST only when they exactly explain 
   assert.equal(paymentMatchesOrderAmount({ amount: 103896, fee: 2030 }, 101500), false);
   assert.equal(paymentMatchesOrderAmount({ amount: 103896, fee: 2030, tax: 365 }, 101500), false);
 });
+
+test('server exposes authenticated captured-payment reconciliation for existing bookings', () => {
+  const server = fs.readFileSync(path.join(__dirname,'..','server.js'),'utf8');
+  const route = fs.readFileSync(path.join(__dirname,'..','api','payments','reconcile-captured.js'),'utf8');
+  const app = fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+  assert.match(server,/\/api\/payments\/reconcile-captured/);
+  assert.match(route,/authenticate\(req\)/);
+  assert.match(route,/booking\.customerId !== user\.uid/);
+  assert.match(route,/fetchCapturedPaymentForOrder/);
+  assert.match(route,/paymentStatus:\s*'paid'/);
+  assert.match(app,/data-reconcile-payment/);
+  assert.match(app,/\/api\/payments\/reconcile-captured/);
+});
