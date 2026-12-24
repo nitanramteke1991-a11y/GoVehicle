@@ -747,14 +747,31 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (!isAdmin && !isDriver) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF8A00),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: const Text('MAHARASHTRA • RIDE & GOODS', style: TextStyle(
+                      color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6,
+                    )),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Text(isAdmin ? 'Platform overview' : isDriver ? 'Your next trip starts here' : 'GoVehicle • Book • Ride • Transport',
-                    style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                    style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                Text(isAdmin ? 'Manage GoVehicle' : isDriver ? 'Drive. Earn. Grow.' : 'प्रवास असो किंवा मालवाहतूक...',
+                Text(isAdmin ? 'Manage GoVehicle' : isDriver ? 'Drive. Earn. Grow.' : 'प्रवास असो वा मालवाहतूक,',
                     style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.15, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 18),
-                Text(isAdmin ? 'Bookings • Partners • Payments' : isDriver ? 'Passenger rides • Goods • Outstation' : 'GoVehicle आहे तुमच्या सेवेत!',
-                    style: const TextStyle(color: Colors.white, fontSize: 13)),
+                if (!isAdmin && !isDriver)
+                  const Text('GoVehicle आहे तुमच्या सेवेत!', style: TextStyle(
+                    color: Colors.white, fontSize: 22, height: 1.15, fontWeight: FontWeight.w900,
+                  )),
+                const SizedBox(height: 14),
+                Text(isAdmin ? 'Bookings • Partners • Payments' : isDriver ? 'Passenger rides • Goods • Outstation' : 'प्रवासी गाड्या • मालवाहू वाहने • सुरक्षित बुकिंग',
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
               ]),
             ),
             if (!isDriver && !isAdmin) ...[
