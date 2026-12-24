@@ -189,9 +189,10 @@ class PaymentApi {
   }
 
 
-  Future<void> reconcileCapturedPayment(String bookingId) async {
+  Future<void> reconcileCapturedPayment(String bookingId, String paymentId) async {
     if (bookingId.trim().isEmpty) throw ArgumentError.value(bookingId, 'bookingId');
-    final payload = await _post('/api/payments/reconcile-captured', {'bookingId': bookingId});
+    if (paymentId.trim().isEmpty) throw ArgumentError.value(paymentId, 'paymentId');
+    final payload = await _post('/api/payments/reconcile-captured', {'bookingId': bookingId, 'paymentId': paymentId.trim()});
     if (payload['verified'] != true || payload['bookingId'] != bookingId) {
       throw const PaymentApiException('आधीच्या पेमेंटची पडताळणी पूर्ण झाली नाही.');
     }
