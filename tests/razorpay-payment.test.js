@@ -63,7 +63,7 @@ test('server exposes authenticated captured-payment reconciliation for existing 
   assert.match(server,/\/api\/payments\/reconcile-captured/);
   assert.match(route,/authenticate\(req\)/);
   assert.match(route,/booking\.customerId !== user\.uid/);
-  assert.match(route,/fetchCapturedPaymentForOrder/);
+  assert.match(route,/fetchCapturedPaymentForBooking/);
   assert.match(route,/paymentStatus:\s*'paid'/);
   assert.match(app,/data-reconcile-payment/);
   assert.match(app,/\/api\/payments\/reconcile-captured/);
@@ -76,6 +76,6 @@ test('reconciliation verifies a supplied captured payment by its Razorpay order 
   assert.match(route,/paymentId/);
   assert.match(route,/fetchCapturedPaymentForBooking/);
   assert.match(helper,/payment\.order_id/);
-  assert.match(helper,/notes\.bookingId/);
-  assert.match(helper,/notes\.platform/);
+  assert.match(helper,/notes\?\.bookingId/);
+  assert.match(helper,/notes\?\.platform/);
 });
