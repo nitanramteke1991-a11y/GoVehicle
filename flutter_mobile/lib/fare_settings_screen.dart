@@ -205,7 +205,7 @@ class _FareSettingsScreenState extends State<FareSettingsScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text(s.text('fare_settings_intro'),
+        Text(s.text('fare_settings_intro'),
           style: TextStyle(fontSize: 14)),
         const SizedBox(height: 16),
         for (final service in _vehicles.keys) ...[
