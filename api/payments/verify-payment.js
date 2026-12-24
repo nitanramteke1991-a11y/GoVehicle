@@ -30,7 +30,7 @@ module.exports = async function handler(req, res) {
       if (booking.paymentStatus === 'paid') return;
       if (booking.paymentStatus !== 'created') throw Object.assign(new Error('Booking is not awaiting payment.'), { status: 409 });
       transaction.update(ref, {
-        paymentStatus: 'paid', status: 'pending', razorpayPaymentId: paymentId,
+        paymentStatus: 'paid', razorpayPaymentId: paymentId,
         razorpaySignatureVerified: true, paidAt: admin.firestore.FieldValue.serverTimestamp(),
         paymentUpdatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
