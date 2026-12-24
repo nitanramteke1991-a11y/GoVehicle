@@ -222,7 +222,10 @@ void main() {
   testWidgets('customer can open passenger ride booking in default Marathi', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
-    await tester.tap(find.text('प्रवासी प्रवास'));
+    final passengerCard = find.text('प्रवासी प्रवास');
+    await tester.ensureVisible(passengerCard);
+    await tester.pumpAndSettle();
+    await tester.tap(passengerCard, warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.text('प्रवासी गाडी बुक करा'), findsOneWidget);
     expect(find.text('गाडी कुठून घ्यायची?'), findsOneWidget);
