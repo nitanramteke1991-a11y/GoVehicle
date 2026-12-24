@@ -9,6 +9,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const API_HANDLERS = {
   '/api/payments/create-order': require('./api/payments/create-order.js'),
   '/api/payments/verify-payment': require('./api/payments/verify-payment.js'),
+  '/api/payments/reconcile-captured': require('./api/payments/reconcile-captured.js'),
   '/api/webhooks/razorpay': require('./api/webhooks/razorpay.js')
 };
 const STATIC_TYPES = {
@@ -51,9 +52,8 @@ async function readRawBody(req) {
 async function readJsonBody(req) {
   const rawBody = await readRawBody(req);
   if (!rawBody.length) return {};
-  try {
-    return JSON.parse(rawBody.toString('utf8'));
-  } catch (_) {
+  try { return JSON.parse(rawBody.toString('utf8')); }
+  catch (_) {
     const error = new Error('Request body must contain valid JSON.');
     error.status = 400;
     throw error;
@@ -63,8 +63,8 @@ async function readJsonBody(req) {
 function resolveStaticFile(pathname) {
   let decoded;
   try { decoded = decodeURIComponent(pathname); } catch (_) { return null; }
-  if (decoded.includes('\0') || decoded.includes('\\')) return null;
-  const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+  if (decoded.includes('\\0') || decoded.includes('\\\\')) return null;
+  const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\\/+/, '');
   const segments = relative.split('/');
   if (segments.some(segment => !segment || segment.startsWith('.'))) return null;
   if (['api', 'tests', 'node_modules'].includes(segments[0]) || relative === 'server.js') return null;
@@ -82,8 +82,7 @@ async function handleRequest(req, res) {
     res.end('ok');
     return;
   }
-
-  const handler = API_HANDLERS[url.pathname.replace(/\/$/, '')];
+  const handler = API_HANDLERS[url.pathname.replace(/\\/$/, '')];
   if (url.pathname.startsWith('/api/')) {
     if (!handler) {
       res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -103,9 +102,8 @@ async function handleRequest(req, res) {
         return;
       }
       req.rawBody = await readRawBody(req);
-      try {
-        req.body = req.rawBody.length ? JSON.parse(req.rawBody.toString('utf8')) : {};
-      } catch (_) {
+      try { req.body = req.rawBody.length ? JSON.parse(req.rawBody.toString('utf8')) : {}; }
+      catch (_) {
         const error = new Error('Request body must contain valid JSON.');
         error.status = 400;
         throw error;
@@ -120,13 +118,11 @@ async function handleRequest(req, res) {
     }
     return;
   }
-
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { allow: 'GET, HEAD' });
     res.end();
     return;
   }
-
   const file = resolveStaticFile(url.pathname);
   if (!file) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
