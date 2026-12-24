@@ -2,7 +2,7 @@
 
 const { json, getAdmin, authenticate, createOrder } = require('../_lib/razorpay');
 
-module.exports = async function handler(req, res) {
+function isBookingPayable(booking) {\n  if (!booking || !['unpaid', 'created'].includes(booking.paymentStatus || 'unpaid')) return false;\n  if (booking.paymentStatus === 'paid') return false;\n  if (booking.status === 'pending') return true;\n  // Trips can finish before the payment callback is received. Keep completed\n  // trips payable only when this booking was explicitly marked payment-required.\n  return booking.status === 'completed' && booking.paymentRequired === true;\n}\n\nasync function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
   try {
     const user = await authenticate(req);
@@ -40,3 +40,4 @@ module.exports = async function handler(req, res) {
     return json(res, error.status || 500, { error: error.status ? error.message : 'Payment service is not configured or temporarily unavailable.' });
   }
 };
+\n\nmodule.exports = handler;\nmodule.exports.isBookingPayable = isBookingPayable;\n
