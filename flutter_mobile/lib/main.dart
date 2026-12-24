@@ -813,13 +813,13 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 18),
               Row(children: [
                 Expanded(child: _CustomerServiceCard(
-                  title: 'प्रवासी वाहतूक', subtitle: 'Car • SUV • Traveller • Bus',
+                  title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_ride'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger_subtitle'),
                   icon: Icons.directions_car_filled_rounded, imageUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=600&q=80', color: const Color(0xFF1684E8),
                   onTap: () => _open(context, 'Passenger ride'),
                 )),
                 const SizedBox(width: 12),
                 Expanded(child: _CustomerServiceCard(
-                  title: 'मालवाहतूक', subtitle: 'Pickup • Tempo • Truck',
+                  title: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_transport'), subtitle: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_subtitle'),
                   icon: Icons.local_shipping_rounded, imageUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=600&q=80', color: const Color(0xFFF07816),
                   onTap: () => _open(context, 'Goods transport'),
                 )),
