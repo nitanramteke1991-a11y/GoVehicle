@@ -92,5 +92,5 @@ test('completed payment-required bookings remain payable until payment is captur
 
 test('Checkout verification must not reset a completed trip back to pending', () => {
   const route = fs.readFileSync(path.join(__dirname,'..','api','payments','verify-payment.js'),'utf8');
-  assert.doesNotMatch(route,/paymentStatus:\s*'paid',[\\s\\S]{0,100}status:\s*'pending'/);
+  assert.doesNotMatch(route,/status:\s*'pending'/);
 });
