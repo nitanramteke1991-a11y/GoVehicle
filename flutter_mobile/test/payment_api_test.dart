@@ -147,4 +147,44 @@ void main() {
     );
   });
 
+
+  test('reconciles an already captured Razorpay payment for the owned booking', () async {
+    late http.Request captured;
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'firebase-id-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({
+          'verified': true,
+          'bookingId': 'booking_123',
+          'paymentId': 'pay_captured_123',
+        }), 200);
+      }),
+    );
+
+    await api.reconcileCapturedPayment('booking_123');
+
+    expect(captured.method, 'POST');
+    expect(captured.url.toString(), 'https://payments.example.test/api/payments/reconcile-captured');
+    expect(captured.headers['authorization'], 'Bearer firebase-id-token');
+    expect(jsonDecode(captured.body), {'bookingId': 'booking_123'});
+  });
+
+  test('rejects reconciliation responses that do not confirm the requested booking', () async {
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'firebase-id-token',
+      client: MockClient((_) async => http.Response(jsonEncode({
+        'verified': true,
+        'bookingId': 'another_booking',
+      }), 200)),
+    );
+
+    await expectLater(
+      api.reconcileCapturedPayment('booking_123'),
+      throwsA(isA<PaymentApiException>()),
+    );
+  });
+
 }
