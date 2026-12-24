@@ -31,7 +31,9 @@ void main() {
       'booking_id', 'booking_status', 'service', 'vehicle', 'date', 'time',
       'estimated_fare', 'payment_status', 'payment_required', 'customer_email',
       'customer_uid', 'driver_email', 'driver_uid', 'trip_started', 'trip_completed',
-      'close', 'owner_uid', 'capacity', 'reject', 'loading_error',
+      'close', 'owner_uid', 'capacity', 'reject', 'loading_error', 'fare_validation', 'fee_validation', 'fare_saved', 'fare_save_failed',
+      'fare_settings_intro', 'passenger_vehicles', 'settings_version', 'no_sos_alerts',
+      'phone', 'user', 'accepted_at',
       'approve_driver', 'approve_vehicle', 'reject', 'goods_vehicle_intro',
       'vehicle_type', 'vehicle_registration', 'load_capacity', 'my_goods_vehicles',
     ];
