@@ -27,11 +27,18 @@ module.exports = async function handler(req, res) {
       const booking = snap.data();
       if (booking.customerId !== user.uid) throw Object.assign(new Error('You cannot verify this booking.'), { status: 403 });
       if (booking.razorpayOrderId !== orderId) throw Object.assign(new Error('Payment order does not match this booking.'), { status: 409 });
-      if (booking.paymentStatus === 'paid') return;
+      if (booking.paymentStatus === 'paid') {
+        if (booking.razorpayPaymentId && booking.razorpayPaymentId !== paymentId) {
+          throw Object.assign(new Error('A different payment is already recorded.'), { status: 409 });
+        }
+        return;
+      }
       if (booking.paymentStatus !== 'created') throw Object.assign(new Error('Booking is not awaiting payment.'), { status: 409 });
       transaction.update(ref, {
-        paymentStatus: 'paid', status: 'pending', razorpayPaymentId: paymentId,
-        razorpaySignatureVerified: true, paidAt: admin.firestore.FieldValue.serverTimestamp(),
+        paymentStatus: 'paid',
+        razorpayPaymentId: paymentId,
+        razorpaySignatureVerified: true,
+        paidAt: admin.firestore.FieldValue.serverTimestamp(),
         paymentUpdatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
     });
