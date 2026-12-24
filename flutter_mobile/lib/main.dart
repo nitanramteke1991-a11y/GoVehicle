@@ -913,7 +913,7 @@ class _CustomerServiceCard extends StatelessWidget {
         Text('बुक करा →', style: TextStyle(color: color, fontWeight: FontWeight.w900)),
       ]),
     )),
-  ));
+  );
 }
 
 class _QuickService extends StatelessWidget {
