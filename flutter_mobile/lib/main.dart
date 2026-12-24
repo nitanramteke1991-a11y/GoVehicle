@@ -2133,6 +2133,57 @@ class _AdminBookingsTab extends StatelessWidget {
                 title: Text('${doc.data()['pickup'] ?? 'Pickup'} → ${doc.data()['drop'] ?? 'Drop'}'),
                 subtitle: Text('${doc.data()['serviceType'] ?? 'ride'} • ${doc.data()['vehicle'] ?? 'Vehicle'} • ${doc.data()['status'] ?? 'unknown'} • Payment: ${doc.data()['paymentStatus'] ?? 'unpaid'}'),
                 trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  final booking = doc.data();
+                  String value(String key, [String fallback = 'उपलब्ध नाही']) {
+                    final raw = booking[key];
+                    if (raw == null || raw.toString().trim().isEmpty) return fallback;
+                    return raw.toString();
+                  }
+                  showDialog<void>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text('${booking['pickup'] ?? 'Pickup'} → ${booking['drop'] ?? 'Drop'}'),
+                      content: SizedBox(
+                        width: double.maxFinite,
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _AdminBookingDetailRow(label: 'Booking ID', value: doc.id, selectable: true),
+                              _AdminBookingDetailRow(label: 'स्थिती', value: value('status')),
+                              _AdminBookingDetailRow(label: 'सेवा', value: value('serviceType', 'ride')),
+                              _AdminBookingDetailRow(label: 'वाहन', value: value('vehicle')),
+                              _AdminBookingDetailRow(label: 'तारीख', value: value('date')),
+                              _AdminBookingDetailRow(label: 'वेळ', value: value('time')),
+                              _AdminBookingDetailRow(label: 'अंदाजे भाडे', value: value('estimatedFare', '₹—')),
+                              const Divider(),
+                              _AdminBookingDetailRow(label: 'पेमेंट स्थिती', value: value('paymentStatus', 'unpaid')),
+                              _AdminBookingDetailRow(label: 'पेमेंट आवश्यक', value: value('paymentRequired').toString()),
+                              _AdminBookingDetailRow(label: 'Razorpay Order ID', value: value('razorpayOrderId'), selectable: true),
+                              _AdminBookingDetailRow(label: 'Payment ID', value: value('razorpayPaymentId', value('paymentId')), selectable: true),
+                              const Divider(),
+                              _AdminBookingDetailRow(label: 'ग्राहक Gmail', value: value('customerEmail')),
+                              _AdminBookingDetailRow(label: 'Customer UID', value: value('customerId'), selectable: true),
+                              _AdminBookingDetailRow(label: 'Driver Gmail', value: value('driverEmail')),
+                              _AdminBookingDetailRow(label: 'Driver UID', value: value('assignedDriverId'), selectable: true),
+                              _AdminBookingDetailRow(label: 'स्वीकारण्याची वेळ', value: value('acceptedAt')),
+                              _AdminBookingDetailRow(label: 'प्रवास सुरू', value: value('startedAt')),
+                              _AdminBookingDetailRow(label: 'प्रवास पूर्ण', value: value('completedAt')),
+                            ],
+                          ),
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('बंद करा'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               )),
             if (docs.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('no_bookings_yet'), textAlign: TextAlign.center)),
           ],
@@ -2140,6 +2191,37 @@ class _AdminBookingsTab extends StatelessWidget {
       },
     );
   }
+}
+
+
+class _AdminBookingDetailRow extends StatelessWidget {
+  const _AdminBookingDetailRow({
+    required this.label,
+    required this.value,
+    this.selectable = false,
+  });
+
+  final String label;
+  final String value;
+  final bool selectable;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 4, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 6,
+          child: selectable
+              ? SelectableText(value, textAlign: TextAlign.end)
+              : Text(value, textAlign: TextAlign.end),
+        ),
+      ],
+    ),
+  );
 }
 
 class _DriverApprovalsTab extends StatelessWidget {
