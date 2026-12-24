@@ -79,3 +79,18 @@ test('reconciliation verifies a supplied captured payment by its Razorpay order 
   assert.match(helper,/notes\?\.bookingId/);
   assert.match(helper,/notes\?\.platform/);
 });
+
+
+test('completed payment-required bookings remain payable until payment is captured', () => {
+  const { isBookingPayable } = require('../api/payments/create-order.js');
+  assert.equal(isBookingPayable({ status: 'completed', paymentRequired: true, paymentStatus: 'unpaid' }), true);
+  assert.equal(isBookingPayable({ status: 'completed', paymentRequired: true, paymentStatus: 'created' }), true);
+  assert.equal(isBookingPayable({ status: 'completed', paymentRequired: true, paymentStatus: 'paid' }), false);
+  assert.equal(isBookingPayable({ status: 'cancelled', paymentRequired: true, paymentStatus: 'unpaid' }), false);
+  assert.equal(isBookingPayable({ status: 'completed', paymentRequired: false, paymentStatus: 'unpaid' }), false);
+});
+
+test('Checkout verification must not reset a completed trip back to pending', () => {
+  const route = fs.readFileSync(path.join(__dirname,'..','api','payments','verify-payment.js'),'utf8');
+  assert.doesNotMatch(route,/paymentStatus:\s*'paid',[\\s\\S]{0,100}status:\s*'pending'/);
+});
