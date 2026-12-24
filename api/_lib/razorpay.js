@@ -21,7 +21,7 @@ function getAdmin() {
 
 async function authenticate(req) {
   const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer\s+(.+)$/i);
+  const match = header.match(/^Bearer\\s+(.+)$/i);
   if (!match) {
     const error = new Error('Authentication required.');
     error.status = 401;
@@ -34,7 +34,7 @@ async function authenticate(req) {
 function getRazorpayCredentials() {
   const keyId = process.env.RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
-  if (!keyId || !keySecret) throw new Error('Razorpay test credentials are not configured in Cloud Run.');
+  if (!keyId || !keySecret) throw new Error('Razorpay credentials are not configured in the payment service environment.');
   return { keyId, keySecret };
 }
 
@@ -49,7 +49,8 @@ async function getFareQuote(db, booking) {
     tripType: booking.tripType || 'local',
     tripPlan: booking.tripPlan || 'one_way',
     bookingMode: booking.bookingMode || 'now',
-    goodsDetails: booking.goodsDetails || {}
+    goodsDetails: booking.goodsDetails || {},
+    waitingMinutes: booking.waitingMinutes
   }, settings);
   return { quote, settingsVersion: quote.settingsVersion };
 }
@@ -90,15 +91,59 @@ async function createOrder({ bookingId, booking, db }) {
   };
 }
 
+function paymentMatchesOrderAmount(payment, expectedAmount) {
+  if (!payment || !Number.isSafeInteger(expectedAmount) || expectedAmount < 1) return false;
+  if (payment.amount === expectedAmount) return true;
+  const fee = payment.fee;
+  const tax = payment.tax;
+  return Number.isSafeInteger(fee) && fee >= 0 &&
+    Number.isSafeInteger(tax) && tax >= 0 &&
+    payment.amount === expectedAmount + fee + tax;
+}
+
 async function fetchCapturedPayment(paymentId, expectedOrderId, expectedAmount) {
   const { keyId, keySecret } = getRazorpayCredentials();
-  const response = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), { headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') } });
+  const response = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), {
+    headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') }
+  });
   const payment = await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error('Razorpay payment status could not be confirmed.'), { status: 502 });
-  if (payment.order_id !== expectedOrderId || payment.amount !== expectedAmount || payment.currency !== 'INR') throw Object.assign(new Error('Payment details do not match the booking.'), { status: 400 });
-  if (payment.status !== 'captured') throw Object.assign(new Error('Payment is not captured yet. Please wait for confirmation.'), { status: 409 });
+  if (payment.order_id !== expectedOrderId ||
+      !paymentMatchesOrderAmount(payment, expectedAmount) ||
+      payment.currency !== 'INR') {
+    throw Object.assign(new Error('Payment details do not match the booking.'), { status: 400 });
+  }
+  if (payment.status !== 'captured') {
+    throw Object.assign(new Error('Payment is not captured yet. Please wait for confirmation.'), { status: 409 });
+  }
   return payment;
 }
+
+async function fetchCapturedPaymentForBooking(paymentId, bookingId, expectedAmount) {
+  if (typeof paymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(paymentId) ||
+      typeof bookingId !== 'string' || !bookingId) {
+    throw Object.assign(new Error('Valid Razorpay payment ID and booking ID are required.'), { status: 400 });
+  }
+  const { keyId, keySecret } = getRazorpayCredentials();
+  const auth = { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') };
+  const paymentResponse = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), { headers: auth });
+  const payment = await paymentResponse.json().catch(() => ({}));
+  if (!paymentResponse.ok || !payment.id || !payment.order_id) {
+    throw Object.assign(new Error('Razorpay payment could not be retrieved.'), { status: 502 });
+  }
+  if (payment.status !== 'captured' || payment.currency !== 'INR' ||
+      !paymentMatchesOrderAmount(payment, expectedAmount)) {
+    throw Object.assign(new Error('Captured payment amount or status does not match this booking.'), { status: 409 });
+  }
+  const orderResponse = await fetch('https://api.razorpay.com/v1/orders/' + encodeURIComponent(payment.order_id), { headers: auth });
+  const order = await orderResponse.json().catch(() => ({}));
+  if (!orderResponse.ok || order.id !== payment.order_id ||
+      order.notes?.bookingId !== bookingId || order.notes?.platform !== 'GoVehicle') {
+    throw Object.assign(new Error('Razorpay order notes do not match this GoVehicle booking.'), { status: 409 });
+  }
+  return payment;
+}
+
 function verifyCheckoutSignature(orderId, paymentId, signature, secret) {
   if (![orderId, paymentId, signature, secret].every(value => typeof value === 'string' && value.length)) return false;
   const expected = crypto.createHmac('sha256', secret).update(orderId + '|' + paymentId).digest();
@@ -114,4 +159,8 @@ function verifyWebhookSignature(rawBody, signature, secret) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, verifyCheckoutSignature, verifyWebhookSignature };
+module.exports = {
+  json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder,
+  fetchCapturedPayment, fetchCapturedPaymentForBooking, paymentMatchesOrderAmount,
+  verifyCheckoutSignature, verifyWebhookSignature
+};
