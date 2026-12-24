@@ -1,6 +1,7 @@
 name: GoVehicle Flutter APKs
 # Build three Firebase-enabled Flutter Android flavors and publish direct APK downloads.
 # Release runs publish three standalone APK assets (Customer, Driver, Admin).
+# CI signing key is generated on a fresh runner before Gradle signing.
 
 on:
   workflow_dispatch:
