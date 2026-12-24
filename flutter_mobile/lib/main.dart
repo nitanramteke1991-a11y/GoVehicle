@@ -797,13 +797,13 @@ class HomeScreen extends StatelessWidget {
               Row(children: [
                 Expanded(child: _CustomerServiceCard(
                   title: 'प्रवासी वाहतूक', subtitle: 'Car • SUV • Traveller • Bus',
-                  icon: Icons.directions_car_filled_rounded, color: const Color(0xFF1684E8),
+                  icon: Icons.directions_car_filled_rounded, imageUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=600&q=80', color: const Color(0xFF1684E8),
                   onTap: () => _open(context, 'Passenger ride'),
                 )),
                 const SizedBox(width: 12),
                 Expanded(child: _CustomerServiceCard(
                   title: 'मालवाहतूक', subtitle: 'Pickup • Tempo • Truck',
-                  icon: Icons.local_shipping_rounded, color: const Color(0xFFF07816),
+                  icon: Icons.local_shipping_rounded, imageUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=600&q=80', color: const Color(0xFFF07816),
                   onTap: () => _open(context, 'Goods transport'),
                 )),
               ]),
@@ -824,12 +824,12 @@ class HomeScreen extends StatelessWidget {
               const Text('⭐ लोकप्रिय वाहने', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF102A56))),
               const SizedBox(height: 10),
               SizedBox(height: 102, child: ListView(scrollDirection: Axis.horizontal, children: const [
-                _PopularVehicle(icon: Icons.directions_car_rounded, title: 'Sedan'),
-                _PopularVehicle(icon: Icons.directions_car_filled_rounded, title: 'SUV'),
-                _PopularVehicle(icon: Icons.airport_shuttle_rounded, title: 'Traveller'),
-                _PopularVehicle(icon: Icons.directions_bus_rounded, title: 'Bus'),
-                _PopularVehicle(icon: Icons.local_shipping_rounded, title: 'Pickup'),
-                _PopularVehicle(icon: Icons.fire_truck_rounded, title: 'Truck'),
+                _PopularVehicle(icon: Icons.directions_car_rounded, title: 'Sedan', imageUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?w=300&q=75'),
+                _PopularVehicle(icon: Icons.directions_car_filled_rounded, title: 'SUV', imageUrl: 'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?w=300&q=75'),
+                _PopularVehicle(icon: Icons.airport_shuttle_rounded, title: 'Traveller', imageUrl: 'https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=300&q=75'),
+                _PopularVehicle(icon: Icons.directions_bus_rounded, title: 'Bus', imageUrl: 'https://images.unsplash.com/photo-1570125909232-eb263c188f7e?w=300&q=75'),
+                _PopularVehicle(icon: Icons.local_shipping_rounded, title: 'Pickup', imageUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=300&q=75'),
+                _PopularVehicle(icon: Icons.fire_truck_rounded, title: 'Truck', imageUrl: 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=300&q=75'),
               ])),
               const SizedBox(height: 14),
               Container(
@@ -891,20 +891,20 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _CustomerServiceCard extends StatelessWidget {
-  const _CustomerServiceCard({required this.title, required this.subtitle, required this.icon, required this.color, required this.onTap});
-  final String title, subtitle;
+  const _CustomerServiceCard({required this.title, required this.subtitle, required this.icon, required this.imageUrl, required this.color, required this.onTap});
+  final String title, subtitle, imageUrl;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Expanded(child: Material(
+  Widget build(BuildContext context) => Material(
     color: color.withValues(alpha: .09),
     borderRadius: BorderRadius.circular(20),
     child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(20), child: Container(
       height: 142, padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: color.withValues(alpha: .35))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: color, size: 32),
+        ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(height: 52, width: double.infinity, child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: color.withValues(alpha: .12), child: Icon(icon, color: color, size: 30))))),
         const Spacer(),
         Text(title, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w900)),
         const SizedBox(height: 3),
@@ -935,14 +935,14 @@ class _QuickService extends StatelessWidget {
 }
 
 class _PopularVehicle extends StatelessWidget {
-  const _PopularVehicle({required this.icon, required this.title});
-  final IconData icon; final String title;
+  const _PopularVehicle({required this.icon, required this.title, required this.imageUrl});
+  final IconData icon; final String title, imageUrl;
   @override
   Widget build(BuildContext context) => Container(
     width: 82, margin: const EdgeInsets.only(right: 8), padding: const EdgeInsets.all(8),
     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFDCE6F5))),
     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(icon, size: 34, color: const Color(0xFF1769E8)),
+      ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(height: 43, width: double.infinity, child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Icon(icon, size: 34, color: const Color(0xFF1769E8))))),
       const SizedBox(height: 6),
       Text(title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
     ]),
