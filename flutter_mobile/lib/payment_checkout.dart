@@ -160,7 +160,34 @@ class _ReconcileCapturedPaymentButtonState extends State<ReconcileCapturedPaymen
       onPressed: checking ? null : () async {
         setState(() => checking = true);
         try {
-          await PaymentApi().reconcileCapturedPayment(widget.bookingId);
+          final controller = TextEditingController();
+          final paymentId = await showDialog<String>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('आधीचे पेमेंट तपासा'),
+              content: TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Razorpay Payment ID',
+                  hintText: 'pay_...',
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('रद्द करा'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+                  child: const Text('पडताळणी करा'),
+                ),
+              ],
+            ),
+          );
+          controller.dispose();
+          if (paymentId == null || paymentId.isEmpty) return;
+          await PaymentApi().reconcileCapturedPayment(widget.bookingId, paymentId);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('आधीचे पेमेंट यशस्वीरीत्या पडताळले. बुकिंगची स्थिती अपडेट झाली आहे.')),
