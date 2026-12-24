@@ -137,3 +137,49 @@ class _PayForBookingButtonState extends State<PayForBookingButton> {
     );
   }
 }
+
+
+class ReconcileCapturedPaymentButton extends StatefulWidget {
+  const ReconcileCapturedPaymentButton({
+    super.key,
+    required this.bookingId,
+  });
+
+  final String bookingId;
+
+  @override
+  State<ReconcileCapturedPaymentButton> createState() => _ReconcileCapturedPaymentButtonState();
+}
+
+class _ReconcileCapturedPaymentButtonState extends State<ReconcileCapturedPaymentButton> {
+  bool checking = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: checking ? null : () async {
+        setState(() => checking = true);
+        try {
+          await PaymentApi().reconcileCapturedPayment(widget.bookingId);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('आधीचे पेमेंट यशस्वीरीत्या पडताळले. बुकिंगची स्थिती अपडेट झाली आहे.')),
+            );
+          }
+        } catch (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('पेमेंट पडताळता आले नाही: $error')),
+            );
+          }
+        } finally {
+          if (mounted) setState(() => checking = false);
+        }
+      },
+      icon: checking
+          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.verified_user_outlined),
+      label: Text(checking ? 'पेमेंट तपासत आहे...' : 'आधीचे पेमेंट तपासा'),
+    );
+  }
+}
