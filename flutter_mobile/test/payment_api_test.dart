@@ -168,7 +168,7 @@ void main() {
     expect(captured.method, 'POST');
     expect(captured.url.toString(), 'https://payments.example.test/api/payments/reconcile-captured');
     expect(captured.headers['authorization'], 'Bearer firebase-id-token');
-    expect(jsonDecode(captured.body), {'bookingId': 'booking_123'});
+    expect(jsonDecode(captured.body), {'bookingId': 'booking_123', 'paymentId': 'pay_captured_123'});
   });
 
   test('rejects reconciliation responses that do not confirm the requested booking', () async {
@@ -182,7 +182,7 @@ void main() {
     );
 
     await expectLater(
-      api.reconcileCapturedPayment('booking_123'),
+      api.reconcileCapturedPayment('booking_123', 'pay_captured_123'),
       throwsA(isA<PaymentApiException>()),
     );
   });
