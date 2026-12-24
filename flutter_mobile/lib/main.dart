@@ -1576,6 +1576,16 @@ class MyBookingsScreen extends StatelessWidget {
                       Align(alignment: Alignment.centerRight, child: PayForBookingButton(user: user, bookingId: doc.id)),
                     if (status == 'pending' &&
                         booking['paymentRequired'] == true &&
+                        ['created', 'unpaid'].contains(booking['paymentStatus']) &&
+                        booking['razorpayOrderId'] is String &&
+                        (booking['razorpayOrderId'] as String).isNotEmpty &&
+                        booking['paymentAmountPaise'] is num)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: ReconcileCapturedPaymentButton(bookingId: doc.id),
+                      ),
+                    if (status == 'pending' &&
+                        booking['paymentRequired'] == true &&
                         booking['paymentStatus'] == 'unpaid' &&
                         booking['assignedDriverId'] == null)
                       Align(
