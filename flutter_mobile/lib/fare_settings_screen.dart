@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'app_strings.dart';
 
 class FareSettingsScreen extends StatefulWidget {
   const FareSettingsScreen({super.key});
@@ -93,7 +94,7 @@ class _FareSettingsScreenState extends State<FareSettingsScreen> {
         _controller('fees::$field', fees[field] ?? 0);
       }
     } catch (error) {
-      _error = 'भाडेदर लोड झाले नाहीत: $error';
+      _error = '${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('loading_error')}: $error';
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -114,7 +115,7 @@ class _FareSettingsScreenState extends State<FareSettingsScreen> {
           final value = _number(key);
           if (value == null) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('सर्व भाडेदर शून्य किंवा त्यापेक्षा जास्त वैध संख्या भरा.')),
+              const SnackBar(content: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('fare_validation')}')),
             );
             return;
           }
@@ -127,7 +128,7 @@ class _FareSettingsScreenState extends State<FareSettingsScreen> {
           ? 'multipliers::$field' : 'fees::$field');
       if (value == null || ((field == 'outstation' || field == 'roundTrip') && value == 0)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('गुणक शून्यापेक्षा जास्त आणि शुल्क वैध भरा.')),
+          const SnackBar(content: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('fee_validation')}')),
         );
         return;
       }
@@ -165,13 +166,13 @@ class _FareSettingsScreenState extends State<FareSettingsScreen> {
       _version++;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('भाडेदर यशस्वीरीत्या सेव्ह झाले. आवृत्ती $_version')),
+          SnackBar(content: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('fare_saved')} $_version')),
         );
       }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('भाडेदर सेव्ह झाले नाहीत: $error')),
+          SnackBar(content: Text('${GoVehicleStrings(Localizations.localeOf(context).languageCode).text('fare_save_failed')}: $error')),
         );
       }
     } finally {
@@ -198,16 +199,17 @@ class _FareSettingsScreenState extends State<FareSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = GoVehicleStrings(Localizations.localeOf(context).languageCode);
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!));
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('प्रत्येक वाहनाचे Base Fare, प्रति किलोमीटर दर आणि Minimum Fare सेट करा. बदल फक्त Admin करू शकतो.',
+        const Text(s.text('fare_settings_intro'),
           style: TextStyle(fontSize: 14)),
         const SizedBox(height: 16),
         for (final service in _vehicles.keys) ...[
-          Text(service == 'ride' ? 'प्रवासी वाहने' : 'मालवाहू वाहने',
+          Text(service == 'ride' ? s.text('passenger_vehicles') : s.text('goods_vehicles'),
             style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           for (final vehicle in _vehicles[service]!) Card(
@@ -217,38 +219,38 @@ class _FareSettingsScreenState extends State<FareSettingsScreen> {
                 Text(vehicle, style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 Row(children: [
-                  _rateField(service, vehicle, 'baseFare', 'Base'),
+                  _rateField(service, vehicle, 'baseFare', s.text('base_fare')),
                   const SizedBox(width: 8),
-                  _rateField(service, vehicle, 'perKm', 'प्रति km'),
+                  _rateField(service, vehicle, 'perKm', s.text('per_km')),
                   const SizedBox(width: 8),
-                  _rateField(service, vehicle, 'minimumFare', 'किमान'),
+                  _rateField(service, vehicle, 'minimumFare', s.text('minimum_fare')),
                 ]),
               ]),
             ),
           ),
           const SizedBox(height: 12),
         ],
-        Text('अतिरिक्त गुणक व शुल्क', style: Theme.of(context).textTheme.titleLarge),
+        Text(s.text('extra_multipliers_fees'), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 10),
-        _numberField('multipliers::outstation', 'Outstation गुणक', suffix: '×'),
+        _numberField('multipliers::outstation', s.text('outstation_multiplier'), suffix: '×'),
         const SizedBox(height: 10),
-        _numberField('multipliers::roundTrip', 'Round Trip गुणक', suffix: '×'),
+        _numberField('multipliers::roundTrip', s.text('round_trip_multiplier'), suffix: '×'),
         const SizedBox(height: 10),
-        _numberField('fees::scheduled', 'Scheduled Booking शुल्क'),
+        _numberField('fees::scheduled', s.text('scheduled_booking_fee')),
         const SizedBox(height: 10),
-        _numberField('fees::loading', 'Loading मदत शुल्क'),
+        _numberField('fees::loading', s.text('loading_fee')),
         const SizedBox(height: 10),
-        _numberField('fees::unloading', 'Unloading मदत शुल्क'),
+        _numberField('fees::unloading', s.text('unloading_fee')),
         const SizedBox(height: 18),
         FilledButton.icon(
           onPressed: _saving ? null : _save,
           icon: _saving
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.save_rounded),
-          label: Text(_saving ? 'सेव्ह होत आहे...' : 'भाडेदर सेव्ह करा'),
+          label: Text(_saving ? s.text('saving') : s.text('save_fare_rates')),
         ),
         const SizedBox(height: 12),
-        Text('Settings आवृत्ती: $_version', textAlign: TextAlign.center,
+        Text('${s.text('settings_version')}: $_version', textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.grey)),
       ],
     );
