@@ -112,6 +112,27 @@ async function fetchCapturedPayment(paymentId, expectedOrderId, expectedAmount) 
   if (payment.status !== 'captured') throw Object.assign(new Error('Payment is not captured yet. Please wait for confirmation.'), { status: 409 });
   return payment;
 }
+
+async function fetchCapturedPaymentForOrder(orderId, expectedAmount) {
+  const { keyId, keySecret } = getRazorpayCredentials();
+  const response = await fetch('https://api.razorpay.com/v1/orders/' + encodeURIComponent(orderId) + '/payments', {
+    headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !Array.isArray(result.items)) {
+    throw Object.assign(new Error('Razorpay order payments could not be retrieved.'), { status: 502 });
+  }
+  const captured = result.items.filter(payment =>
+    payment && payment.status === 'captured' && payment.order_id === orderId &&
+    typeof payment.id === 'string' && payment.currency === 'INR' &&
+    paymentMatchesOrderAmount(payment, expectedAmount)
+  );
+  if (captured.length !== 1) {
+    throw Object.assign(new Error(captured.length ? 'More than one captured payment matches this booking. Support review is required.' : 'No captured payment matching this booking was found.'), { status: 409 });
+  }
+  return captured[0];
+}
+
 function verifyCheckoutSignature(orderId, paymentId, signature, secret) {
   if (![orderId, paymentId, signature, secret].every(value => typeof value === 'string' && value.length)) return false;
   const expected = crypto.createHmac('sha256', secret).update(orderId + '|' + paymentId).digest();
@@ -127,4 +148,4 @@ function verifyWebhookSignature(rawBody, signature, secret) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
+module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, fetchCapturedPaymentForOrder, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
