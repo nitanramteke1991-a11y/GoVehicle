@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature } = require('../api/_lib/razorpay.js');
+const { paymentMatchesOrderAmount, fetchCapturedPayment, fetchCapturedPaymentForOrder, verifyCheckoutSignature, verifyWebhookSignature } = require('../api/_lib/razorpay.js');
 test('accepts a valid Razorpay Checkout HMAC signature', () => {
   const secret='test_secret', orderId='order_test_123', paymentId='pay_test_123';
   const signature=crypto.createHmac('sha256',secret).update(orderId+'|'+paymentId).digest('hex');
@@ -74,10 +74,9 @@ test('reconciliation verifies a supplied captured payment by its Razorpay order 
   const route = fs.readFileSync(path.join(__dirname,'..','api','payments','reconcile-captured.js'),'utf8');
   const helper = fs.readFileSync(path.join(__dirname,'..','api','_lib','razorpay.js'),'utf8');
   assert.match(route,/paymentId/);
-  assert.match(route,/fetchCapturedPaymentForBooking/);
+  assert.match(route,/fetchCapturedPayment\(paymentId, booking\.razorpayOrderId, booking\.paymentAmountPaise\)/);
   assert.match(helper,/payment\.order_id/);
-  assert.match(helper,/notes\?\.bookingId/);
-  assert.match(helper,/notes\?\.platform/);
+  assert.match(helper,/order\.amount === expectedAmount/);
 });
 
 
@@ -93,4 +92,78 @@ test('completed payment-required bookings remain payable until payment is captur
 test('Checkout verification must not reset a completed trip back to pending', () => {
   const route = fs.readFileSync(path.join(__dirname,'..','api','payments','verify-payment.js'),'utf8');
   assert.doesNotMatch(route,/status:\s*'pending'/);
+});
+
+
+test('verifies captured customer-fee payments against the original Razorpay order amount', async () => {
+  const previousFetch = global.fetch;
+  const previousKeyId = process.env.RAZORPAY_KEY_ID;
+  const previousKeySecret = process.env.RAZORPAY_KEY_SECRET;
+  process.env.RAZORPAY_KEY_ID = 'rzp_test_key';
+  process.env.RAZORPAY_KEY_SECRET = 'test_secret';
+  global.fetch = async (url) => {
+    if (String(url).endsWith('/payments/pay_fee_123')) {
+      return { ok: true, json: async () => ({
+        id: 'pay_fee_123', order_id: 'order_fee_123', status: 'captured',
+        amount: 103896, currency: 'INR'
+      }) };
+    }
+    if (String(url).endsWith('/orders/order_fee_123')) {
+      return { ok: true, json: async () => ({
+        id: 'order_fee_123', amount: 101500, currency: 'INR'
+      }) };
+    }
+    throw new Error('Unexpected Razorpay URL: ' + url);
+  };
+  try {
+    const payment = await fetchCapturedPayment('pay_fee_123', 'order_fee_123', 101500);
+    assert.equal(payment.id, 'pay_fee_123');
+  } finally {
+    global.fetch = previousFetch;
+    if (previousKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+    else process.env.RAZORPAY_KEY_ID = previousKeyId;
+    if (previousKeySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+    else process.env.RAZORPAY_KEY_SECRET = previousKeySecret;
+  }
+});
+
+test('reconciliation searches the order payment list then verifies the canonical captured payment', async () => {
+  const previousFetch = global.fetch;
+  const previousKeyId = process.env.RAZORPAY_KEY_ID;
+  const previousKeySecret = process.env.RAZORPAY_KEY_SECRET;
+  process.env.RAZORPAY_KEY_ID = 'rzp_test_key';
+  process.env.RAZORPAY_KEY_SECRET = 'test_secret';
+  const requested = [];
+  global.fetch = async (url) => {
+    requested.push(String(url));
+    if (String(url).endsWith('/orders/order_fee_123/payments')) {
+      return { ok: true, json: async () => ({ items: [{
+        id: 'pay_fee_123', order_id: 'order_fee_123', status: 'captured',
+        amount: 103896, currency: 'INR'
+      }] }) };
+    }
+    if (String(url).endsWith('/payments/pay_fee_123')) {
+      return { ok: true, json: async () => ({
+        id: 'pay_fee_123', order_id: 'order_fee_123', status: 'captured',
+        amount: 103896, currency: 'INR'
+      }) };
+    }
+    if (String(url).endsWith('/orders/order_fee_123')) {
+      return { ok: true, json: async () => ({
+        id: 'order_fee_123', amount: 101500, currency: 'INR'
+      }) };
+    }
+    throw new Error('Unexpected Razorpay URL: ' + url);
+  };
+  try {
+    const payment = await fetchCapturedPaymentForOrder('order_fee_123', 101500);
+    assert.equal(payment.id, 'pay_fee_123');
+    assert.equal(requested.length, 3);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+    else process.env.RAZORPAY_KEY_ID = previousKeyId;
+    if (previousKeySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+    else process.env.RAZORPAY_KEY_SECRET = previousKeySecret;
+  }
 });
