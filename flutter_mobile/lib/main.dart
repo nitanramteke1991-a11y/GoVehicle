@@ -21,6 +21,7 @@ import 'fare_settings.dart';
 import 'sos_help.dart';
 import 'admin_push_notifications.dart';
 import 'trip_share.dart';
+import 'trip_status_message.dart';
 export 'trip_share.dart' show buildTripShareText;
 export 'sos_help.dart' show isValidEmergencyContact, sosAlertStatusLabel;
 
@@ -192,6 +193,7 @@ Map<String, dynamic> buildDriverStartTripUpdate({required Object at}) => {
 
 Map<String, dynamic> buildDriverCompleteTripUpdate({required Object at}) => {
   'status': 'completed',
+  'completedAt': at,
   'updatedAt': at,
 };
 
@@ -1859,6 +1861,8 @@ class MyBookingsScreen extends StatelessWidget {
                         },
                         child: const Text('Confirm goods received'),
                       ),
+                    if (customerTripStatusMessage(status) case final String statusMessage)
+                      Text(statusMessage, style: TextStyle(color: status == 'completed' ? const Color(0xFF15803D) : const Color(0xFF1570EF), fontWeight: status == 'completed' ? FontWeight.w600 : FontWeight.normal)),
                     if (status == 'accepted' && decision == 'confirmed')
                       const Text('ग्राहकाने Trip Start मंजूर केले. Driver सुरू करत आहे.', style: TextStyle(color: Color(0xFF1570EF))),
                     if (status == 'accepted' && decision == 'pending')
