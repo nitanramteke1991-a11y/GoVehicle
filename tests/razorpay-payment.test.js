@@ -76,7 +76,7 @@ test('reconciliation verifies a supplied captured payment against the booking st
   assert.match(route,/paymentId/);
   assert.match(route,/fetchCapturedPayment\(paymentId, booking\.razorpayOrderId, booking\.paymentAmountPaise\)/);
   assert.match(helper,/payment\.order_id/);
-  assert.match(helper,/order\\.amount !== expectedAmount/);
+  assert.match(helper,/order\.amount !== expectedAmount/);
 });
 
 
