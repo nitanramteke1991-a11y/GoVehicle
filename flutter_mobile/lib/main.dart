@@ -1729,10 +1729,12 @@ class MyBookingsScreen extends StatelessWidget {
                           final lng = (location?['lng'] as num?)?.toDouble();
                           final rawUpdatedAt = location?['updatedAt'];
                           final updatedAt = rawUpdatedAt is Timestamp ? rawUpdatedAt.toDate() : null;
+                          final accuracy = (location?['accuracy'] as num?)?.toDouble();
                           final point = lat != null && lng != null ? LatLng(lat, lng) : null;
                           return LiveTripTrackingCard(
                             driverLocation: point,
                             updatedAt: updatedAt,
+                            accuracyMeters: accuracy,
                           );
                         },
                       ),
