@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:govehicle/trip_status_message.dart';
+import 'package:govehicle_mobile/trip_status_message.dart';
 
 void main() {
   test('completed booking shows a completion confirmation, not a start message', () {
