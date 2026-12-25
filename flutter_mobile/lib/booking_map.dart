@@ -106,12 +106,14 @@ class LiveTripTrackingCard extends StatelessWidget {
     super.key,
     required this.driverLocation,
     required this.updatedAt,
+    this.accuracyMeters,
     this.now,
     this.staleAfter = const Duration(minutes: 2),
   });
 
   final LatLng? driverLocation;
   final DateTime? updatedAt;
+  final double? accuracyMeters;
   final DateTime? now;
   final Duration staleAfter;
 
@@ -171,6 +173,14 @@ class LiveTripTrackingCard extends StatelessWidget {
           'Live Location • Updated ${updatedAt!.toLocal().toString().substring(0, 16)}',
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
+        if (accuracyMeters != null && accuracyMeters!.isFinite && accuracyMeters! >= 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'GPS अचूकता: ±${accuracyMeters!.toStringAsFixed(1)} मीटर',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
+            ),
+          ),
       ],
     );
   }
