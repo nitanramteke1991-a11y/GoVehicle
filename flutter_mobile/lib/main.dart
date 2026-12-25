@@ -20,6 +20,7 @@ import 'driver_location_service.dart';
 import 'fare_settings.dart';
 import 'sos_help.dart';
 import 'admin_push_notifications.dart';
+import 'admin_booking_details.dart';
 import 'trip_share.dart';
 import 'trip_status_message.dart';
 export 'trip_share.dart' show buildTripShareText;
@@ -2150,6 +2151,19 @@ class _AdminSosAlertsTab extends StatelessWidget {
 class _AdminBookingsTab extends StatelessWidget {
   const _AdminBookingsTab();
 
+  Future<Map<String, Map<String, dynamic>?>> _loadProfiles(
+    Map<String, dynamic> booking,
+  ) async {
+    final db = FirebaseFirestore.instance;
+    final customerId = booking['customerId']?.toString() ?? '';
+    final driverId = booking['assignedDriverId']?.toString() ?? '';
+    final ids = <String>{if (customerId.isNotEmpty) customerId, if (driverId.isNotEmpty) driverId};
+    final snapshots = await Future.wait(ids.map((id) => db.collection('users').doc(id).get()));
+    return {
+      for (var i = 0; i < ids.length; i++) ids.elementAt(i): snapshots[i].data(),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -2178,44 +2192,50 @@ class _AdminBookingsTab extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () {
                   final booking = doc.data();
-                  String value(String key, [String fallback = '—']) {
-                    final raw = booking[key];
-                    if (raw == null || raw.toString().trim().isEmpty) return fallback;
-                    return raw.toString();
-                  }
                   showDialog<void>(
                     context: context,
                     builder: (dialogContext) => AlertDialog(
                       title: Text('${booking['pickup'] ?? 'Pickup'} → ${booking['drop'] ?? 'Drop'}'),
                       content: SizedBox(
-                        width: double.maxFinite,
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('booking_id'), value: doc.id, selectable: true),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('booking_status'), value: value('status')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('service'), value: value('serviceType', 'ride')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('vehicle'), value: value('vehicle')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('date'), value: value('date')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('time'), value: value('time')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('estimated_fare'), value: value('estimatedFare', '₹—')),
-                              const Divider(),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('payment_status'), value: value('paymentStatus', 'unpaid')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('payment_required'), value: value('paymentRequired').toString()),
-                              _AdminBookingDetailRow(label: 'Razorpay Order ID', value: value('razorpayOrderId'), selectable: true),
-                              _AdminBookingDetailRow(label: 'Payment ID', value: value('razorpayPaymentId', value('paymentId')), selectable: true),
-                              const Divider(),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('customer_email'), value: value('customerEmail')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('customer_uid'), value: value('customerId'), selectable: true),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_email'), value: value('driverEmail')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_uid'), value: value('assignedDriverId'), selectable: true),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('accepted_at'), value: value('acceptedAt')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_started'), value: value('startedAt')),
-                              _AdminBookingDetailRow(label: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('trip_completed'), value: value('completedAt')),
-                            ],
-                          ),
+                        width: 620,
+                        height: MediaQuery.sizeOf(dialogContext).height * 0.68,
+                        child: FutureBuilder<Map<String, Map<String, dynamic>?>>(
+                          future: _loadProfiles(booking),
+                          builder: (profileContext, profileSnapshot) {
+                            if (profileSnapshot.hasError) {
+                              return Center(child: Text('प्रोफाइल माहिती लोड झाली नाही: ${profileSnapshot.error}'));
+                            }
+                            if (!profileSnapshot.hasData) {
+                              return const Center(child: CircularProgressIndicator());
+                            }
+                            final profiles = profileSnapshot.data!;
+                            return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                              stream: FirebaseFirestore.instance.collection('bookingLocations').doc(doc.id).snapshots(),
+                              builder: (locationContext, locationSnapshot) {
+                                if (locationSnapshot.hasError) {
+                                  return Column(
+                                    children: [
+                                      Expanded(child: AdminBookingDetailsPanel(
+                                        bookingId: doc.id,
+                                        booking: booking,
+                                        customerProfile: profiles[booking['customerId']?.toString()],
+                                        driverProfile: profiles[booking['assignedDriverId']?.toString()],
+                                        gpsLocation: null,
+                                      )),
+                                      Text('GPS माहिती लोड झाली नाही: ${locationSnapshot.error}'),
+                                    ],
+                                  );
+                                }
+                                return AdminBookingDetailsPanel(
+                                  bookingId: doc.id,
+                                  booking: booking,
+                                  customerProfile: profiles[booking['customerId']?.toString()],
+                                  driverProfile: profiles[booking['assignedDriverId']?.toString()],
+                                  gpsLocation: locationSnapshot.data?.data(),
+                                );
+                              },
+                            );
+                          },
                         ),
                       ),
                       actions: [
@@ -2235,7 +2255,6 @@ class _AdminBookingsTab extends StatelessWidget {
     );
   }
 }
-
 
 class _AdminBookingDetailRow extends StatelessWidget {
   const _AdminBookingDetailRow({
