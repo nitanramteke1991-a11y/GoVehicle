@@ -2,6 +2,17 @@
 
 const { json, getAdmin, authenticate, getRazorpayCredentials, fetchCapturedPayment, verifyCheckoutSignature } = require('../_lib/razorpay');
 
+function isSameRecordedPayment(booking, paymentId) {
+  return Boolean(booking && booking.paymentStatus === 'paid' &&
+    typeof paymentId === 'string' && paymentId.length > 0 &&
+    booking.razorpayPaymentId === paymentId);
+}
+
+function isConflictingRecordedPayment(booking, paymentId) {
+  return Boolean(booking && booking.paymentStatus === 'paid' &&
+    !isSameRecordedPayment(booking, paymentId));
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
   try {
@@ -20,6 +31,9 @@ module.exports = async function handler(req, res) {
     const beforeData = before.data();
     if (beforeData.customerId !== user.uid) return json(res, 403, { error: 'You cannot verify this booking.' });
     if (beforeData.razorpayOrderId !== orderId) return json(res, 409, { error: 'Payment order does not match this booking.' });
+    if (isConflictingRecordedPayment(beforeData, paymentId)) {
+      return json(res, 409, { error: 'A different payment is already recorded for this booking.' });
+    }
     if (beforeData.paymentStatus !== 'paid') await fetchCapturedPayment(paymentId, orderId, beforeData.paymentAmountPaise);
     await db.runTransaction(async transaction => {
       const snap = await transaction.get(ref);
@@ -27,7 +41,10 @@ module.exports = async function handler(req, res) {
       const booking = snap.data();
       if (booking.customerId !== user.uid) throw Object.assign(new Error('You cannot verify this booking.'), { status: 403 });
       if (booking.razorpayOrderId !== orderId) throw Object.assign(new Error('Payment order does not match this booking.'), { status: 409 });
-      if (booking.paymentStatus === 'paid') return;
+      if (isConflictingRecordedPayment(booking, paymentId)) {
+        throw Object.assign(new Error('A different payment is already recorded for this booking.'), { status: 409 });
+      }
+      if (isSameRecordedPayment(booking, paymentId)) return;
       if (booking.paymentStatus !== 'created') throw Object.assign(new Error('Booking is not awaiting payment.'), { status: 409 });
       transaction.update(ref, {
         paymentStatus: 'paid', razorpayPaymentId: paymentId,
@@ -41,3 +58,6 @@ module.exports = async function handler(req, res) {
     return json(res, error.status || 500, { error: error.status ? error.message : 'Payment verification could not be completed.' });
   }
 };
+
+module.exports.isSameRecordedPayment = isSameRecordedPayment;
+module.exports.isConflictingRecordedPayment = isConflictingRecordedPayment;
