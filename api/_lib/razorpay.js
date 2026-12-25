@@ -185,4 +185,4 @@ function verifyWebhookSignature(rawBody, signature, secret) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, fetchCapturedPaymentForOrder, fetchCapturedPaymentForBooking, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
+module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, fetchCapturedPaymentForOrder, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
