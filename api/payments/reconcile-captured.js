@@ -1,6 +1,6 @@
 'use strict';
 
-const { json, getAdmin, authenticate, fetchCapturedPaymentForBooking } = require('../_lib/razorpay');
+const { json, getAdmin, authenticate, fetchCapturedPayment, fetchCapturedPaymentForOrder } = require('../_lib/razorpay');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
@@ -24,13 +24,16 @@ module.exports = async function handler(req, res) {
       return json(res, 409, { error: 'Booking is not eligible for payment reconciliation.' });
     }
 
-    const payment = await fetchCapturedPaymentForBooking(paymentId, bookingId, booking.paymentAmountPaise);
+    const payment = paymentId
+      ? await fetchCapturedPayment(paymentId, booking.razorpayOrderId, booking.paymentAmountPaise)
+      : await fetchCapturedPaymentForOrder(booking.razorpayOrderId, booking.paymentAmountPaise);
     await db.runTransaction(async transaction => {
       const snap = await transaction.get(bookingRef);
       if (!snap.exists) throw Object.assign(new Error('Booking not found.'), { status: 404 });
       const current = snap.data();
-      if (current.customerId !== user.uid || current.paymentAmountPaise !== booking.paymentAmountPaise ||
-          current.paymentCurrency !== payment.currency) {
+      if (current.customerId !== user.uid || current.razorpayOrderId !== payment.order_id ||
+          current.paymentAmountPaise !== booking.paymentAmountPaise ||
+          (current.paymentCurrency && current.paymentCurrency !== payment.currency)) {
         throw Object.assign(new Error('Payment does not match the booking.'), { status: 409 });
       }
       if (current.paymentStatus === 'paid') {
@@ -47,6 +50,7 @@ module.exports = async function handler(req, res) {
         paymentRequired: true,
         paymentStatus: 'paid',
         paymentProvider: 'razorpay',
+        paymentCurrency: payment.currency,
         razorpayOrderId: payment.order_id,
         razorpayPaymentId: payment.id,
         razorpayReconciled: true,
