@@ -165,10 +165,15 @@ class _PayForBookingButtonState extends State<PayForBookingButton> {
   Widget build(BuildContext context) {
     return FilledButton.icon(
       onPressed: paying ? null : () async {
+        // Keep the root navigator alive as the booking stream can remove this
+        // button immediately after the backend marks the payment as paid.
+        final rootNavigator = Navigator.of(context, rootNavigator: true);
         setState(() => paying = true);
         try {
           await RazorpayCheckout().pay(context: context, user: widget.user, bookingId: widget.bookingId);
-          if (mounted) await showPaymentSuccessDialog(context);
+          if (rootNavigator.mounted) {
+            await showPaymentSuccessDialog(rootNavigator.context);
+          }
         } catch (error) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -207,6 +212,7 @@ class _ReconcileCapturedPaymentButtonState extends State<ReconcileCapturedPaymen
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: checking ? null : () async {
+        final rootNavigator = Navigator.of(context, rootNavigator: true);
         setState(() => checking = true);
         try {
           final controller = TextEditingController();
@@ -237,7 +243,9 @@ class _ReconcileCapturedPaymentButtonState extends State<ReconcileCapturedPaymen
           controller.dispose();
           if (paymentId == null || paymentId.isEmpty) return;
           await PaymentApi().reconcileCapturedPayment(widget.bookingId, paymentId);
-          if (mounted) await showPaymentSuccessDialog(context);
+          if (rootNavigator.mounted) {
+            await showPaymentSuccessDialog(rootNavigator.context);
+          }
         } catch (error) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
