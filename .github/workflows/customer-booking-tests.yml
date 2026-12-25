@@ -1,7 +1,7 @@
 name: Customer booking tests
 on:
   push:
-    branches: [feature/admin-fare-pricing]
+    branches: [feature/admin-fare-pricing, flutter-v2-foundation]
   pull_request:
     branches: [main]
 concurrency:
