@@ -314,7 +314,7 @@ service cloud.firestore {
       allow create, update: if isDriver()
         && linkedBooking().assignedDriverId == request.auth.uid
         && linkedBooking().status == "started"
-        && request.resource.data.keys().hasOnly(["lat", "lng", "updatedAt"])
+        && request.resource.data.keys().hasOnly(["lat", "lng", "accuracy", "updatedAt"])
         && request.resource.data.keys().hasAll(["lat", "lng", "updatedAt"])
         && request.resource.data.lat is number
         && request.resource.data.lat >= -90
@@ -322,6 +322,10 @@ service cloud.firestore {
         && request.resource.data.lng is number
         && request.resource.data.lng >= -180
         && request.resource.data.lng <= 180
+        && (!request.resource.data.keys().hasAny(["accuracy"])
+            || (request.resource.data.accuracy is number
+                && request.resource.data.accuracy >= 0
+                && request.resource.data.accuracy <= 100))
         && request.resource.data.updatedAt == request.time;
 
       allow delete: if false;
