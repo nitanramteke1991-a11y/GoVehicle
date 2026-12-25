@@ -167,3 +167,14 @@ test('reconciliation searches the order payment list then verifies the canonical
     else process.env.RAZORPAY_KEY_SECRET = previousKeySecret;
   }
 });
+
+
+test('already-paid booking accepts only an exact replay of its recorded Razorpay payment', () => {
+  const { isSameRecordedPayment, isConflictingRecordedPayment } = require('../api/payments/verify-payment.js');
+  const recorded = { paymentStatus: 'paid', razorpayPaymentId: 'pay_original_123' };
+  assert.equal(isSameRecordedPayment(recorded, 'pay_original_123'), true);
+  assert.equal(isSameRecordedPayment(recorded, 'pay_other_456'), false);
+  assert.equal(isConflictingRecordedPayment(recorded, 'pay_other_456'), true);
+  assert.equal(isConflictingRecordedPayment(recorded, 'pay_original_123'), false);
+  assert.equal(isConflictingRecordedPayment({ paymentStatus: 'created' }, 'pay_original_123'), false);
+});
