@@ -734,33 +734,43 @@ class HomeScreen extends StatelessWidget {
           padding: EdgeInsets.zero,
           children: [
             if (!isAdmin && !isDriver)
-              SizedBox(
-                width: double.infinity,
-                height: 286 + MediaQuery.of(context).padding.top,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      'assets/govehicle_home_banner.png',
-                      fit: BoxFit.cover,
-                      alignment: Alignment.center,
-                      errorBuilder: (context, error, stackTrace) => const ColoredBox(
-                        color: Color(0xFF123B72),
-                        child: Center(child: Text('GoVehicle • Book • Ride • Transport', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
-                      ),
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x6607162F), Color(0x0007162F), Color(0x5507162F)],
-                          stops: [0, .48, 1],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  // Keep the full 1012x572 banner visible on every screen width.
+                  final topInset = MediaQuery.of(context).padding.top;
+                  final bannerHeight = constraints.maxWidth * 572 / 1012;
+                  return SizedBox(
+                    width: double.infinity,
+                    height: bannerHeight + topInset,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const ColoredBox(color: Color(0xFF123B72)),
+                        Padding(
+                          padding: EdgeInsets.only(top: topInset),
+                          child: Image.asset(
+                            'assets/govehicle_home_banner.png',
+                            fit: BoxFit.contain,
+                            alignment: Alignment.center,
+                            errorBuilder: (context, error, stackTrace) => const Center(
+                              child: Text('GoVehicle • Book • Ride • Transport', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                            ),
+                          ),
                         ),
-                      ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0x6607162F), Color(0x0007162F), Color(0x5507162F)],
+                              stops: [0, .48, 1],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               )
             else
               Container(
