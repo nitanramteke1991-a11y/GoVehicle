@@ -6,6 +6,45 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import 'payment_api.dart';
 
+/// Shows a clear, centered confirmation only after the backend verifies payment.
+Future<void> showPaymentSuccessDialog(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 68),
+          const SizedBox(height: 16),
+          const Text(
+            'पेमेंट यशस्वी झाले!',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'तुमचे पेमेंट सुरक्षितपणे प्राप्त झाले आहे.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'बुकिंगची माहिती My Bookings मध्ये पाहू शकता.',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('ठीक आहे'),
+        ),
+      ],
+    ),
+  );
+}
+
 class RazorpayCheckout {
   Future<void> pay({
     required BuildContext context,
@@ -129,11 +168,7 @@ class _PayForBookingButtonState extends State<PayForBookingButton> {
         setState(() => paying = true);
         try {
           await RazorpayCheckout().pay(context: context, user: widget.user, bookingId: widget.bookingId);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('पेमेंट यशस्वी! सर्व्हरकडून पडताळणी पूर्ण झाली.')),
-            );
-          }
+          if (mounted) await showPaymentSuccessDialog(context);
         } catch (error) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -202,11 +237,7 @@ class _ReconcileCapturedPaymentButtonState extends State<ReconcileCapturedPaymen
           controller.dispose();
           if (paymentId == null || paymentId.isEmpty) return;
           await PaymentApi().reconcileCapturedPayment(widget.bookingId, paymentId);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('आधीचे पेमेंट यशस्वीरीत्या पडताळले. बुकिंगची स्थिती अपडेट झाली आहे.')),
-            );
-          }
+          if (mounted) await showPaymentSuccessDialog(context);
         } catch (error) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
