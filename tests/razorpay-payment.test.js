@@ -63,14 +63,14 @@ test('server exposes authenticated captured-payment reconciliation for existing 
   assert.match(server,/\/api\/payments\/reconcile-captured/);
   assert.match(route,/authenticate\(req\)/);
   assert.match(route,/booking\.customerId !== user\.uid/);
-  assert.match(route,/fetchCapturedPaymentForBooking/);
+  assert.match(route,/fetchCapturedPayment\(paymentId, booking\.razorpayOrderId, booking\.paymentAmountPaise\)/);
   assert.match(route,/paymentStatus:\s*'paid'/);
   assert.match(app,/data-reconcile-payment/);
   assert.match(app,/\/api\/payments\/reconcile-captured/);
 });
 
 
-test('reconciliation verifies a supplied captured payment by its Razorpay order notes and booking id', () => {
+test('reconciliation verifies a supplied captured payment against the booking stored order ID', () => {
   const route = fs.readFileSync(path.join(__dirname,'..','api','payments','reconcile-captured.js'),'utf8');
   const helper = fs.readFileSync(path.join(__dirname,'..','api','_lib','razorpay.js'),'utf8');
   assert.match(route,/paymentId/);
