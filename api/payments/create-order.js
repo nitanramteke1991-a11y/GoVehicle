@@ -1,6 +1,6 @@
 'use strict';
 
-const { json, getAdmin, authenticate, createOrder } = require('../_lib/razorpay');
+const { json, getAdmin, authenticate, getRazorpayCredentials, createOrder, fetchRazorpayOrder } = require('../_lib/razorpay');
 
 function isBookingPayable(booking) {
   if (!booking || !['unpaid', 'created'].includes(booking.paymentStatus || 'unpaid')) return false;
@@ -26,6 +26,24 @@ async function handler(req, res) {
     if (!isBookingPayable(booking)) {
       if (booking.paymentStatus === 'paid') return json(res, 409, { error: 'This booking is already paid.' });
       return json(res, 409, { error: 'This booking is not eligible for payment.' });
+    }
+    // Reuse the same server-created Razorpay order on retries. Creating a
+    // second order here would orphan a late capture against the first order.
+    if (booking.paymentStatus === 'created') {
+      if (typeof booking.razorpayOrderId !== 'string' ||
+          !Number.isSafeInteger(booking.paymentAmountPaise) ||
+          booking.paymentCurrency !== 'INR') {
+        return json(res, 409, { error: 'Existing payment order details are incomplete. Support review is required.' });
+      }
+      const existingOrder = await fetchRazorpayOrder(booking.razorpayOrderId, booking.paymentAmountPaise);
+      const { keyId } = getRazorpayCredentials();
+      return json(res, 200, {
+        keyId, orderId: existingOrder.id, amount: existingOrder.amount,
+        currency: existingOrder.currency, bookingId,
+        customerName: booking.customerName || '',
+        customerEmail: booking.customerEmail || '',
+        customerPhone: booking.customerPhone || ''
+      });
     }
     const order = await createOrder({ bookingId, booking, db });
     await ref.update({
