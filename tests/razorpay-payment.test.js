@@ -178,3 +178,13 @@ test('already-paid booking accepts only an exact replay of its recorded Razorpay
   assert.equal(isConflictingRecordedPayment(recorded, 'pay_original_123'), false);
   assert.equal(isConflictingRecordedPayment({ paymentStatus: 'created' }, 'pay_original_123'), false);
 });
+
+
+test('already-paid reconciliation rejects a supplied payment ID that differs from the recorded payment', () => {
+  const { isAlreadyPaidPaymentMatch } = require('../api/payments/reconcile-captured.js');
+  const recorded = { paymentStatus: 'paid', razorpayPaymentId: 'pay_recorded_123' };
+  assert.equal(isAlreadyPaidPaymentMatch(recorded, 'pay_recorded_123'), true);
+  assert.equal(isAlreadyPaidPaymentMatch(recorded, 'pay_other_456'), false);
+  assert.equal(isAlreadyPaidPaymentMatch(recorded, ''), true);
+  assert.equal(isAlreadyPaidPaymentMatch({ paymentStatus: 'created' }, 'pay_recorded_123'), false);
+});
