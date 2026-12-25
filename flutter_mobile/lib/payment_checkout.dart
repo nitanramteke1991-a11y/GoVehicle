@@ -49,12 +49,26 @@ class RazorpayCheckout {
         if (responseOrderId != order.orderId) {
           throw const PaymentApiException('पेमेंट ऑर्डर जुळत नाही.');
         }
-        await api.verifyPayment(
-          bookingId: bookingId,
-          orderId: responseOrderId,
-          paymentId: paymentId,
-          signature: signature,
-        );
+        try {
+          await api.verifyPayment(
+            bookingId: bookingId,
+            orderId: responseOrderId,
+            paymentId: paymentId,
+            signature: signature,
+          );
+        } catch (verifyError) {
+          // Razorpay can capture the payment even when the checkout verification
+          // callback races with a booking/order update. Reconcile only through
+          // the authenticated server endpoint, which checks ownership, captured
+          // status, amount, currency, and the Razorpay order's booking notes.
+          try {
+            await api.reconcileCapturedPayment(bookingId, paymentId);
+          } catch (reconcileError) {
+            throw PaymentApiException(
+              'पेमेंट Razorpay मध्ये Captured आहे; पण GoVehicle पडताळणी पूर्ण झाली नाही. Verify: $verifyError; Reconcile: $reconcileError',
+            );
+          }
+        }
         if (!completer.isCompleted) completer.complete();
       } catch (error) {
         if (!completer.isCompleted) completer.completeError(error);
