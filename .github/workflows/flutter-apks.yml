@@ -153,6 +153,18 @@ jobs:
               defaultConfig {'''
           )
           p.write_text(s)
+          # Set the installed Android launcher names independently for each flavor.
+          labels = {
+              "customer": "GoVehicle Customer",
+              "driver": "GoVehicle Driver",
+              "admin": "GoVehicle Admin",
+          }
+          for flavor, label in labels.items():
+              values_dir = Path(f"android/app/src/{flavor}/res/values")
+              values_dir.mkdir(parents=True, exist_ok=True)
+              (values_dir / "strings.xml").write_text(
+                  f'<resources><string name="app_name">{label}</string></resources>\\n'
+              )
           PY
 
       - name: Resolve Flutter packages
@@ -180,6 +192,14 @@ jobs:
         run: |
           API_URL="https://govehicle-api-free.onrender.com"
           flutter build apk --release --flavor admin --dart-define=APP_ROLE=admin --dart-define=PAYMENT_API_BASE_URL="$API_URL"
+
+      - name: Prepare clearly named APK downloads
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp build_src/build/app/outputs/flutter-apk/app-customer-release.apk dist/GoVehicle-Customer.apk
+          cp build_src/build/app/outputs/flutter-apk/app-driver-release.apk dist/GoVehicle-Driver.apk
+          cp build_src/build/app/outputs/flutter-apk/app-admin-release.apk dist/GoVehicle-Admin.apk
 
       - name: Verify Firebase resources for each app flavor
         working-directory: build_src
@@ -280,9 +300,9 @@ jobs:
         with:
           name: govehicle-flutter-v2-apks
           path: |
-            build_src/build/app/outputs/flutter-apk/app-customer-release.apk
-            build_src/build/app/outputs/flutter-apk/app-driver-release.apk
-            build_src/build/app/outputs/flutter-apk/app-admin-release.apk
+            dist/GoVehicle-Customer.apk
+            dist/GoVehicle-Driver.apk
+            dist/GoVehicle-Admin.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -296,6 +316,6 @@ jobs:
             These are signed with the CI debug key and are not Play Store production releases.
             Install the Customer, Driver, or Admin APK on Android.
           files: |
-            build_src/build/app/outputs/flutter-apk/app-customer-release.apk
-            build_src/build/app/outputs/flutter-apk/app-driver-release.apk
-            build_src/build/app/outputs/flutter-apk/app-admin-release.apk
+            dist/GoVehicle-Customer.apk
+            dist/GoVehicle-Driver.apk
+            dist/GoVehicle-Admin.apk
