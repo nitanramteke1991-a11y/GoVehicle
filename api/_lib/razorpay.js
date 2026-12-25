@@ -103,6 +103,25 @@ function paymentMatchesOrderAmount(payment, expectedAmount) {
     payment.amount === expectedAmount + fee + tax;
 }
 
+async function fetchRazorpayOrder(orderId, expectedAmount) {
+  if (typeof orderId !== 'string' || !/^order_[A-Za-z0-9]+$/.test(orderId) ||
+      !Number.isSafeInteger(expectedAmount) || expectedAmount < 1) {
+    throw Object.assign(new Error('Valid Razorpay order ID and amount are required.'), { status: 400 });
+  }
+  const { keyId, keySecret } = getRazorpayCredentials();
+  const response = await fetch('https://api.razorpay.com/v1/orders/' + encodeURIComponent(orderId), {
+    headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') }
+  });
+  const order = await response.json().catch(() => ({}));
+  if (!response.ok || order.id !== orderId) {
+    throw Object.assign(new Error('Existing Razorpay order could not be confirmed.'), { status: 502 });
+  }
+  if (order.amount !== expectedAmount || order.currency !== 'INR') {
+    throw Object.assign(new Error('Existing Razorpay order amount does not match this booking.'), { status: 409 });
+  }
+  return order;
+}
+
 async function fetchCapturedPayment(paymentId, expectedOrderId, expectedAmount) {
   if (typeof paymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(paymentId) ||
       typeof expectedOrderId !== 'string' || !/^order_[A-Za-z0-9]+$/.test(expectedOrderId)) {
@@ -185,4 +204,4 @@ function verifyWebhookSignature(rawBody, signature, secret) {
   return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchCapturedPayment, fetchCapturedPaymentForOrder, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
+module.exports = { json, getAdmin, authenticate, getRazorpayCredentials, getFareQuote, createOrder, fetchRazorpayOrder, fetchCapturedPayment, fetchCapturedPaymentForOrder, paymentMatchesOrderAmount, verifyCheckoutSignature, verifyWebhookSignature };
