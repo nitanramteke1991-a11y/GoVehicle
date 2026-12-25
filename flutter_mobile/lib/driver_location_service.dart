@@ -10,7 +10,7 @@ abstract class DriverLocationStore {
   Future<Map<String, dynamic>?> readBooking(String bookingId);
   Stream<Map<String, dynamic>?> watchBooking(String bookingId);
   Stream<Map<String, dynamic>?> watchLocation(String bookingId);
-  Future<void> publishLocation(String bookingId, double lat, double lng);
+  Future<void> publishLocation(String bookingId, double lat, double lng, double accuracy);
 }
 
 class FirestoreDriverLocationStore implements DriverLocationStore {
@@ -38,10 +38,11 @@ class FirestoreDriverLocationStore implements DriverLocationStore {
       _location(bookingId).snapshots().map((snapshot) => snapshot.data());
 
   @override
-  Future<void> publishLocation(String bookingId, double lat, double lng) =>
+  Future<void> publishLocation(String bookingId, double lat, double lng, double accuracy) =>
       _location(bookingId).set({
         'lat': lat,
         'lng': lng,
+        'accuracy': accuracy,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 }
@@ -195,7 +196,7 @@ class DriverLocationService {
       return;
     }
 
-    await _store.publishLocation(bookingId, lat, lng);
+    await _store.publishLocation(bookingId, lat, lng, position.accuracy);
     _lastPublishedAt = now;
     _lastPublishedPoint = point;
   }
