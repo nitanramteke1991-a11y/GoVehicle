@@ -224,7 +224,7 @@ void main() {
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
     await tester.pumpAndSettle(); // Wait for the saved-language preference to load.
     final passengerCard = find.text('प्रवासी प्रवास');
-    await tester.ensureVisible(passengerCard);
+    await tester.scrollUntilVisible(passengerCard, 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(passengerCard, warnIfMissed: false);
     await tester.pumpAndSettle();
@@ -241,7 +241,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('हिन्दी').last);
     await tester.pumpAndSettle();
-    expect(find.text('सेवा चुनें'), findsOneWidget);
+    final chooseService = find.text('सेवा चुनें');
+    await tester.scrollUntilVisible(chooseService, 300, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(chooseService, findsOneWidget);
     expect(find.text('यात्री यात्रा'), findsOneWidget);
   });
 }
