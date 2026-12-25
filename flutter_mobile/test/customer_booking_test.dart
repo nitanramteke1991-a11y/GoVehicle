@@ -94,6 +94,7 @@ void main() {
     final at = DateTime(2026, 12, 19, 17, 10);
     expect(buildDriverCompleteTripUpdate(at: at), {
       'status': 'completed',
+      'completedAt': at,
       'updatedAt': at,
     });
   });
