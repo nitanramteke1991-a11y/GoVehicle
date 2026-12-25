@@ -2,7 +2,12 @@
 
 const { json, getAdmin, authenticate, fetchCapturedPayment, fetchCapturedPaymentForOrder } = require('../_lib/razorpay');
 
-module.exports = async function handler(req, res) {
+function isAlreadyPaidPaymentMatch(booking, paymentId) {
+  return Boolean(booking && booking.paymentStatus === 'paid' &&
+    (!paymentId || booking.razorpayPaymentId === paymentId));
+}
+
+async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
   try {
     const user = await authenticate(req);
@@ -17,7 +22,12 @@ module.exports = async function handler(req, res) {
     if (!before.exists) return json(res, 404, { error: 'Booking not found.' });
     const booking = before.data();
     if (booking.customerId !== user.uid) return json(res, 403, { error: 'You cannot verify this booking.' });
-    if (booking.paymentStatus === 'paid') return json(res, 200, { verified: true, alreadyPaid: true, bookingId });
+    if (booking.paymentStatus === 'paid') {
+      if (!isAlreadyPaidPaymentMatch(booking, paymentId)) {
+        return json(res, 409, { error: 'A different payment is already recorded for this booking.' });
+      }
+      return json(res, 200, { verified: true, alreadyPaid: true, bookingId });
+    }
     if (!['created', 'unpaid'].includes(booking.paymentStatus) ||
         typeof booking.razorpayOrderId !== 'string' ||
         !Number.isSafeInteger(booking.paymentAmountPaise) || booking.paymentAmountPaise < 1) {
@@ -64,4 +74,7 @@ module.exports = async function handler(req, res) {
     console.error('Razorpay reconciliation failed:', error.message);
     return json(res, error.status || 500, { error: error.status ? error.message : 'Payment reconciliation could not be completed.' });
   }
-};
+}
+
+module.exports = handler;
+module.exports.isAlreadyPaidPaymentMatch = isAlreadyPaidPaymentMatch;
