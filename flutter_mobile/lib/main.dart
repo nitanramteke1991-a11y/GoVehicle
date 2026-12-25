@@ -725,55 +725,52 @@ class HomeScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
           children: [
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                image: DecorationImage(
-                  image: NetworkImage(
-                    isAdmin
-                        ? 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=85'
-                        : isDriver
-                            ? 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=1200&q=85'
-                            : 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&q=85',
-                  ),
-                  fit: BoxFit.cover,
-                  onError: (_, __) {},
-                ),
-                gradient: const LinearGradient(
-                  colors: [Color(0xDD102A56), Color(0xAA155EEF), Color(0x55155EEF)],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (!isAdmin && !isDriver) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF8A00),
-                      borderRadius: BorderRadius.circular(30),
+            if (!isAdmin && !isDriver)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: AspectRatio(
+                  aspectRatio: 1020 / 681,
+                  child: Image.asset(
+                    'assets/govehicle_home_banner.png',
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      color: const Color(0xFFE8F2FF),
+                      alignment: Alignment.center,
+                      child: const Text('GoVehicle • Book • Ride • Transport'),
                     ),
-                    child: const Text('MAHARASHTRA • RIDE & GOODS', style: TextStyle(
-                      color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6,
-                    )),
                   ),
-                  const SizedBox(height: 10),
-                ],
-                Text(isAdmin ? 'Platform overview' : isDriver ? 'Your next trip starts here' : 'GoVehicle • Book • Ride • Transport',
-                    style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                Text(isAdmin ? 'Manage GoVehicle' : isDriver ? 'Drive. Earn. Grow.' : 'प्रवास असो वा मालवाहतूक,',
-                    style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.15, fontWeight: FontWeight.w800)),
-                if (!isAdmin && !isDriver)
-                  const Text('GoVehicle आहे तुमच्या सेवेत!', style: TextStyle(
-                    color: Colors.white, fontSize: 22, height: 1.15, fontWeight: FontWeight.w900,
-                  )),
-                const SizedBox(height: 14),
-                Text(isAdmin ? 'Bookings • Partners • Payments' : isDriver ? 'Passenger rides • Goods • Outstation' : 'प्रवासी गाड्या • मालवाहू वाहने • सुरक्षित बुकिंग',
-                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-              ]),
-            ),
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  image: DecorationImage(
+                    image: NetworkImage(isAdmin
+                        ? 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=85'
+                        : 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=1200&q=85'),
+                    fit: BoxFit.cover,
+                    onError: (_, __) {},
+                  ),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xDD102A56), Color(0xAA155EEF), Color(0x55155EEF)],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(isAdmin ? 'Platform overview' : 'Your next trip starts here',
+                      style: const TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Text(isAdmin ? 'Manage GoVehicle' : 'Drive. Earn. Grow.',
+                      style: const TextStyle(color: Colors.white, fontSize: 25, height: 1.15, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 14),
+                  Text(isAdmin ? 'Bookings • Partners • Payments' : 'Passenger rides • Goods • Outstation',
+                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                ]),
+              ),
             if (!isDriver && !isAdmin) ...[
               const SizedBox(height: 16),
               Container(
