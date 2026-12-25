@@ -104,36 +104,40 @@ function paymentMatchesOrderAmount(payment, expectedAmount) {
 }
 
 async function fetchCapturedPayment(paymentId, expectedOrderId, expectedAmount) {
-  const { keyId, keySecret } = getRazorpayCredentials();
-  const response = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), { headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') } });
-  const payment = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error('Razorpay payment status could not be confirmed.'), { status: 502 });
-  if (payment.order_id !== expectedOrderId || !paymentMatchesOrderAmount(payment, expectedAmount) || payment.currency !== 'INR') throw Object.assign(new Error('Payment details do not match the booking.'), { status: 400 });
-  if (payment.status !== 'captured') throw Object.assign(new Error('Payment is not captured yet. Please wait for confirmation.'), { status: 409 });
-  return payment;
-}
-
-async function fetchCapturedPaymentForBooking(paymentId, bookingId, expectedAmount) {
   if (typeof paymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(paymentId) ||
-      typeof bookingId !== 'string' || !bookingId) {
-    throw Object.assign(new Error('Valid Razorpay payment ID and booking ID are required.'), { status: 400 });
+      typeof expectedOrderId !== 'string' || !/^order_[A-Za-z0-9]+$/.test(expectedOrderId)) {
+    throw Object.assign(new Error('Valid Razorpay payment and order IDs are required.'), { status: 400 });
   }
   const { keyId, keySecret } = getRazorpayCredentials();
   const auth = { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64') };
   const paymentResponse = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), { headers: auth });
   const payment = await paymentResponse.json().catch(() => ({}));
-  if (!paymentResponse.ok || !payment.id || !payment.order_id) {
-    throw Object.assign(new Error('Razorpay payment could not be retrieved.'), { status: 502 });
+  if (!paymentResponse.ok || !payment.id) {
+    throw Object.assign(new Error('Razorpay payment status could not be confirmed.'), { status: 502 });
   }
-  if (payment.status !== 'captured' || payment.currency !== 'INR' ||
-      !paymentMatchesOrderAmount(payment, expectedAmount)) {
-    throw Object.assign(new Error('Captured payment amount or status does not match this booking.'), { status: 409 });
+  if (payment.order_id !== expectedOrderId || payment.currency !== 'INR') {
+    throw Object.assign(new Error('Payment order or currency does not match this booking.'), { status: 409 });
   }
-  const orderResponse = await fetch('https://api.razorpay.com/v1/orders/' + encodeURIComponent(payment.order_id), { headers: auth });
+  if (payment.status !== 'captured') {
+    throw Object.assign(new Error('Payment is not captured yet. Please wait for confirmation.'), { status: 409 });
+  }
+
+  // Validate the original server-created order amount. Customer-paid Razorpay
+  // processing fees can increase payment.amount, and fee/tax may be absent from
+  // the payment entity until settlement. The order amount remains authoritative.
+  const orderResponse = await fetch('https://api.razorpay.com/v1/orders/' + encodeURIComponent(expectedOrderId), { headers: auth });
   const order = await orderResponse.json().catch(() => ({}));
-  if (!orderResponse.ok || order.id !== payment.order_id ||
-      order.notes?.bookingId !== bookingId || order.notes?.platform !== 'GoVehicle') {
-    throw Object.assign(new Error('Razorpay order notes do not match this GoVehicle booking.'), { status: 409 });
+  if (!orderResponse.ok || order.id !== expectedOrderId ||
+      order.amount !== expectedAmount || order.currency !== 'INR') {
+    throw Object.assign(new Error('Razorpay order amount does not match this booking.'), { status: 409 });
+  }
+
+  const reportedFeeMatches = paymentMatchesOrderAmount(payment, expectedAmount);
+  const boundedProviderFeeMatches = Number.isSafeInteger(payment.amount) &&
+    payment.amount >= expectedAmount &&
+    payment.amount <= expectedAmount + Math.ceil(expectedAmount * 0.05);
+  if (!reportedFeeMatches && !boundedProviderFeeMatches) {
+    throw Object.assign(new Error('Captured payment amount is outside the permitted order and fee range.'), { status: 409 });
   }
   return payment;
 }
@@ -147,11 +151,19 @@ async function fetchCapturedPaymentForOrder(orderId, expectedAmount) {
   if (!response.ok || !Array.isArray(result.items)) {
     throw Object.assign(new Error('Razorpay order payments could not be retrieved.'), { status: 502 });
   }
-  const captured = result.items.filter(payment =>
+  const candidates = result.items.filter(payment =>
     payment && payment.status === 'captured' && payment.order_id === orderId &&
-    typeof payment.id === 'string' && payment.currency === 'INR' &&
-    paymentMatchesOrderAmount(payment, expectedAmount)
+    typeof payment.id === 'string' && payment.currency === 'INR'
   );
+  const captured = [];
+  for (const candidate of candidates) {
+    try {
+      captured.push(await fetchCapturedPayment(candidate.id, orderId, expectedAmount));
+    } catch (error) {
+      if (error.status === 502) throw error;
+      // Ignore payments that fail canonical order, amount, currency, or status checks.
+    }
+  }
   if (captured.length !== 1) {
     throw Object.assign(new Error(captured.length ? 'More than one captured payment matches this booking. Support review is required.' : 'No captured payment matching this booking was found.'), { status: 409 });
   }
