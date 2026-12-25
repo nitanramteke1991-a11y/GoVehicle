@@ -23,8 +23,8 @@ class FakeDriverLocationStore implements DriverLocationStore {
   Stream<Map<String, dynamic>?> watchLocation(String bookingId) => locationController.stream;
 
   @override
-  Future<void> publishLocation(String bookingId, double lat, double lng) async {
-    updates.add({'bookingId': bookingId, 'lat': lat, 'lng': lng});
+  Future<void> publishLocation(String bookingId, double lat, double lng, double accuracy) async {
+    updates.add({'bookingId': bookingId, 'lat': lat, 'lng': lng, 'accuracy': accuracy});
   }
 
   Future<void> close() async {
@@ -33,11 +33,11 @@ class FakeDriverLocationStore implements DriverLocationStore {
   }
 }
 
-Position position(double lat, double lng) => Position(
+Position position(double lat, double lng, {double accuracy = 5}) => Position(
   latitude: lat,
   longitude: lng,
   timestamp: DateTime(2026, 12, 21, 12),
-  accuracy: 5,
+  accuracy: accuracy,
   altitude: 0,
   altitudeAccuracy: 0,
   heading: 0,
@@ -93,7 +93,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(store.updates, [
-      {'bookingId': 'booking-1', 'lat': 19.9, 'lng': 79.1},
+      {'bookingId': 'booking-1', 'lat': 19.9, 'lng': 79.1, 'accuracy': 5},
     ]);
 
     store.booking = {'assignedDriverId': 'driver-1', 'status': 'completed'};
@@ -103,6 +103,30 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(store.updates, hasLength(1));
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
+  test('does not publish GPS readings with poor accuracy', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>.broadcast();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      permissionGranted: () async => true,
+    );
+
+    await service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    positions.add(position(19.9, 79.1, accuracy: 150));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(store.updates, isEmpty);
     await service.stop();
     await positions.close();
     await store.close();
