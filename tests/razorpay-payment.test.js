@@ -76,7 +76,7 @@ test('reconciliation verifies a supplied captured payment against the booking st
   assert.match(route,/paymentId/);
   assert.match(route,/fetchCapturedPayment\(paymentId, booking\.razorpayOrderId, booking\.paymentAmountPaise\)/);
   assert.match(helper,/payment\.order_id/);
-  assert.match(helper,/order\.amount === expectedAmount/);
+  assert.match(helper,/order\\.amount !== expectedAmount/);
 });
 
 
@@ -102,22 +102,22 @@ test('verifies captured customer-fee payments against the original Razorpay orde
   process.env.RAZORPAY_KEY_ID = 'rzp_test_key';
   process.env.RAZORPAY_KEY_SECRET = 'test_secret';
   global.fetch = async (url) => {
-    if (String(url).endsWith('/payments/pay_fee_123')) {
+    if (String(url).endsWith('/payments/payfee123')) {
       return { ok: true, json: async () => ({
-        id: 'pay_fee_123', order_id: 'order_fee_123', status: 'captured',
+        id: 'payfee123', order_id: 'orderfee123', status: 'captured',
         amount: 103896, currency: 'INR'
       }) };
     }
-    if (String(url).endsWith('/orders/order_fee_123')) {
+    if (String(url).endsWith('/orders/orderfee123')) {
       return { ok: true, json: async () => ({
-        id: 'order_fee_123', amount: 101500, currency: 'INR'
+        id: 'orderfee123', amount: 101500, currency: 'INR'
       }) };
     }
     throw new Error('Unexpected Razorpay URL: ' + url);
   };
   try {
-    const payment = await fetchCapturedPayment('pay_fee_123', 'order_fee_123', 101500);
-    assert.equal(payment.id, 'pay_fee_123');
+    const payment = await fetchCapturedPayment('payfee123', 'orderfee123', 101500);
+    assert.equal(payment.id, 'payfee123');
   } finally {
     global.fetch = previousFetch;
     if (previousKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
@@ -136,28 +136,28 @@ test('reconciliation searches the order payment list then verifies the canonical
   const requested = [];
   global.fetch = async (url) => {
     requested.push(String(url));
-    if (String(url).endsWith('/orders/order_fee_123/payments')) {
+    if (String(url).endsWith('/orders/orderfee123/payments')) {
       return { ok: true, json: async () => ({ items: [{
-        id: 'pay_fee_123', order_id: 'order_fee_123', status: 'captured',
+        id: 'payfee123', order_id: 'orderfee123', status: 'captured',
         amount: 103896, currency: 'INR'
       }] }) };
     }
-    if (String(url).endsWith('/payments/pay_fee_123')) {
+    if (String(url).endsWith('/payments/payfee123')) {
       return { ok: true, json: async () => ({
-        id: 'pay_fee_123', order_id: 'order_fee_123', status: 'captured',
+        id: 'payfee123', order_id: 'orderfee123', status: 'captured',
         amount: 103896, currency: 'INR'
       }) };
     }
-    if (String(url).endsWith('/orders/order_fee_123')) {
+    if (String(url).endsWith('/orders/orderfee123')) {
       return { ok: true, json: async () => ({
-        id: 'order_fee_123', amount: 101500, currency: 'INR'
+        id: 'orderfee123', amount: 101500, currency: 'INR'
       }) };
     }
     throw new Error('Unexpected Razorpay URL: ' + url);
   };
   try {
-    const payment = await fetchCapturedPaymentForOrder('order_fee_123', 101500);
-    assert.equal(payment.id, 'pay_fee_123');
+    const payment = await fetchCapturedPaymentForOrder('orderfee123', 101500);
+    assert.equal(payment.id, 'payfee123');
     assert.equal(requested.length, 3);
   } finally {
     global.fetch = previousFetch;
