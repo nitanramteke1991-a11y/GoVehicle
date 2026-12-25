@@ -24,3 +24,17 @@ test('customer page loads live route helper and has ETA details area',()=>{
  assert.match(app,/router\.project-osrm\.org\/route\/v1\/driving/);
  assert.match(app,/shouldRefreshRoute/);
 });
+
+test('detects stale driver GPS updates and exposes readable freshness',()=>{
+ const now=100000;
+ assert.equal(live.isLocationFresh(now-10000,now),true);
+ assert.equal(live.isLocationFresh(now-45000,now),false);
+ assert.equal(live.formatLocationAge(now-12000,now),'12 सेकंदांपूर्वी');
+ assert.equal(live.formatLocationAge(null,now),'लोकेशन वेळ उपलब्ध नाही');
+});
+test('rejects invalid GPS coordinates before displaying a marker',()=>{
+ assert.equal(live.isValidLocation({lat:19.66,lng:79.72}),true);
+ assert.equal(live.isValidLocation({lat:91,lng:79.72}),false);
+ assert.equal(live.isValidLocation({lat:19.66,lng:181}),false);
+ assert.equal(live.isValidLocation({lat:'NaN',lng:79.72}),false);
+});
