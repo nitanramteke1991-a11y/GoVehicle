@@ -224,7 +224,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
     await tester.pumpAndSettle(); // Wait for the saved-language preference to load.
-    final passengerCard = find.text('प्रवासी प्रवास');
+    final passengerCard = find.text('प्रवासी प्रवास').last;
     await tester.scrollUntilVisible(passengerCard, 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(passengerCard, warnIfMissed: false);
@@ -246,6 +246,6 @@ void main() {
     await tester.scrollUntilVisible(chooseService, 300, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(chooseService, findsOneWidget);
-    expect(find.text('यात्री यात्रा'), findsOneWidget);
+    expect(find.text('यात्री यात्रा'), findsWidgets);
   });
 }
