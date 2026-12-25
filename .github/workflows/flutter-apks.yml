@@ -163,7 +163,7 @@ jobs:
               values_dir = Path(f"android/app/src/{flavor}/res/values")
               values_dir.mkdir(parents=True, exist_ok=True)
               (values_dir / "strings.xml").write_text(
-                  f'<resources><string name="app_name">{label}</string></resources>\\n'
+                  f'<resources><string name="app_name">{label}</string></resources>'
               )
           PY
 
