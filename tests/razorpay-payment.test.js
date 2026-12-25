@@ -188,3 +188,42 @@ test('already-paid reconciliation rejects a supplied payment ID that differs fro
   assert.equal(isAlreadyPaidPaymentMatch(recorded, ''), true);
   assert.equal(isAlreadyPaidPaymentMatch({ paymentStatus: 'created' }, 'pay_recorded_123'), false);
 });
+
+
+test('reuses the existing Razorpay order on retry and verifies its canonical amount', async () => {
+  const { fetchRazorpayOrder } = require('../api/_lib/razorpay.js');
+  const previousFetch = global.fetch;
+  const previousKeyId = process.env.RAZORPAY_KEY_ID;
+  const previousKeySecret = process.env.RAZORPAY_KEY_SECRET;
+  process.env.RAZORPAY_KEY_ID = 'rzp_test_key';
+  process.env.RAZORPAY_KEY_SECRET = 'test_secret';
+  const requested = [];
+  global.fetch = async (url) => {
+    requested.push(String(url));
+    return { ok: true, json: async () => ({
+      id: 'order_existing123', amount: 101500, currency: 'INR', status: 'created'
+    }) };
+  };
+  try {
+    const order = await fetchRazorpayOrder('order_existing123', 101500);
+    assert.equal(order.id, 'order_existing123');
+    assert.equal(requested.length, 1);
+    await assert.rejects(
+      fetchRazorpayOrder('order_existing123', 101501),
+      /amount does not match/
+    );
+  } finally {
+    global.fetch = previousFetch;
+    if (previousKeyId === undefined) delete process.env.RAZORPAY_KEY_ID;
+    else process.env.RAZORPAY_KEY_ID = previousKeyId;
+    if (previousKeySecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
+    else process.env.RAZORPAY_KEY_SECRET = previousKeySecret;
+  }
+});
+
+test('create-order route reuses an existing created order instead of creating a duplicate', () => {
+  const route = fs.readFileSync(path.join(__dirname,'..','api','payments','create-order.js'),'utf8');
+  assert.match(route,/booking.paymentStatus === 'created'/);
+  assert.match(route,/fetchRazorpayOrder(booking.razorpayOrderId, booking.paymentAmountPaise)/);
+  assert.match(route,/Existing payment order details are incomplete/);
+});
