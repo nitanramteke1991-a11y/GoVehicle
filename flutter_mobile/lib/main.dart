@@ -10,6 +10,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_strings.dart';
 import 'booking_options.dart';
+import 'booking_payment_access.dart';
 import 'payment_checkout.dart';
 import 'payment_api.dart';
 import 'map_routing_service.dart';
@@ -438,8 +439,11 @@ class DriverBookingRepository {
       final snapshot = await transaction.get(ref);
       if (!snapshot.exists) throw StateError('ही बुकिंग उपलब्ध नाही.');
       final data = snapshot.data()!;
-      if (data['status'] != 'pending' || data['assignedDriverId'] != null) {
-        throw StateError('ही बुकिंग दुसऱ्या Driver ने स्वीकारली आहे.');
+      if (data['paymentRequired'] == true && data['paymentStatus'] != 'paid') {
+        throw StateError('ग्राहकाने पेमेंट पूर्ण केल्यानंतरच बुकिंग स्वीकारता येईल.');
+      }
+      if (!isDriverBookableBooking(data)) {
+        throw StateError('ही बुकिंग उपलब्ध नाही किंवा आधीच स्वीकारली आहे.');
       }
       transaction.update(ref, buildDriverAcceptBookingUpdate(
         driverId: driver.uid,
@@ -1539,7 +1543,7 @@ class _DriverBookingList extends StatelessWidget {
         child: Text('बुकिंग लोड झाल्या नाहीत: ${snapshot.error}', textAlign: TextAlign.center),
       ));
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-      final docs = snapshot.data!.docs;
+      final docs = snapshot.data!.docs.where((doc) => !available || isDriverBookableBooking(doc.data())).toList();
       if (!available) {
         final activeTrips = docs.where((doc) {
           final data = doc.data();
