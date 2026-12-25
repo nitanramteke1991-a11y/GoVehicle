@@ -97,6 +97,7 @@ jobs:
           cp flutter_mobile/firebase/admin/google-services.json build_src/android/app/src/admin/google-services.json
           rm -rf build_src/lib build_src/test
           cp -R flutter_mobile/lib build_src/lib
+          if [ -d flutter_mobile/assets ]; then cp -R flutter_mobile/assets build_src/assets; fi
           if [ -d flutter_mobile/test ]; then cp -R flutter_mobile/test build_src/test; fi
 
       - name: Configure Firebase Gradle plugin
