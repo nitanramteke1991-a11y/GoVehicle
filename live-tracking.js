@@ -16,6 +16,21 @@
   if(!previous||!Number.isFinite(Number(lastAt))||Number(lastAt)<=0)return true;
   return distanceMeters(previous,current)>=100||now-Number(lastAt)>=30000;
  }
+ function isValidLocation(loc){
+  if(!loc)return false;
+  const lat=Number(loc.lat),lng=Number(loc.lng);
+  return Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-90&&lat<=90&&lng>=-180&&lng<=180;
+ }
+ function isLocationFresh(updatedAt,now=Date.now(),maxAgeMs=30000){
+  const stamp=updatedAt&&typeof updatedAt.toMillis==='function'?updatedAt.toMillis():Number(updatedAt);
+  return Number.isFinite(stamp)&&stamp>0&&now-stamp<=maxAgeMs&&now>=stamp-5000;
+ }
+ function formatLocationAge(updatedAt,now=Date.now()){
+  const stamp=updatedAt&&typeof updatedAt.toMillis==='function'?updatedAt.toMillis():Number(updatedAt);
+  if(!Number.isFinite(stamp)||stamp<=0)return 'लोकेशन वेळ उपलब्ध नाही';
+  const seconds=Math.max(0,Math.floor((now-stamp)/1000));
+  return seconds<60?seconds+' सेकंदांपूर्वी':Math.floor(seconds/60)+' मिनिटांपूर्वी';
+ }
  function formatDistance(km){return Number(km).toFixed(1)+" km";}
  function formatEta(minutes){
   const mins=Math.max(1,Math.round(Number(minutes)||0));
@@ -23,5 +38,5 @@
   const hours=Math.floor(mins/60),remaining=mins%60;
   return remaining?hours+" तास "+remaining+" मिनिटे":hours+" तास";
  }
- return {distanceMeters,shouldRefreshRoute,formatDistance,formatEta};
+ return {distanceMeters,shouldRefreshRoute,isValidLocation,isLocationFresh,formatLocationAge,formatDistance,formatEta};
 });
