@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -703,8 +704,14 @@ class HomeScreen extends StatelessWidget {
     final isDriver = role == 'driver';
     final isAdmin = role == 'admin';
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, shadows: [Shadow(color: Color(0x66000000), blurRadius: 8)])),
         actions: [
           if (onLanguageChanged != null) _LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!),
           if (user != null && !isAdmin) SosHelpButton(role: role, user: user!),
@@ -722,24 +729,37 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
       body: SafeArea(
+        top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          padding: EdgeInsets.zero,
           children: [
             if (!isAdmin && !isDriver)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: AspectRatio(
-                  aspectRatio: 1020 / 681,
-                  child: Image.asset(
-                    'assets/govehicle_home_banner.png',
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      color: const Color(0xFFE8F2FF),
+              SizedBox(
+                width: double.infinity,
+                height: 286 + MediaQuery.of(context).padding.top,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      'assets/govehicle_home_banner.png',
+                      fit: BoxFit.cover,
                       alignment: Alignment.center,
-                      child: const Text('GoVehicle • Book • Ride • Transport'),
+                      errorBuilder: (context, error, stackTrace) => const ColoredBox(
+                        color: Color(0xFF123B72),
+                        child: Center(child: Text('GoVehicle • Book • Ride • Transport', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+                      ),
                     ),
-                  ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x6607162F), Color(0x0007162F), Color(0x5507162F)],
+                          stops: [0, .48, 1],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               )
             else
@@ -771,6 +791,11 @@ class HomeScreen extends StatelessWidget {
                       style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
                 ]),
               ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             if (!isDriver && !isAdmin) ...[
               const SizedBox(height: 16),
               Container(
@@ -886,6 +911,9 @@ class HomeScreen extends StatelessWidget {
             ],
             const SizedBox(height: 18),
             const Text('GoVehicle • Maharashtra', style: TextStyle(color: Color(0xFF667085), fontSize: 12)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
