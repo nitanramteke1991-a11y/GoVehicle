@@ -222,6 +222,7 @@ void main() {
   testWidgets('customer can open passenger ride booking in default Marathi', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
+    await tester.pumpAndSettle(); // Wait for the saved-language preference to load.
     final passengerCard = find.text('प्रवासी प्रवास');
     await tester.ensureVisible(passengerCard);
     await tester.pumpAndSettle();
@@ -235,6 +236,7 @@ void main() {
   testWidgets('customer can change the app language and see Hindi labels', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const GoVehicleApp(role: 'customer'));
+    await tester.pumpAndSettle(); // Wait for the saved-language preference to load.
     await tester.tap(find.byTooltip('भाषा निवडा'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('हिन्दी').last);
