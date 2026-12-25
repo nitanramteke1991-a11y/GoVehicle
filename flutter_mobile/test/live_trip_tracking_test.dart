@@ -12,6 +12,7 @@ void main() {
         body: LiveTripTrackingCard(
           driverLocation: LatLng(19.9, 79.1),
           updatedAt: DateTime(2026, 12, 21, 12),
+          accuracyMeters: 7.5,
           now: DateTime(2026, 12, 21, 12, 1),
         ),
       ),
@@ -20,6 +21,7 @@ void main() {
     expect(find.byType(FlutterMap), findsOneWidget);
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.textContaining('Live Location'), findsOneWidget);
+    expect(find.text('GPS अचूकता: ±7.5 मीटर'), findsOneWidget);
   });
 
   testWidgets('shows a stale-location warning when updates are old', (tester) async {
