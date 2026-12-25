@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { json, getAdmin, fetchCapturedPayment, paymentMatchesOrderAmount, verifyWebhookSignature } = require('../_lib/razorpay');
+const { json, getAdmin, fetchCapturedPayment, verifyWebhookSignature } = require('../_lib/razorpay');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
@@ -63,8 +63,7 @@ module.exports = async function handler(req, res) {
       if (!bookingSnap.exists) throw Object.assign(new Error('Booking not found.'), { status: 404 });
       const booking = bookingSnap.data();
       if (booking.razorpayOrderId !== verifiedPayment.order_id ||
-          !paymentMatchesOrderAmount(verifiedPayment, booking.paymentAmountPaise) ||
-          booking.paymentCurrency !== verifiedPayment.currency) {
+          (booking.paymentCurrency && booking.paymentCurrency !== verifiedPayment.currency)) {
         throw Object.assign(new Error('Payment does not match the booking.'), { status: 409 });
       }
       if (booking.paymentStatus === 'paid') {
