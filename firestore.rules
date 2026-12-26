@@ -114,7 +114,7 @@ service cloud.firestore {
         && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.get("active", false) is bool
-        && request.resource.data.get("updatedAt", null) is timestamp;
+        && request.resource.data.updatedAt is timestamp;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -374,7 +374,7 @@ service cloud.firestore {
         && request.resource.data.customerId == request.auth.uid
         && request.resource.data.customerEmail == request.auth.token.email
         && request.resource.data.status == "pending"
-        && request.resource.data.get("assignedDriverId", null) == null
+        && request.resource.data.assignedDriverId == null
         // Client-created documents must not forge driver/system-owned fields.
         && !request.resource.data.keys().hasAny([
           "driverEmail", "acceptedAt", "driverLocation",
@@ -446,7 +446,7 @@ service cloud.firestore {
         && resource.data.get("paymentStatus", "") == "unpaid"
         && request.resource.data.get("status", "") == "cancelled"
         && request.resource.data.get("cancelledBy", "") == request.auth.uid
-        && request.resource.data.get("cancelledAt", null) == request.time
+        && request.resource.data.cancelledAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelledBy", "cancelledAt"])
         && request.resource.data.keys().hasAll(["status", "cancelledBy", "cancelledAt"]);
 
