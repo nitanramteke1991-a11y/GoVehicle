@@ -452,7 +452,7 @@ service cloud.firestore {
         || (signedIn()
             && resource.data.customerId == request.auth.uid
             && resource.data.status == "pending"
-            && resource.data.assignedDriverId == null
+            && resource.data.get("assignedDriverId", null) == null
             && resource.data.paymentRequired == true
             && resource.data.paymentStatus == "unpaid"
             && request.resource.data.status == "cancelled"
