@@ -134,12 +134,14 @@ jobs:
               plugins.withId("com.android.library") {
                   extensions.findByName("android")?.let { androidExtension ->
                       runCatching {
-                          val compileSdkMethod = androidExtension.javaClass.methods.firstOrNull {
-                              it.name == "compileSdkVersion"
+                          val compileSdkMethods = androidExtension.javaClass.methods.filter {
+                              (it.name == "compileSdkVersion" || it.name == "setCompileSdkVersion" || it.name == "setCompileSdk")
                                   && it.parameterTypes.size == 1
                                   && (it.parameterTypes[0] == Int::class.javaPrimitiveType
                                       || it.parameterTypes[0] == Int::class.javaObjectType)
-                          } ?: error("Android library compileSdkVersion(Int) method not found")
+                          }
+                          val compileSdkMethod = compileSdkMethods.firstOrNull()
+                              ?: error("Android library compileSdk setter not found on ${androidExtension.javaClass.name}")
                           compileSdkMethod.invoke(androidExtension, 36)
                       }
                   }
