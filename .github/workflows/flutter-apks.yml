@@ -134,9 +134,13 @@ jobs:
               plugins.withId("com.android.library") {
                   extensions.findByName("android")?.let { androidExtension ->
                       runCatching {
-                          androidExtension.javaClass
-                              .getMethod("setCompileSdk", Int::class.javaPrimitiveType)
-                              .invoke(androidExtension, 36)
+                          val compileSdkMethod = androidExtension.javaClass.methods.firstOrNull {
+                              it.name == "compileSdkVersion"
+                                  && it.parameterTypes.size == 1
+                                  && (it.parameterTypes[0] == Int::class.javaPrimitiveType
+                                      || it.parameterTypes[0] == Int::class.javaObjectType)
+                          } ?: error("Android library compileSdkVersion(Int) method not found")
+                          compileSdkMethod.invoke(androidExtension, 36)
                       }
                   }
               }
