@@ -1889,7 +1889,7 @@ class AdminDashboardScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_govehicle'), style: const TextStyle(fontWeight: FontWeight.w800)),
           actions: onLanguageChanged == null ? [] : [_LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!)],
-          bottom: TabBar(tabs: [
+          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
             Tab(icon: const Icon(Icons.receipt_long_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('bookings')),
             Tab(icon: const Icon(Icons.verified_user_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_approvals')),
             Tab(icon: const Icon(Icons.local_shipping_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicles')),
