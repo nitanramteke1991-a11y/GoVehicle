@@ -6,10 +6,18 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+const Map<String, String> driverKycStorageFolders = {
+  'licenseFront': 'license-front',
+  'licenseBack': 'license-back',
+  'vehicleRc': 'vehicle-rc',
+  'insurance': 'insurance',
+  'permit': 'permit',
+};
+
 const Map<String, String> driverKycDocumentLabels = {
-  'license-front': 'Driving Licence – Front',
-  'license-back': 'Driving Licence – Back',
-  'vehicle-rc': 'Vehicle RC',
+  'licenseFront': 'Driving Licence – Front',
+  'licenseBack': 'Driving Licence – Back',
+  'vehicleRc': 'Vehicle RC',
   'insurance': 'Vehicle Insurance',
   'permit': 'Vehicle Permit',
 };
@@ -76,7 +84,9 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
     setState(() => _uploading.add(type));
     try {
       final safeName = '${DateTime.now().millisecondsSinceEpoch}.${ext == 'jpeg' ? 'jpg' : ext}';
-      final path = 'driver-kyc/${widget.user.uid}/$type/$safeName';
+      final storageFolder = driverKycStorageFolders[type];
+      if (storageFolder == null) throw StateError('अवैध KYC कागदपत्र प्रकार.');
+      final path = 'driver-kyc/${widget.user.uid}/$storageFolder/$safeName';
       await FirebaseStorage.instance.ref(path).putData(
         bytes,
         SettableMetadata(contentType: contentType, customMetadata: {'ownerUid': widget.user.uid}),
@@ -94,7 +104,7 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
   }
 
   Future<void> _submit() async {
-    const required = ['license-front', 'license-back', 'vehicle-rc'];
+    const required = ['licenseFront', 'licenseBack', 'vehicleRc'];
     if (!required.every(_paths.containsKey)) {
       _message('Driving Licence च्या दोन्ही बाजू आणि Vehicle RC अपलोड करा.');
       return;
