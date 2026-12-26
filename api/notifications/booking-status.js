@@ -5,6 +5,7 @@ const {
   validBookingId,
   validBookingEvent,
   bookingNotificationEventId,
+  isNotificationClaimActive,
   getBookingEventEligibility,
   getBookingNotificationTargets,
   buildBookingPushMessage,
@@ -32,7 +33,7 @@ module.exports = async function notifyBookingStatus(req, res) {
       if (!eligibility.allowed) throw Object.assign(new Error('This account cannot notify for the current booking state.'), { status: 403 });
       eventRef = db.collection('bookingNotificationEvents').doc(bookingNotificationEventId(bookingId, booking, event));
       const eventSnapshot = await transaction.get(eventRef);
-      if (eventSnapshot.exists && ['sent', 'sending'].includes(eventSnapshot.data().status)) return 'duplicate';
+      if (eventSnapshot.exists && isNotificationClaimActive(eventSnapshot.data())) return 'duplicate';
       transaction.set(eventRef, {
         bookingId, event, actorUid: user.uid, status: 'sending',
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
