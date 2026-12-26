@@ -116,11 +116,13 @@ service cloud.firestore {
       // Creation is Admin-only, so this preserves Admin-only token ownership
       // without re-reading optional custom claims during an update.
       allow update: if request.auth != null
-        && resource.data.ownerUid == request.auth.uid
-        // Existing token identity and ownership are immutable; only active state and timestamp may change.
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
-        && request.resource.data.active is bool
-        && request.resource.data.updatedAt == request.time;
+        && resource.data.get("ownerUid", "") == request.auth.uid
+        // Compare immutable fields explicitly to avoid diff() evaluation errors.
+        && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
+        && request.resource.data.get("token", "") == resource.data.get("token", "")
+        && request.resource.data.get("platform", "") == resource.data.get("platform", "")
+        && request.resource.data.get("active", false) is bool
+        && request.resource.data.get("updatedAt", null) == request.time;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
