@@ -120,9 +120,13 @@ service cloud.firestore {
       // with only active and updatedAt allowed to change.
       allow update: if isAdmin()
         && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.token == resource.data.token
+        && request.resource.data.platform == resource.data.platform
         && request.resource.data.active is bool
-        && request.resource.data.updatedAt is timestamp;
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
+        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -580,7 +584,10 @@ service cloud.firestore {
         );
       }
 
-      allow update: if customerCanCancelBooking() || bookingUpdateAllowed();
+      // Do not evaluate the generic trip-transition rules for a cancellation;
+      // cancellation has its own strict customer/payment/assignment checks.
+      allow update: if customerCanCancelBooking()
+        || (request.resource.data.get("status", "") != "cancelled" && bookingUpdateAllowed());
 
       allow delete: if isAdmin();
     }
@@ -644,19 +651,7 @@ service cloud.firestore {
           && resource.data.status == "pending"
           && request.resource.data.ownerUid == resource.data.ownerUid
           && request.resource.data.documents is map
-          && request.resource.data.documents.get("licenseFront", "") == resource.data.documents.get("licenseFront", "")
-          && request.resource.data.documents.get("licenseBack", "") == resource.data.documents.get("licenseBack", "")
-          && request.resource.data.documents.get("vehicleRc", "") == resource.data.documents.get("vehicleRc", "")
-          && ((!request.resource.data.documents.keys().hasAny(["insurance"])
-                && !resource.data.documents.keys().hasAny(["insurance"]))
-              || (request.resource.data.documents.keys().hasAny(["insurance"])
-                  && resource.data.documents.keys().hasAny(["insurance"])
-                  && request.resource.data.documents.insurance == resource.data.documents.insurance))
-          && ((!request.resource.data.documents.keys().hasAny(["permit"])
-                && !resource.data.documents.keys().hasAny(["permit"]))
-              || (request.resource.data.documents.keys().hasAny(["permit"])
-                  && resource.data.documents.keys().hasAny(["permit"])
-                  && request.resource.data.documents.permit == resource.data.documents.permit))
+          && request.resource.data.documents == resource.data.documents
           && request.resource.data.submittedAt == resource.data.submittedAt
           && request.resource.data.status in ["approved", "rejected"]
           && request.resource.data.reviewedBy == request.auth.uid
