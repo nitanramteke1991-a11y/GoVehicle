@@ -1,7 +1,7 @@
 'use strict';
 
 const { json, getAdmin, authenticate, getRazorpayCredentials, fetchCapturedPayment } = require('../_lib/razorpay');
-const { getRefundEligibility, buildRefundRecord } = require('../_lib/refund');
+const { getRefundEligibility, mapRazorpayRefundStatus, resolveRefundStatus, buildRefundRecord } = require('../_lib/refund');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
@@ -52,25 +52,36 @@ module.exports = async function handler(req, res) {
       })
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.id) {
-      throw Object.assign(new Error(result.error?.description || 'Razorpay refund could not be confirmed.'), { status: 502, uncertain: true });
+    const providerStatus = mapRazorpayRefundStatus(result.status);
+    if (!response.ok || !result.id || result.payment_id !== payment.id ||
+        result.amount !== payment.amount || result.currency !== 'INR' || !providerStatus) {
+      throw Object.assign(new Error(result.error?.description || 'Razorpay refund result could not be verified.'), { status: 502, uncertain: true });
     }
 
     const now = admin.firestore.FieldValue.serverTimestamp();
-    await db.runTransaction(async transaction => {
+    const finalStatus = await db.runTransaction(async transaction => {
       const [bookingSnap, refundSnap] = await Promise.all([
         transaction.get(bookingRef), transaction.get(refundRef)
       ]);
       if (!bookingSnap.exists || !refundSnap.exists) throw new Error('Refund record disappeared during processing.');
+      const status = resolveRefundStatus(refundSnap.data().status, result.status);
+      if (!status) throw new Error('Razorpay returned an unsupported refund status.');
       transaction.update(refundRef, {
-        status: 'refunded', razorpayRefundId: result.id, amountPaise: result.amount,
-        currency: result.currency || 'INR', processedAt: now
+        status, razorpayRefundId: result.id, amountPaise: result.amount,
+        currency: result.currency, providerStatus: result.status, updatedAt: now,
+        ...(status === 'refunded' ? { processedAt: now } : {}),
+        ...(status === 'failed' ? { lastError: 'Razorpay reported that the refund failed.' } : {})
       });
       transaction.update(bookingRef, {
-        refundStatus: 'refunded', razorpayRefundId: result.id, refundedAt: now
+        refundStatus: status,
+        ...(status === 'refunded' ? { razorpayRefundId: result.id, refundedAt: now } : { refundUpdatedAt: now })
       });
+      return status;
     });
-    return json(res, 200, { refunded: true, bookingId, refundId: result.id, amountPaise: result.amount });
+    return json(res, 200, {
+      refunded: finalStatus === 'refunded', refundStatus: finalStatus,
+      bookingId, refundId: result.id, amountPaise: result.amount
+    });
   } catch (error) {
     if (refundRef && db) {
       try {
