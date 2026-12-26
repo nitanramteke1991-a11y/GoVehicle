@@ -10,10 +10,10 @@ async function claimPaymentOrderCreation(db, ref, userId, nowMs = Date.now(), le
     if (booking.customerId !== userId) return { kind: 'forbidden' };
     if (booking.paymentStatus === 'paid') return { kind: 'already_paid' };
     if (!['unpaid', 'created'].includes(booking.paymentStatus || 'unpaid')) return { kind: 'not_payable' };
-    if (booking.paymentStatus === 'created') return { kind: 'existing', booking };
     const payable = booking.status === 'pending' ||
       (booking.status === 'completed' && booking.paymentRequired === true);
     if (!payable) return { kind: 'not_payable' };
+    if (booking.paymentStatus === 'created') return { kind: 'existing', booking };
 
     const leaseUntil = Number(booking.paymentOrderCreationLeaseUntilMs || 0);
     if (booking.paymentOrderCreationStatus === 'creating' && leaseUntil > nowMs) {
