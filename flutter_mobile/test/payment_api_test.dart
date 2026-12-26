@@ -33,13 +33,13 @@ void main() {
   });
 
   test('verifies checkout response with the backend and rejects API failures', () async {
-    late http.Request captured;
+    final captured = <http.Request>[];
     final api = PaymentApi(
       baseUrl: 'https://payments.example.test/',
       tokenProvider: () async => 'firebase-id-token',
       client: MockClient((request) async {
-        captured = request;
-        return http.Response(jsonEncode({'verified': true, 'bookingId': 'booking_123'}), 200);
+        captured.add(request);
+        return http.Response(jsonEncode({'verified': true, 'bookingId': 'booking_123', 'notifiedDevices': 1}), 200);
       }),
     );
 
@@ -50,8 +50,9 @@ void main() {
       signature: 'checkout-signature',
     );
 
-    expect(captured.url.toString(), 'https://payments.example.test/api/payments/verify-payment');
-    expect(jsonDecode(captured.body), {
+    expect(captured.first.url.toString(), 'https://payments.example.test/api/payments/verify-payment');
+    expect(captured.last.url.toString(), 'https://payments.example.test/api/notifications/booking-status');
+    expect(jsonDecode(captured.first.body), {
       'bookingId': 'booking_123',
       'razorpay_order_id': 'order_123',
       'razorpay_payment_id': 'pay_123',
