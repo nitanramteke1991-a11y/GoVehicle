@@ -752,6 +752,8 @@ function goodsBookingRecord(overrides = {}) {
     drop: 'Chandrapur',
     goodsVehicleId: 'goods-vehicle-1',
     goodsVehicleOwnerUid: 'driver-online',
+    paymentRequired: true,
+    paymentStatus: 'unpaid',
     goodsDetails: {
       category: 'सामान',
       weight: '1000',
