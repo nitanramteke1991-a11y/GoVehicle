@@ -192,23 +192,23 @@ jobs:
               original = source
               # file_picker 8.1.4 uses the Groovy form: compileSdk 34.
               source = re.sub(
-                  r"(\bcompileSdk\\s*(?:=\\s*)?)34\b",
+                  r"(\bcompileSdk\s*(?:=\s*)?)34\b",
                   lambda match: match.group(1) + "36",
                   source,
               )
               source = re.sub(
-                  r"(\bcompileSdkVersion\\s*(?:=\\s*)?)34\b",
+                  r"(\bcompileSdkVersion\s*(?:=\s*)?)34\b",
                   lambda match: match.group(1) + "36",
                   source,
               )
-              if source == original and re.search(r"\bcompileSdk(?:Version)?\\s*(?:=\\s*)?34\b", source):
+              if source == original and re.search(r"\bcompileSdk(?:Version)?\s*(?:=\s*)?34\b", source):
                   raise SystemExit(f"Could not align compile SDK in {path}")
               path.write_text(source)
               print(f"Aligned {path} to Android API 36")
               for line in source.splitlines():
                   if "compileSdk" in line:
                       print(f"  {line.strip()}")
-              if re.search(r"\bcompileSdk(?:Version)?\\s*(?:=\\s*)?34\b", source):
+              if re.search(r"\bcompileSdk(?:Version)?\s*(?:=\s*)?34\b", source):
                   raise SystemExit(f"API 34 remains in {path}")
           PY
 
