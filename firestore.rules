@@ -12,18 +12,21 @@ service cloud.firestore {
     }
 
     function driverProfileIsApproved() {
-      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      return profile.role == "driver" && profile.driverApproved == true;
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(profilePath)
+        && get(profilePath).data.get("role", "") == "driver"
+        && get(profilePath).data.get("driverApproved", false) == true;
     }
 
     function driverProfileIsOnlineAndApproved() {
-      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
       let kycPath = /databases/$(database)/documents/driverKyc/$(request.auth.uid);
-      return profile.role == "driver"
-        && profile.driverApproved == true
-        && profile.isOnline == true
+      return exists(profilePath)
+        && get(profilePath).data.get("role", "") == "driver"
+        && get(profilePath).data.get("driverApproved", false) == true
+        && get(profilePath).data.get("isOnline", false) == true
         && exists(kycPath)
-        && get(kycPath).data.status == "approved";
+        && get(kycPath).data.get("status", "") == "approved";
     }
 
     function isDriver() {
@@ -112,12 +115,9 @@ service cloud.firestore {
       // Only the owning Admin may toggle active state or refresh its timestamp.
       // Restrict the changed fields; this also keeps owner, token and platform immutable.
       allow update: if isAdmin()
-        // Reject ownership/token/platform changes before evaluating any other fields.
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
-        && resource.data.keys().hasAll(["ownerUid", "token", "platform", "active", "updatedAt"])
-        && request.resource.data.keys().hasAll(["ownerUid", "token", "platform", "active", "updatedAt"])
         && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerUid == resource.data.ownerUid
+        // Only active state and timestamp may change; all identity/token fields remain immutable.
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool
         && request.resource.data.updatedAt is timestamp;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
@@ -620,7 +620,12 @@ service cloud.firestore {
           && resource.data.ownerUid == uid
           && resource.data.status == "pending"
           && request.resource.data.ownerUid == resource.data.ownerUid
-          && request.resource.data.documents == resource.data.documents
+          && request.resource.data.documents is map
+          && request.resource.data.documents.get("licenseFront", "") == resource.data.documents.get("licenseFront", "")
+          && request.resource.data.documents.get("licenseBack", "") == resource.data.documents.get("licenseBack", "")
+          && request.resource.data.documents.get("vehicleRc", "") == resource.data.documents.get("vehicleRc", "")
+          && request.resource.data.documents.get("insurance", null) == resource.data.documents.get("insurance", null)
+          && request.resource.data.documents.get("permit", null) == resource.data.documents.get("permit", null)
           && request.resource.data.submittedAt == resource.data.submittedAt
           && request.resource.data.status in ["approved", "rejected"]
           && request.resource.data.reviewedBy == request.auth.uid
