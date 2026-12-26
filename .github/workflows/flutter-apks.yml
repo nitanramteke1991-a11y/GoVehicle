@@ -129,21 +129,21 @@ jobs:
                   continue
               if root_build.suffix == ".kts":
                   root += '''
-          // GoVehicle: configure Android library compileSdk before project evaluation.
-          subprojects {
-              plugins.withId("com.android.library") {
-                  extensions.findByName("android")?.let { androidExtension ->
-                      runCatching {
-                          val compileSdkMethods = androidExtension.javaClass.methods.filter {
-                              (it.name == "compileSdkVersion" || it.name == "setCompileSdkVersion" || it.name == "setCompileSdk")
-                                  && it.parameterTypes.size == 1
-                                  && (it.parameterTypes[0] == Int::class.javaPrimitiveType
-                                      || it.parameterTypes[0] == Int::class.javaObjectType)
-                          }
-                          val compileSdkMethod = compileSdkMethods.firstOrNull()
-                              ?: error("Android library compileSdk setter not found on ${androidExtension.javaClass.name}")
-                          compileSdkMethod.invoke(androidExtension, 36)
+          // GoVehicle: enforce Android library compileSdk after all projects evaluate.
+          gradle.projectsEvaluated {
+              rootProject.allprojects { androidProject ->
+                  def androidExtension = androidProject.extensions.findByName("android")
+                  if (androidExtension != null && androidProject.plugins.hasPlugin("com.android.library")) {
+                      def setter = androidExtension.class.methods.find { method ->
+                          (method.name in ["compileSdkVersion", "setCompileSdkVersion", "setCompileSdk"]) &&
+                          method.parameterTypes.length == 1 &&
+                          (method.parameterTypes[0] == Integer.TYPE || method.parameterTypes[0] == Integer)
                       }
+                      if (setter == null) {
+                          throw new GradleException("No compileSdk setter found for ${androidProject.path}")
+                      }
+                      setter.invoke(androidExtension, 36)
+                      println("GoVehicle: forced ${androidProject.path} compileSdk to 36")
                   }
               }
           }
