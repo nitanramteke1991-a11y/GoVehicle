@@ -75,7 +75,10 @@ test.beforeEach(async () => {
     await setDoc(doc(db, 'goodsVehicles', 'goods-vehicle-1'), goodsVehicleRecord());
     await setDoc(doc(db, 'goodsVehicles', 'small-vehicle'), goodsVehicleRecord({ capacityKg: 999 }));
     await setDoc(doc(db, 'goodsVehicles', 'offline-vehicle'), goodsVehicleRecord({ availability: 'offline' }));
-    await setDoc(doc(db, 'bookings', 'goods-owner-booking'), goodsBookingRecord());
+    await setDoc(doc(db, 'bookings', 'goods-owner-booking'), goodsBookingRecord({
+    paymentRequired: true,
+    paymentStatus: 'paid',
+  }));
   });
 });
 
