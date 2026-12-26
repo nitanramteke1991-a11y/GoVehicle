@@ -1,5 +1,6 @@
 name: Firestore rules emulator tests
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main, flutter-v2-foundation, feature/admin-refunds, feature/driver-kyc-security, feature/booking-push-notifications]
   push:
