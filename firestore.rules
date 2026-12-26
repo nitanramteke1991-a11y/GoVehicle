@@ -83,8 +83,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
       // Device ownership and token identity are immutable after registration.
       // Only the owner Admin may toggle active state or refresh its timestamp.
-      allow update: if resource != null
-        && isAdmin()
+      allow update: if isAdmin()
         // Ownership, token and platform are immutable because only these two fields may change.
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool
@@ -415,12 +414,12 @@ service cloud.firestore {
       // Keep GPS and transition authorization in one allow expression so
       // Firestore short-circuits after a valid GPS write instead of evaluating
       // both independent allow statements.
-      allow update: if (isAdmin()
-        && !(request.resource.data.status == "started" && resource.data.status != "started")
+      allow update: if resource != null && request.resource != null && ((isAdmin()
+        && !(request.resource.data.get("status", "") == "started" && resource.data.get("status", "") != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
           "customerStartDecision", "customerStartRespondedAt", "startedAt"
-        ]))
+        ])))
         // Customers may cancel only their own pending, unpaid, unassigned booking.
         || (signedIn()
             && resource.data.customerId == request.auth.uid
