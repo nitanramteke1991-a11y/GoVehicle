@@ -418,6 +418,7 @@ class DriverBookingRepository {
     await _firestore.collection('bookings').doc(bookingId).update(
       buildGoodsDeliveryMarkedUpdate(at: FieldValue.serverTimestamp(), driverId: driver.uid),
     );
+    await _notifyBookingStatusBestEffort(bookingId, 'delivery_marked');
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyTrips(String uid) =>
