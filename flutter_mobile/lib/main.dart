@@ -524,10 +524,23 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
             user: user,
             navigatorKey: _goVehicleNavigatorKey,
             onSosAlert: _openAdminSosAlerts,
+            onBookingNotification: _openAdminBookingNotification,
           ));
         }
       });
     }
+  }
+
+  void _openAdminBookingNotification(String bookingId) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    _goVehicleNavigatorKey.currentState?.push(MaterialPageRoute<void>(
+      builder: (_) => AdminDashboardScreen(
+        user: user,
+        initialTab: 0,
+        onLanguageChanged: _changeLanguage,
+      ),
+    ));
   }
 
   void _openAdminSosAlerts(String alertId) {
