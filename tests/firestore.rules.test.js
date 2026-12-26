@@ -83,8 +83,8 @@ test.after(async () => {
 });
 
 test('only Admin can register and read their own mobile push tokens', async () => {
-  const admin = env.authenticatedContext('admin-1', { admin: true }).firestore();
-  const otherAdmin = env.authenticatedContext('admin-2', { admin: true }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  const otherAdmin = env.authenticatedContext('admin-2', { email: 'other-admin@example.com', admin: true }).firestore();
   const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   const tokenRef = doc(admin, 'adminDeviceTokens', 'admin-1-device');
   await assertSucceeds(setDoc(tokenRef, {
