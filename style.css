@@ -25,3 +25,48 @@
 .goods-vehicle-choice{display:block;width:100%;text-align:left;margin:8px 0;cursor:pointer;background:#fff;border:1px solid #d8deea;color:inherit}
 .goods-vehicle-choice.selected{border:2px solid #2457d6;background:#eff4ff}
 .goods-vehicle-choice p{margin:6px 0}
+
+/* GoVehicle Modern Hybrid UI — shared, additive presentation layer */
+:root{--gv-navy:#102044;--gv-blue:#2457d6;--gv-blue-deep:#183f9f;--gv-orange:#ff963f;--gv-canvas:#f4f7fc;--gv-surface:#fff;--gv-ink:#17233d;--gv-muted:#65728b;--gv-line:#e2e8f2;--gv-radius:20px;--gv-shadow:0 12px 34px rgba(16,32,68,.08)}
+html{overflow-x:hidden;scroll-behavior:smooth}
+body.gv-app{min-width:0;overflow-x:hidden;background:radial-gradient(ellipse at 50% -15%,#e4edff 0,transparent 42%),var(--gv-canvas);color:var(--gv-ink)}
+.gv-app .page-head{position:relative;overflow:hidden;background:linear-gradient(125deg,var(--gv-navy),#244f9e 72%,#3268c8);padding-top:24px;padding-bottom:30px}
+.gv-app .page-head:after{content:"";position:absolute;width:230px;height:230px;border:1px solid rgba(255,255,255,.12);border-radius:50%;right:-82px;top:-125px;box-shadow:0 0 0 28px rgba(255,255,255,.035),0 0 0 58px rgba(255,255,255,.025);pointer-events:none}
+.gv-app .page-head h1{font-size:clamp(27px,5vw,38px);font-weight:850;letter-spacing:-.5px}
+.gv-app .page-head p{max-width:680px;line-height:1.6}
+.gv-app .container.gv-shell{width:min(100% - 28px,1080px);margin:22px auto 36px;padding:0}
+.gv-app .card,.gv-app .portal{border:1px solid var(--gv-line);border-radius:var(--gv-radius);box-shadow:var(--gv-shadow);transition:border-color .18s ease,box-shadow .18s ease}
+.gv-app .card{padding:clamp(17px,3vw,24px)}
+.gv-app .card h2{color:var(--gv-navy);font-size:clamp(18px,2.4vw,22px);letter-spacing:-.2px}
+.gv-app .portal{min-width:0}
+.gv-app .portal:hover{border-color:#b8c9f2;box-shadow:0 16px 38px rgba(36,87,214,.12)}
+.gv-app .portal-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:#edf3ff;font-size:27px}
+.gv-app .field input,.gv-app .field select,.gv-app .field textarea,.gv-app .gv-language-switch select,.gv-app #goodsCategory{min-height:46px;border-color:#d5deed;border-radius:12px;transition:border-color .15s ease,box-shadow .15s ease}
+.gv-app .field input:focus,.gv-app .field select:focus,.gv-app .field textarea:focus,.gv-app #goodsCategory:focus{outline:0;border-color:var(--gv-blue);box-shadow:0 0 0 3px rgba(36,87,214,.13)}
+.gv-app .btn{min-height:44px;border-radius:13px;background:linear-gradient(135deg,var(--gv-blue),var(--gv-blue-deep));box-shadow:0 5px 13px rgba(36,87,214,.16);transition:transform .15s ease,filter .15s ease,box-shadow .15s ease}
+.gv-app .btn:hover{filter:brightness(1.05);box-shadow:0 7px 17px rgba(36,87,214,.2)}
+.gv-app .btn:active{transform:translateY(1px)}
+.gv-app .btn.secondary{background:#edf2ff;color:var(--gv-blue-deep);box-shadow:none}
+.gv-app .btn.danger{background:#fff0ef;color:#b42318;box-shadow:none}
+.gv-app .notice{border-radius:14px}
+.gv-app .status{border:1px solid #dce6fb;border-radius:12px;line-height:1.5}
+.gv-app .stat-grid{gap:12px}
+.gv-app .stat{border:1px solid #e8edf6;border-radius:15px;background:linear-gradient(145deg,#f8faff,#eef3fc);min-width:0}
+.gv-app .stat strong{color:var(--gv-navy);font-variant-numeric:tabular-nums}
+.gv-app .gv-tabs{border-radius:18px;border-color:#e0e7f3;box-shadow:0 10px 28px rgba(16,32,68,.12);backdrop-filter:blur(14px)}
+.gv-app .gv-tab{min-width:0;min-height:48px}
+.gv-app .gv-tab.active{background:#eaf0ff;color:var(--gv-blue-deep)}
+.gv-app .gv-page{min-width:0}
+.gv-app .gv-page>.card,.gv-app .gv-page>.card+.card{margin-bottom:14px}
+.gv-app .row-fields,.gv-app .row-fields>*{min-width:0}
+.gv-app .map{min-height:230px;border:1px solid #dce5f3}
+.gv-app :focus-visible{outline:3px solid var(--gv-orange);outline-offset:3px}
+.gv-app button:focus:not(:focus-visible),.gv-app a:focus:not(:focus-visible){outline:none}
+.gv-app img,.gv-app iframe,.gv-app table{max-width:100%}
+.gv-app table{width:100%;display:block;overflow-x:auto}
+.gv-app [aria-live]{overflow-wrap:anywhere}
+@media(max-width:800px){.gv-app .container.gv-shell{width:min(100% - 24px,680px);margin-top:16px}.gv-app .page-head{padding-left:16px;padding-right:16px}.gv-app .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.gv-app .container.gv-shell{width:calc(100% - 20px);margin-top:12px;margin-bottom:18px}.gv-app .page-head h1{margin-top:15px}.gv-app .gv-tabs{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));padding:7px;gap:3px}.gv-app .gv-tab{padding:8px 2px;font-size:17px}.gv-app .gv-tab span{font-size:10px;white-space:nowrap}.gv-app .gv-page{padding-bottom:86px}.gv-app .toolbar>.btn{flex:1 1 auto}.gv-app .map{height:245px}}
+@media(max-width:380px){.gv-app .container.gv-shell{width:calc(100% - 16px)}.gv-app .card{padding:14px;border-radius:16px}.gv-app .gv-tabs{left:6px;right:6px}.gv-app .gv-tab span{font-size:9px}.gv-app .row-fields{grid-template-columns:minmax(0,1fr)}.gv-app .stat-grid{gap:8px}.gv-app .stat{padding:11px}.gv-app .stat strong{font-size:21px}}
+@media(min-width:801px){.gv-app .container.gv-shell{margin-top:26px}.gv-app .gv-tabs{top:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.gv-app *,.gv-app *:before,.gv-app *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
