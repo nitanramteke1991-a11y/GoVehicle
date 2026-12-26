@@ -120,9 +120,9 @@ service cloud.firestore {
       allow update: if isAdmin()
         && resource.data.ownerUid == request.auth.uid
         // Keep identity/token fields immutable without evaluating a field-diff expression.
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.token == resource.data.token
-        && request.resource.data.platform == resource.data.platform
+        && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
+        && request.resource.data.get("token", "") == resource.data.get("token", "")
+        && request.resource.data.get("platform", "") == resource.data.get("platform", "")
         && request.resource.data.active is bool
         && request.resource.data.updatedAt is timestamp;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
