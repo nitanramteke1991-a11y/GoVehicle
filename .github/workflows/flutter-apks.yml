@@ -194,7 +194,7 @@ jobs:
           for path in cache.glob("*/android/build.gradle*"):
               source = path.read_text()
               updated, count = re.subn(
-                  r"(compileSdk(?:Version)?\\s*(?:=\\s*)?)(\\d+)",
+                  r"(compileSdk(?:Version)?\s*(?:=\s*)?)(\d+)",
                   lambda match: match.group(1) + "36",
                   source,
               )
