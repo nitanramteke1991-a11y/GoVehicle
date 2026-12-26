@@ -119,6 +119,42 @@ jobs:
               raise SystemExit("Could not set Android compileSdk to 36")
           s = s.replace('    id("dev.flutter.flutter-gradle-plugin")', '    id("dev.flutter.flutter-gradle-plugin")\n    id("com.google.gms.google-services")')
           app.write_text(s)
+
+          # Apply compileSdk 36 to plugin Android libraries as well as :app.
+          for root_build in (Path("android/build.gradle.kts"), Path("android/build.gradle")):
+              if not root_build.exists():
+                  continue
+              root = root_build.read_text()
+              if "GoVehicle: enforce Android library compileSdk 36" in root:
+                  continue
+              if root_build.suffix == ".kts":
+                  root += '''
+          // GoVehicle: enforce Android library compileSdk 36
+          subprojects {
+              afterEvaluate {
+                  extensions.findByName("android")?.let { androidExtension ->
+                      runCatching {
+                          androidExtension.javaClass
+                              .getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType)
+                              .invoke(androidExtension, 36)
+                      }
+                  }
+              }
+          }
+          '''
+              else:
+                  root += '''
+          // GoVehicle: enforce Android library compileSdk 36
+          subprojects {
+              afterEvaluate {
+                  def androidExtension = extensions.findByName("android")
+                  if (androidExtension != null) {
+                      androidExtension.compileSdkVersion 36
+                  }
+              }
+          }
+          '''
+              root_build.write_text(root)
           PY
 
       - name: Configure separate app IDs
