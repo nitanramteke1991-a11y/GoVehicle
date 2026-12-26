@@ -48,11 +48,10 @@ module.exports = async function notifyBookingStatus(req, res) {
     const booking = { id: bookingId, ...bookingSnapshot.data() };
     const targets = getBookingNotificationTargets(user, booking, event);
     const tokenDocs = [];
-    if (targets.userIds.length) {
+    for (const uid of targets.userIds.slice(0, 30)) {
       const users = await db.collection('userDeviceTokens')
-        .where('ownerUid', 'in', targets.userIds.slice(0, 30))
-        .where('active', '==', true).limit(500).get();
-      tokenDocs.push(...users.docs);
+        .where('ownerUid', '==', uid).limit(100).get();
+      tokenDocs.push(...users.docs.filter(doc => doc.data().active === true));
     }
     if (targets.notifyAdmins) {
       const admins = await db.collection('adminDeviceTokens')
@@ -64,7 +63,7 @@ module.exports = async function notifyBookingStatus(req, res) {
       const data = doc.data();
       if (typeof data.token === 'string' && data.token.length > 0) unique.set(data.token, doc);
     }
-    const docs = [...unique.values()];
+    const docs = [...unique.values()].slice(0, 500);
     if (!docs.length) {
       await eventRef.update({ status: 'failed', failure: 'no_recipient_devices', updatedAt: admin.firestore.FieldValue.serverTimestamp() });
       return json(res, 200, { queued: false, notifiedDevices: 0, reason: 'no_recipient_devices' });
