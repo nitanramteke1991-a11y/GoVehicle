@@ -7,9 +7,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // Check claim presence before reading it; non-admin tokens omit this key.
+      // Missing admin claims evaluate to null, which is not true.
       return request.auth != null
-        && request.auth.token.keys().hasAny(["admin"])
         && request.auth.token.admin == true;
     }
 
