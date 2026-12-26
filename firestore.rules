@@ -7,10 +7,10 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // Guard the optional custom claim before reading it.
-      return request.auth != null
-        && ("admin" in request.auth.token)
-        && request.auth.token.admin == true;
+      // Use a conditional so unauthenticated requests never dereference auth claims.
+      return request.auth == null
+        ? false
+        : request.auth.token.admin == true;
     }
 
     function driverProfileIsApproved() {
