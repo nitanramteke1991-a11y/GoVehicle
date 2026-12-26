@@ -117,12 +117,9 @@ service cloud.firestore {
       // without re-reading optional custom claims during an update.
       allow update: if request.auth != null
         && resource.data.get("ownerUid", "") == request.auth.uid
-        // Compare immutable fields explicitly to avoid diff() evaluation errors.
-        && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
-        && request.resource.data.get("token", "") == resource.data.get("token", "")
-        && request.resource.data.get("platform", "") == resource.data.get("platform", "")
-        && request.resource.data.get("active", false) is bool
-        && request.resource.data.get("updatedAt", null) == request.time;
+        // Only active state and timestamp may change; ownership and token identity stay fixed.
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
+        && request.resource.data.get("active", false) is bool;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
