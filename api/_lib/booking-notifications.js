@@ -28,6 +28,15 @@ function bookingNotificationEventId(bookingId, booking, event) {
   return bookingId + '_' + event;
 }
 
+function isNotificationClaimActive(eventData, nowMs = Date.now(), leaseMs = 5 * 60 * 1000) {
+  if (eventData?.status === 'sent') return true;
+  if (eventData?.status !== 'sending') return false;
+  const updatedAtMs = typeof eventData.updatedAt?.toMillis === 'function'
+    ? eventData.updatedAt.toMillis()
+    : NaN;
+  return Number.isFinite(updatedAtMs) && nowMs - updatedAtMs < leaseMs;
+}
+
 function validBookingId(value) {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 }
@@ -113,6 +122,7 @@ module.exports = {
   validBookingId,
   validBookingEvent,
   bookingNotificationEventId,
+  isNotificationClaimActive,
   getBookingEventEligibility,
   getBookingNotificationTargets,
   buildBookingPushMessage,
