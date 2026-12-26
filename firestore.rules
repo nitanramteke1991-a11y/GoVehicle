@@ -110,15 +110,11 @@ service cloud.firestore {
       // Device ownership and token identity are immutable after registration.
       // Only the owner Admin may toggle active state or refresh its timestamp.
       allow update: if isAdmin()
-        && resource.data.ownerUid == request.auth.uid
-        // Keep the owner, token, and platform immutable; only status and timestamp may change.
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.token == resource.data.token
-        && request.resource.data.platform == resource.data.platform
-        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.active is bool
-        && request.resource.data.updatedAt is timestamp;
+        && resource.data.get("ownerUid", "") == request.auth.uid
+        // The only mutable fields are active and updatedAt; identity fields stay immutable.
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
+        && request.resource.data.get("active", false) is bool
+        && request.resource.data.get("updatedAt", null) is timestamp;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -378,7 +374,7 @@ service cloud.firestore {
         && request.resource.data.customerId == request.auth.uid
         && request.resource.data.customerEmail == request.auth.token.email
         && request.resource.data.status == "pending"
-        && request.resource.data.assignedDriverId == null
+        && request.resource.data.get("assignedDriverId", null) == null
         // Client-created documents must not forge driver/system-owned fields.
         && !request.resource.data.keys().hasAny([
           "driverEmail", "acceptedAt", "driverLocation",
@@ -435,7 +431,7 @@ service cloud.firestore {
       allow read: if isAdmin()
         || (signedIn()
             && (resource.data.customerId == request.auth.uid
-                || (isDriver() && resource.data.assignedDriverId == request.auth.uid)
+                || (isDriver() && resource.data.get("assignedDriverId", null) == request.auth.uid)
                 || (isOnlineDriver() && resource.data.status == "pending"
                     && (resource.data.get("serviceType", "ride") != "goods"
                         || resource.data.get("goodsVehicleOwnerUid", "") == request.auth.uid))));
@@ -457,7 +453,7 @@ service cloud.firestore {
             && resource.data.customerId == request.auth.uid
             && resource.data.get("status", "") == "pending"
             && (!resource.data.keys().hasAny(["assignedDriverId"])
-                || resource.data.assignedDriverId == null)
+                || resource.data.get("assignedDriverId", null) == null)
             && resource.data.get("paymentRequired", false) == true
             && resource.data.get("paymentStatus", "") == "unpaid"
             && request.resource.data.get("status", "") == "cancelled"
@@ -468,10 +464,10 @@ service cloud.firestore {
         // Only an online driver may claim an unassigned pending booking.
         || (isOnlineDriver()
             && resource.data.status == "pending"
-            && resource.data.assignedDriverId == null
+            && resource.data.get("assignedDriverId", null) == null
             && (resource.data.get("paymentRequired", false) != true || resource.data.get("paymentStatus", "unpaid") == "paid")
             && request.resource.data.status == "accepted"
-            && request.resource.data.assignedDriverId == request.auth.uid
+            && request.resource.data.get("assignedDriverId", null) == request.auth.uid
             && request.resource.data.driverEmail == request.auth.token.email
             && request.resource.data.acceptedAt is timestamp
             && (resource.data.get("serviceType", "ride") != "goods"
@@ -482,45 +478,45 @@ service cloud.firestore {
         || (isDriver() && (
             // Assigned approved driver creates a fresh, pending start request.
             (resource.data.status == "accepted"
-              && resource.data.assignedDriverId == request.auth.uid
+              && resource.data.get("assignedDriverId", null) == request.auth.uid
               && (!resource.data.keys().hasAny(["startRequestId"])
-                  || resource.data.customerStartDecision == "declined")
-              && request.resource.data.startRequestId is string
-              && request.resource.data.startRequestId.matches("^[a-f0-9]{32}$")
+                  || resource.data.get("customerStartDecision", "") == "declined")
+              && request.resource.data.get("startRequestId", "") is string
+              && request.resource.data.get("startRequestId", "").matches("^[a-f0-9]{32}$")
               && (!resource.data.keys().hasAny(["startRequestId"])
-                  || request.resource.data.startRequestId != resource.data.startRequestId)
-              && request.resource.data.startRequestAt == request.time
+                  || request.resource.data.get("startRequestId", "") != resource.data.get("startRequestId", ""))
+              && request.resource.data.get("startRequestAt", null) == request.time
               && request.resource.data.get("startRequestBy", "") == request.auth.uid
-              && request.resource.data.customerStartDecision == "pending"
+              && request.resource.data.get("customerStartDecision", "") == "pending"
               && request.resource.data.get("customerStartRespondedAt", null) == null
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(["startRequestId", "startRequestAt", "startRequestBy", "customerStartDecision", "customerStartRespondedAt"]))
             // The assigned goods driver can mark arrival, but cannot complete the booking.
             || (resource.data.get("serviceType", "ride") == "goods"
-              && resource.data.assignedDriverId == request.auth.uid
+              && resource.data.get("assignedDriverId", null) == request.auth.uid
               && resource.data.status == "started"
               && (!resource.data.keys().hasAny(["deliveryStatus"])
-                  || resource.data.deliveryStatus == "not_started")
-              && request.resource.data.deliveryStatus == "awaiting_customer_confirmation"
-              && request.resource.data.deliveryMarkedBy == request.auth.uid
-              && request.resource.data.deliveryMarkedAt == request.time
+                  || resource.data.get("deliveryStatus", "") == "not_started")
+              && request.resource.data.get("deliveryStatus", "") == "awaiting_customer_confirmation"
+              && request.resource.data.get("deliveryMarkedBy", "") == request.auth.uid
+              && request.resource.data.get("deliveryMarkedAt", null) == request.time
               && request.resource.data.updatedAt == request.time
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]))
             // The assigned driver can start only after the customer confirms this request.
-            || (resource.data.assignedDriverId == request.auth.uid
+            || (resource.data.get("assignedDriverId", null) == request.auth.uid
               && resource.data.status == "accepted"
               && resource.data.get("startRequestBy", "") == request.auth.uid
-              && resource.data.startRequestId is string
-              && resource.data.customerStartDecision == "confirmed"
+              && resource.data.get("startRequestId", "") is string
+              && resource.data.get("customerStartDecision", "") == "confirmed"
               && request.resource.data.status == "started"
-              && request.resource.data.startRequestId == resource.data.startRequestId
-              && request.resource.data.customerStartDecision == "confirmed"
+              && request.resource.data.get("startRequestId", "") == resource.data.get("startRequestId", "")
+              && request.resource.data.get("customerStartDecision", "") == "confirmed"
               && request.resource.data.startedAt == request.time
               && request.resource.data.updatedAt == request.time
               && request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(["status", "startedAt", "updatedAt"]))
-            || (resource.data.assignedDriverId == request.auth.uid
+            || (resource.data.get("assignedDriverId", null) == request.auth.uid
               && resource.data.status == "started"
               && resource.data.get("serviceType", "ride") != "goods"
               && request.resource.data.status == "completed"
@@ -531,13 +527,13 @@ service cloud.firestore {
         || (signedIn()
             && resource.data.customerId == request.auth.uid
             && resource.data.status == "accepted"
-            && resource.data.startRequestId is string
-            && resource.data.get("startRequestBy", "") == resource.data.assignedDriverId
-            && resource.data.customerStartDecision == "pending"
-            && request.resource.data.startRequestId == resource.data.startRequestId
-            && request.resource.data.startRequestAt == resource.data.startRequestAt
+            && resource.data.get("startRequestId", "") is string
+            && resource.data.get("startRequestBy", "") == resource.data.get("assignedDriverId", null)
+            && resource.data.get("customerStartDecision", "") == "pending"
+            && request.resource.data.get("startRequestId", "") == resource.data.get("startRequestId", "")
+            && request.resource.data.get("startRequestAt", null) == resource.data.get("startRequestAt", null)
             && request.resource.data.get("startRequestBy", "") == resource.data.get("startRequestBy", "")
-            && request.resource.data.customerStartDecision in ["confirmed", "declined"]
+            && request.resource.data.get("customerStartDecision", "") in ["confirmed", "declined"]
             && request.resource.data.customerStartRespondedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["customerStartDecision", "customerStartRespondedAt"]))
@@ -546,10 +542,10 @@ service cloud.firestore {
             && resource.data.get("serviceType", "ride") == "goods"
             && resource.data.customerId == request.auth.uid
             && resource.data.status == "started"
-            && resource.data.deliveryStatus == "awaiting_customer_confirmation"
-            && resource.data.deliveryMarkedBy == resource.data.assignedDriverId
-            && resource.data.deliveryMarkedAt is timestamp
-            && request.resource.data.deliveryStatus == "confirmed"
+            && resource.data.get("deliveryStatus", "") == "awaiting_customer_confirmation"
+            && resource.data.get("deliveryMarkedBy", "") == resource.data.get("assignedDriverId", null)
+            && resource.data.get("deliveryMarkedAt", null) is timestamp
+            && request.resource.data.get("deliveryStatus", "") == "confirmed"
             && request.resource.data.deliveryConfirmedBy == request.auth.uid
             && request.resource.data.deliveryConfirmedAt == request.time
             && request.resource.data.status == "completed"
@@ -622,13 +618,13 @@ service cloud.firestore {
           && validKycDocuments()
         ) || (
           isAdmin()
-          && resource.data.status == "pending"
-          && request.resource.data.status in ["approved", "rejected"]
-          && request.resource.data.ownerUid == resource.data.ownerUid
-          && request.resource.data.documents == resource.data.documents
-          && request.resource.data.submittedAt == resource.data.submittedAt
-          && request.resource.data.reviewedBy == request.auth.uid
-          && request.resource.data.reviewedAt is timestamp
+          && resource.data.get("status", "") == "pending"
+          && request.resource.data.get("status", "") in ["approved", "rejected"]
+          && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
+          && request.resource.data.get("documents", {}) == resource.data.get("documents", {})
+          && request.resource.data.get("submittedAt", null) == resource.data.get("submittedAt", null)
+          && request.resource.data.get("reviewedBy", "") == request.auth.uid
+          && request.resource.data.get("reviewedAt", null) is timestamp
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             "status", "reviewedBy", "reviewedAt", "rejectionReason"
           ])
