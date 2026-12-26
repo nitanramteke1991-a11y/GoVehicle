@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main, flutter-v2-foundation, feature/admin-refunds, feature/driver-kyc-security, feature/booking-push-notifications]
   push:
-    branches: [main, flutter-v2-foundation, feature/admin-financial-reports, feature/driver-kyc-security]
+    branches: [main, flutter-v2-foundation, feature/admin-financial-reports, feature/driver-kyc-security, feature/booking-push-notifications]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
