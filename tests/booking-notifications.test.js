@@ -1,0 +1,46 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  validBookingId, getBookingEventEligibility,
+  getBookingNotificationTargets, buildBookingPushMessage,
+} = require('../api/_lib/booking-notifications');
+
+const base = { id: 'booking_1', customerId: 'customer-1', assignedDriverId: 'driver-1', status: 'accepted' };
+
+test('booking event eligibility is tied to authenticated participant and canonical state', () => {
+  assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, base, 'accepted').allowed, true);
+  assert.equal(getBookingEventEligibility({ uid: 'attacker' }, base, 'accepted').allowed, false);
+  assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, base, 'accepted').allowed, false);
+  assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, paymentStatus: 'paid' }, 'payment_paid').allowed, true);
+  assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, { ...base, status: 'started' }, 'started').allowed, true);
+  assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, { ...base, status: 'completed' }, 'completed').allowed, true);
+  assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, status: 'cancelled', cancelledBy: 'customer-1' }, 'cancelled').allowed, true);
+});
+
+test('trip-start request and confirmation events require the expected actor and state', () => {
+  const request = { ...base, startRequestBy: 'driver-1', customerStartDecision: 'pending' };
+  assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, request, 'start_requested').allowed, true);
+  assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, request, 'start_requested').allowed, false);
+  assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, customerStartDecision: 'confirmed' }, 'start_confirmed').allowed, true);
+});
+
+test('notification targets exclude the actor and include the relevant participant and Admin', () => {
+  assert.deepEqual(getBookingNotificationTargets({ uid: 'driver-1' }, base, 'accepted'), {
+    userIds: ['customer-1'], notifyAdmins: true,
+  });
+  assert.deepEqual(getBookingNotificationTargets({ uid: 'customer-1' }, { ...base, status: 'cancelled' }, 'cancelled'), {
+    userIds: ['driver-1'], notifyAdmins: true,
+  });
+  assert.equal(getBookingNotificationTargets({ uid: 'customer-1' }, base, 'booking_created').notifyAdmins, true);
+});
+
+test('push payload is generic and contains only booking reference and event', () => {
+  const payload = buildBookingPushMessage('started', 'booking_1');
+  assert.deepEqual(payload.data, { type: 'booking_status', event: 'started', bookingId: 'booking_1' });
+  assert.equal(JSON.stringify(payload).includes('customerPhone'), false);
+  assert.throws(() => buildBookingPushMessage('../private', 'booking_1'));
+  assert.throws(() => buildBookingPushMessage('started', '../private'));
+  assert.equal(validBookingId('booking_1'), true);
+  assert.equal(validBookingId('../private'), false);
+});
