@@ -131,7 +131,7 @@ jobs:
                   root += '''
           // GoVehicle: enforce Android library compileSdk after all projects evaluate.
           gradle.projectsEvaluated {
-              rootProject.allprojects { androidProject ->
+              rootProject.allprojects.forEach { androidProject ->
                   val androidExtension = androidProject.extensions.findByName("android")
                   if (androidExtension != null && androidProject.plugins.hasPlugin("com.android.library")) {
                       val setter = androidExtension.javaClass.methods.firstOrNull { method ->
@@ -145,18 +145,6 @@ jobs:
                   }
               }
           }          '''
-              else:
-                  root += '''
-          // GoVehicle: configure Android library compileSdk before project evaluation.
-          subprojects {
-              plugins.withId("com.android.library") {
-                  def androidExtension = extensions.findByName("android")
-                  if (androidExtension != null) {
-                      androidExtension.compileSdkVersion 36
-                  }
-              }
-          }
-          '''
               root_build.write_text(root)
           PY
 
