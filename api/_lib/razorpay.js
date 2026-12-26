@@ -75,6 +75,7 @@ async function createOrder({ bookingId, booking, db }) {
       Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64'),
       'Content-Type': 'application/json'
     },
+    signal: AbortSignal.timeout(20000),
     body: JSON.stringify({ amount, currency: 'INR', receipt, notes: { bookingId, platform: 'GoVehicle' } })
   });
   const result = await response.json().catch(() => ({}));
