@@ -7,8 +7,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
+      // Missing custom claims evaluate to null, which is not an Admin grant.
       return request.auth != null
-        && request.auth.token.get("admin", false) == true;
+        && request.auth.token.admin == true;
     }
 
     function driverProfileIsApproved() {
