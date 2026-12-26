@@ -110,6 +110,7 @@ class LiveTripTrackingCard extends StatefulWidget {
     required this.updatedAt,
     this.accuracyMeters,
     this.now,
+    this.clock,
     this.staleAfter = const Duration(minutes: 2),
   });
 
@@ -120,6 +121,7 @@ class LiveTripTrackingCard extends StatefulWidget {
   /// Fixed time for deterministic widget tests. In production, the card
   /// refreshes its age automatically while it is visible.
   final DateTime? now;
+  final DateTime Function()? clock;
   final Duration staleAfter;
 
   @override
@@ -138,7 +140,7 @@ class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
   @override
   void didUpdateWidget(covariant LiveTripTrackingCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.now != widget.now) {
+    if (oldWidget.now != widget.now || oldWidget.clock != widget.clock) {
       _freshnessTimer?.cancel();
       _freshnessTimer = null;
       _startFreshnessTimerIfNeeded();
@@ -146,7 +148,7 @@ class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
   }
 
   void _startFreshnessTimerIfNeeded() {
-    if (widget.now != null) return;
+    if (widget.now != null && widget.clock == null) return;
     _freshnessTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) setState(() {});
     });
@@ -160,7 +162,7 @@ class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
 
   @override
   Widget build(BuildContext context) {
-    final currentTime = widget.now ?? DateTime.now();
+    final currentTime = widget.clock?.call() ?? widget.now ?? DateTime.now();
     final location = widget.driverLocation;
     final updatedAt = widget.updatedAt;
     if (location == null || updatedAt == null) {
