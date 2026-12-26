@@ -11,15 +11,21 @@ service cloud.firestore {
     }
 
     function driverProfileIsApproved() {
-      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      return profile.role == "driver" && profile.driverApproved == true;
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(profilePath)
+        && get(profilePath).data.get("role", "") == "driver"
+        && get(profilePath).data.get("driverApproved", false) == true;
     }
 
     function driverProfileIsOnlineAndApproved() {
-      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      return profile.role == "driver"
-        && profile.driverApproved == true
-        && profile.isOnline == true;
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      let kycPath = /databases/$(database)/documents/driverKyc/$(request.auth.uid);
+      return exists(profilePath)
+        && get(profilePath).data.get("role", "") == "driver"
+        && get(profilePath).data.get("driverApproved", false) == true
+        && get(profilePath).data.get("isOnline", false) == true
+        && exists(kycPath)
+        && get(kycPath).data.get("status", "") == "approved";
     }
 
     function isDriver() {
@@ -69,7 +75,7 @@ service cloud.firestore {
     // FCM tokens are private to the Admin account that registered each device.
     // Server-side notification dispatch uses the Admin SDK and bypasses client rules.
     match /adminDeviceTokens/{tokenId} {
-      allow create, update: if isAdmin()
+      allow create: if isAdmin()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.token is string
         && request.resource.data.token.size() > 0
@@ -78,6 +84,17 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
         && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
+      // Device ownership and token identity are immutable after registration.
+      // Only the owner Admin may toggle active state or refresh its timestamp.
+      allow update: if isAdmin()
+        && resource.data.ownerUid == request.auth.uid
+        // Registration identity is immutable; only activity and refresh time may change.
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.token == resource.data.token
+        && request.resource.data.platform == resource.data.platform
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"]);
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -404,8 +421,8 @@ service cloud.firestore {
       // Keep GPS and transition authorization in one allow expression so
       // Firestore short-circuits after a valid GPS write instead of evaluating
       // both independent allow statements.
-      allow update: if (isAdmin()
-        && !(request.resource.data.status == "started" && resource.data.status != "started")
+      allow update: if resource != null && request.resource != null && ((isAdmin()
+        && !(request.resource.data.get("status", "") == "started" && resource.data.get("status", "") != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
           "customerStartDecision", "customerStartRespondedAt", "startedAt"
@@ -512,7 +529,7 @@ service cloud.firestore {
             && request.resource.data.status == "completed"
             && request.resource.data.updatedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]));
+              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"])));
 
       allow delete: if isAdmin();
     }
@@ -523,5 +540,77 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow create, update, delete: if false;
     }
+ 
+    // KYC metadata contains private Storage object paths, never public download URLs.
+    match /driverKyc/{uid} {
+      function validKycDocuments() {
+        return request.resource.data.documents is map
+          && request.resource.data.documents.keys().hasAll(["licenseFront", "licenseBack", "vehicleRc"])
+          && request.resource.data.documents.keys().hasOnly([
+            "licenseFront", "licenseBack", "vehicleRc", "insurance", "permit"
+          ])
+          && request.resource.data.documents.licenseFront is string
+          && request.resource.data.documents.licenseFront.matches(
+            "^driver-kyc/" + uid + "/license-front/[A-Za-z0-9._-]+$"
+          )
+          && request.resource.data.documents.licenseBack is string
+          && request.resource.data.documents.licenseBack.matches(
+            "^driver-kyc/" + uid + "/license-back/[A-Za-z0-9._-]+$"
+          )
+          && request.resource.data.documents.vehicleRc is string
+          && request.resource.data.documents.vehicleRc.matches(
+            "^driver-kyc/" + uid + "/vehicle-rc/[A-Za-z0-9._-]+$"
+          )
+          && (!request.resource.data.documents.keys().hasAny(["insurance"])
+              || (request.resource.data.documents.insurance is string
+                  && request.resource.data.documents.insurance.matches(
+                    "^driver-kyc/" + uid + "/insurance/[A-Za-z0-9._-]+$"
+                  )))
+          && (!request.resource.data.documents.keys().hasAny(["permit"])
+              || (request.resource.data.documents.permit is string
+                  && request.resource.data.documents.permit.matches(
+                    "^driver-kyc/" + uid + "/permit/[A-Za-z0-9._-]+$"
+                  )));
+      }
+
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.ownerUid == uid
+        && request.resource.data.status == "pending"
+        && request.resource.data.submittedAt is timestamp
+        && request.resource.data.keys().hasOnly(["ownerUid", "status", "documents", "submittedAt"])
+        && validKycDocuments();
+
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+
+      allow update: if resource != null && request.resource != null && ((
+          signedIn()
+          && request.auth.uid == uid
+          && resource.data.ownerUid == uid
+          && resource.data.status in ["pending", "rejected"]
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.status == "pending"
+          && request.resource.data.submittedAt is timestamp
+          && request.resource.data.keys().hasOnly(["ownerUid", "status", "documents", "submittedAt"])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "status", "documents", "submittedAt", "reviewedBy", "reviewedAt", "rejectionReason"
+          ])
+          && validKycDocuments()
+        ) || (
+          isAdmin()
+          && resource.data.status == "pending"
+          && request.resource.data.status in ["approved", "rejected"]
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.documents == resource.data.documents
+          && request.resource.data.reviewedBy == request.auth.uid
+          && request.resource.data.reviewedAt is timestamp
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            "status", "reviewedBy", "reviewedAt", "rejectionReason"
+          ])
+        ));
+
+      allow delete: if false;
+    }
+
   }
 }

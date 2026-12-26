@@ -37,6 +37,15 @@ test.beforeEach(async () => {
     await setDoc(doc(db, 'users', 'driver-online'), {
       uid: 'driver-online', email: 'online@example.com', role: 'driver', driverApproved: true, isOnline: true,
     });
+    await setDoc(doc(db, 'driverKyc', 'driver-online'), {
+      ownerUid: 'driver-online', status: 'approved',
+      documents: {
+        licenseFront: 'driver-kyc/driver-online/license-front/front.jpg',
+        licenseBack: 'driver-kyc/driver-online/license-back/back.jpg',
+        vehicleRc: 'driver-kyc/driver-online/vehicle-rc/rc.pdf',
+      },
+      submittedAt: Timestamp.now(), reviewedBy: 'admin-1', reviewedAt: Timestamp.now(),
+    });
     await setDoc(doc(db, 'users', 'driver-offline'), {
       uid: 'driver-offline', email: 'offline@example.com', role: 'driver', driverApproved: true, isOnline: false,
     });
@@ -74,8 +83,8 @@ test.after(async () => {
 });
 
 test('only Admin can register and read their own mobile push tokens', async () => {
-  const admin = env.authenticatedContext('admin-1', { admin: true }).firestore();
-  const otherAdmin = env.authenticatedContext('admin-2', { admin: true }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  const otherAdmin = env.authenticatedContext('admin-2', { email: 'other-admin@example.com', admin: true }).firestore();
   const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   const tokenRef = doc(admin, 'adminDeviceTokens', 'admin-1-device');
   await assertSucceeds(setDoc(tokenRef, {

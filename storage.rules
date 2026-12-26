@@ -1,0 +1,30 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+
+    // KYC files are private: only the applicant and an Admin may read them.
+    // Uploads are limited to known document types, safe MIME types and 10 MB.
+    match /driver-kyc/{uid}/{documentType}/{fileName} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && documentType in [
+          "license-front", "license-back", "vehicle-rc",
+          "insurance", "permit"
+        ]
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches(
+          "^(application/pdf|image/jpeg|image/png)$"
+        );
+      allow delete: if false;
+    }
+  }
+}
