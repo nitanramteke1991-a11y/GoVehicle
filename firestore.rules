@@ -112,12 +112,12 @@ service cloud.firestore {
       // Only the owning Admin may toggle active state or refresh its timestamp.
       // Restrict the changed fields; this also keeps owner, token and platform immutable.
       allow update: if isAdmin()
-        && resource.data.keys().hasAll(["ownerUid", "token", "platform", "active"])
+        // Reject ownership/token/platform changes before evaluating any other fields.
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
+        && resource.data.keys().hasAll(["ownerUid", "token", "platform", "active", "updatedAt"])
         && request.resource.data.keys().hasAll(["ownerUid", "token", "platform", "active", "updatedAt"])
         && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid
-        // Only the mutable state fields may change; token identity and platform remain immutable.
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool
         && request.resource.data.updatedAt is timestamp;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
