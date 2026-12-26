@@ -14,6 +14,20 @@ const EVENT_CONFIG = {
 
 function validBookingEvent(value) { return typeof value === 'string' && Object.hasOwn(EVENT_CONFIG, value); }
 
+function bookingNotificationEventId(bookingId, booking, event) {
+  if (!validBookingId(bookingId) || !validBookingEvent(event)) {
+    throw new TypeError('A valid booking ID and event are required.');
+  }
+  if (event === 'start_requested' || event === 'start_confirmed') {
+    const requestId = booking?.startRequestId;
+    if (typeof requestId !== 'string' || !/^[a-f0-9]{32}$/.test(requestId)) {
+      throw new TypeError('A valid trip start request ID is required.');
+    }
+    return bookingId + '_' + event + '_' + requestId;
+  }
+  return bookingId + '_' + event;
+}
+
 function validBookingId(value) {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 }
@@ -37,6 +51,7 @@ function getBookingEventEligibility(user, booking, event) {
         ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
     case 'start_requested':
       return driver && booking.status === 'accepted' &&
+        typeof booking.startRequestId === 'string' && /^[a-f0-9]{32}$/.test(booking.startRequestId) &&
         booking.startRequestBy === user.uid && booking.customerStartDecision === 'pending'
         ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
     case 'started':
@@ -49,7 +64,8 @@ function getBookingEventEligibility(user, booking, event) {
       ) ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
     case 'start_confirmed':
       return customer && booking.status === 'accepted' &&
-        booking.customerStartDecision === 'confirmed'
+        typeof booking.startRequestId === 'string' && /^[a-f0-9]{32}$/.test(booking.startRequestId) &&
+        booking.startRequestBy === booking.assignedDriverId && booking.customerStartDecision === 'confirmed'
         ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
     case 'completed':
       return booking.status === 'completed' && (customer || driver)
@@ -96,6 +112,7 @@ module.exports = {
   EVENT_CONFIG,
   validBookingId,
   validBookingEvent,
+  bookingNotificationEventId,
   getBookingEventEligibility,
   getBookingNotificationTargets,
   buildBookingPushMessage,
