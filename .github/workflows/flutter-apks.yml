@@ -132,22 +132,19 @@ jobs:
           // GoVehicle: enforce Android library compileSdk after all projects evaluate.
           gradle.projectsEvaluated {
               rootProject.allprojects { androidProject ->
-                  def androidExtension = androidProject.extensions.findByName("android")
+                  val androidExtension = androidProject.extensions.findByName("android")
                   if (androidExtension != null && androidProject.plugins.hasPlugin("com.android.library")) {
-                      def setter = androidExtension.class.methods.find { method ->
-                          (method.name in ["compileSdkVersion", "setCompileSdkVersion", "setCompileSdk"]) &&
-                          method.parameterTypes.length == 1 &&
-                          (method.parameterTypes[0] == Integer.TYPE || method.parameterTypes[0] == Integer)
-                      }
-                      if (setter == null) {
-                          throw new GradleException("No compileSdk setter found for ${androidProject.path}")
-                      }
+                      val setter = androidExtension.javaClass.methods.firstOrNull { method ->
+                          method.name in listOf("compileSdkVersion", "setCompileSdkVersion", "setCompileSdk") &&
+                              method.parameterTypes.size == 1 &&
+                              (method.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                                  method.parameterTypes[0] == Int::class.javaObjectType)
+                      } ?: throw GradleException("No compileSdk setter found for ${androidProject.path}")
                       setter.invoke(androidExtension, 36)
                       println("GoVehicle: forced ${androidProject.path} compileSdk to 36")
                   }
               }
-          }
-          '''
+          }          '''
               else:
                   root += '''
           // GoVehicle: configure Android library compileSdk before project evaluation.
