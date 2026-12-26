@@ -18,7 +18,6 @@ test.before(async () => {
 test.after(async () => { if (env) await env.cleanup(); });
 
 test('diagnostic: Admin token update with client Date timestamp', async () => {
-  await env.clearFirestore();
   const db = env.authenticatedContext('admin-diagnostic', { admin: true }).firestore();
   const ref = doc(db, 'adminDeviceTokens', 'diagnostic-device');
   await assertSucceeds(setDoc(ref, {
@@ -29,7 +28,6 @@ test('diagnostic: Admin token update with client Date timestamp', async () => {
 });
 
 test('diagnostic: Admin token update after rejected owner change', async () => {
-  await env.clearFirestore();
   const db = env.authenticatedContext('admin-sequence', { admin: true }).firestore();
   const ref = doc(db, 'adminDeviceTokens', 'sequence-device');
   await assertSucceeds(setDoc(ref, {
@@ -42,7 +40,6 @@ test('diagnostic: Admin token update after rejected owner change', async () => {
 });
 
 test('diagnostic: Admin token serverTimestamp update after rejected owner change', async () => {
-  await env.clearFirestore();
   const db = env.authenticatedContext('admin-server-ts', { admin: true }).firestore();
   const ref = doc(db, 'adminDeviceTokens', 'server-ts-device');
   await assertSucceeds(setDoc(ref, {
@@ -55,7 +52,6 @@ test('diagnostic: Admin token serverTimestamp update after rejected owner change
 });
 
 test('diagnostic: Admin KYC approval with client Date timestamp', async () => {
-  await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'driverKyc', 'kyc-diagnostic'), {
       ownerUid: 'kyc-diagnostic', status: 'pending',
