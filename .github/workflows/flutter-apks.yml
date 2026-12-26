@@ -113,6 +113,10 @@ jobs:
           settings.write_text(s)
           app = Path("android/app/build.gradle.kts")
           s = app.read_text()
+          import re
+          s, count = re.subn(r"compileSdk\\s*=\\s*[^\\n]+", "compileSdk = 36", s, count=1)
+          if count != 1:
+              raise SystemExit("Could not set Android compileSdk to 36")
           s = s.replace('    id("dev.flutter.flutter-gradle-plugin")', '    id("dev.flutter.flutter-gradle-plugin")\n    id("com.google.gms.google-services")')
           app.write_text(s)
           PY
