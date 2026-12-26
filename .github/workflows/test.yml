@@ -6,9 +6,11 @@ on:
       - main
       - feature/google-cloud-run-hosting
       - flutter-v2-foundation
+      - feature/admin-financial-reports
   pull_request:
     branches:
       - main
+      - flutter-v2-foundation
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
