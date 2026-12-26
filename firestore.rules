@@ -112,8 +112,9 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
       // Only the owning Admin may toggle active state or refresh its timestamp.
       // The token identity and owner remain immutable; only active and updatedAt may change.
-      allow update: if signedIn()
-        && resource.data.ownerUid == request.auth.uid
+      allow update: if isAdmin()
+        && resource.data.get("ownerUid", "") == request.auth.uid
+        && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool
         && request.resource.data.updatedAt is timestamp;
