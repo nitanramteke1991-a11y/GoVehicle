@@ -197,7 +197,7 @@ jobs:
               source = path.read_text()
               # Pin Android plugin modules to the same API level as the app.
               updated, count = re.subn(
-                  r"(?m)^(\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?)[^\\r\\n]+",
+                  r"(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\r\n]+",
                   lambda match: match.group(1) + "36",
                   source,
               )
@@ -213,7 +213,7 @@ jobs:
               raise SystemExit("file_picker Android Gradle file was not found in the Pub cache")
           for path in picker_files:
               source = path.read_text()
-              if not re.search(r"(?m)^\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?36\\b", source):
+              if not re.search(r"(?m)^\s*compileSdk(?:Version)?\s*(?:=\s*)?36\b", source):
                   raise SystemExit(f"file_picker compileSdk was not raised to 36: {path}")
               print(f"Verified file_picker compileSdk 36: {path}")
           PY
