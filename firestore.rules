@@ -112,14 +112,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
       // Device ownership and token identity are immutable after registration.
       // Only the owner Admin may toggle active state or refresh its timestamp.
-      allow update: if request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.token == resource.data.token
-        && request.resource.data.platform == resource.data.platform
+      allow update: if isAdmin()
+        && resource.data.ownerUid == request.auth.uid
+        // Existing token identity and ownership are immutable; only active state and timestamp may change.
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool
-        && request.resource.data.updatedAt is timestamp
-        && isAdmin()
-        && resource.data.ownerUid == request.auth.uid;
+        && request.resource.data.updatedAt is timestamp;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
