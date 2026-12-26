@@ -17,9 +17,12 @@ service cloud.firestore {
 
     function driverProfileIsOnlineAndApproved() {
       let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let kycPath = /databases/$(database)/documents/driverKyc/$(request.auth.uid);
       return profile.role == "driver"
         && profile.driverApproved == true
-        && profile.isOnline == true;
+        && profile.isOnline == true
+        && exists(kycPath)
+        && get(kycPath).data.status == "approved";
     }
 
     function isDriver() {
