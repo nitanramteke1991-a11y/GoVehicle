@@ -191,10 +191,13 @@ jobs:
               raise SystemExit(f"Pub cache not found: {cache}")
 
           changed = []
-          for path in cache.glob("*/android/build.gradle*"):
+          for path in cache.rglob("build.gradle*"):
+              if "android" not in path.parts:
+                  continue
               source = path.read_text()
+              # Pin Android plugin modules to the same API level as the app.
               updated, count = re.subn(
-                  r"(compileSdk(?:Version)?\s*(?:=\s*)?)(\d+)",
+                  r"(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)[^\r\n]+",
                   lambda match: match.group(1) + "36",
                   source,
               )
@@ -204,6 +207,15 @@ jobs:
           print(f"Updated Android plugin compileSdk in {len(changed)} files")
           for path in changed:
               print(path)
+
+          picker_files = list(cache.glob("file_picker-*/android/build.gradle*"))
+          if not picker_files:
+              raise SystemExit("file_picker Android Gradle file was not found in the Pub cache")
+          for path in picker_files:
+              source = path.read_text()
+              if not re.search(r"(?m)^\s*compileSdk(?:Version)?\s*(?:=\s*)?36\b", source):
+                  raise SystemExit(f"file_picker compileSdk was not raised to 36: {path}")
+              print(f"Verified file_picker compileSdk 36: {path}")
           PY
 
       - name: Run Flutter tests
