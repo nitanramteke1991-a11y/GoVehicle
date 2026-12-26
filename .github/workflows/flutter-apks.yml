@@ -135,7 +135,7 @@ jobs:
                   extensions.findByName("android")?.let { androidExtension ->
                       runCatching {
                           androidExtension.javaClass
-                              .getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType)
+                              .getMethod("setCompileSdk", Int::class.javaPrimitiveType)
                               .invoke(androidExtension, 36)
                       }
                   }
