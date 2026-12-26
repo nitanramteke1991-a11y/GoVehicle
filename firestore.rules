@@ -114,8 +114,12 @@ service cloud.firestore {
       // The token identity and owner remain immutable; only active and updatedAt may change.
       allow update: if isAdmin()
         && resource.data.ownerUid == request.auth.uid
-        // Restrict updates to mutable fields; immutable fields remain unchanged by diff.
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
+        // Compare immutable fields directly; avoid diff() evaluation on token updates.
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.token == resource.data.token
+        && request.resource.data.platform == resource.data.platform
+        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
+        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"])
         && request.resource.data.active is bool
         && request.resource.data.updatedAt is timestamp;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
@@ -453,7 +457,8 @@ service cloud.firestore {
 
       // Admin changes are separate from user state transitions to keep each
       // Firestore rules evaluation bounded and independently auditable.
-      allow update: if isAdmin()
+      allow update: if (request.resource.data.get("status", "") != "cancelled" || isAdmin())
+        && isAdmin()
         && !(request.resource.data.get("status", "") == "started" && resource.data.get("status", "") != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
@@ -461,7 +466,8 @@ service cloud.firestore {
         ]);
 
       // An approved online driver may claim an unassigned pending booking.
-      allow update: if isOnlineDriver()
+      allow update: if request.resource.data.get("status", "") != "cancelled"
+        && isOnlineDriver()
         && resource.data.status == "pending"
         && resource.data.get("assignedDriverId", null) == null
         && (resource.data.get("paymentRequired", false) != true || resource.data.get("paymentStatus", "unpaid") == "paid")
@@ -476,7 +482,8 @@ service cloud.firestore {
           .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]);
 
       // Assigned approved driver creates a fresh pending start request.
-      allow update: if isDriver()
+      allow update: if request.resource.data.get("status", "") != "cancelled"
+        && isDriver()
         && resource.data.status == "accepted"
         && resource.data.get("assignedDriverId", null) == request.auth.uid
         && (!resource.data.keys().hasAny(["startRequestId"])
@@ -493,7 +500,8 @@ service cloud.firestore {
           .hasOnly(["startRequestId", "startRequestAt", "startRequestBy", "customerStartDecision", "customerStartRespondedAt"]);
 
       // Assigned goods driver marks arrival, but cannot complete the booking.
-      allow update: if isDriver()
+      allow update: if request.resource.data.get("status", "") != "cancelled"
+        && isDriver()
         && resource.data.get("serviceType", "ride") == "goods"
         && resource.data.get("assignedDriverId", null) == request.auth.uid
         && resource.data.status == "started"
@@ -507,7 +515,8 @@ service cloud.firestore {
           .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]);
 
       // Assigned driver starts only after customer confirmation of the exact request.
-      allow update: if isDriver()
+      allow update: if request.resource.data.get("status", "") != "cancelled"
+        && isDriver()
         && resource.data.get("assignedDriverId", null) == request.auth.uid
         && resource.data.status == "accepted"
         && resource.data.get("startRequestBy", "") == request.auth.uid
@@ -522,7 +531,8 @@ service cloud.firestore {
           .hasOnly(["status", "startedAt", "updatedAt"]);
 
       // Assigned driver may complete a started passenger ride.
-      allow update: if isDriver()
+      allow update: if request.resource.data.get("status", "") != "cancelled"
+        && isDriver()
         && resource.data.get("assignedDriverId", null) == request.auth.uid
         && resource.data.status == "started"
         && resource.data.get("serviceType", "ride") != "goods"
@@ -532,7 +542,8 @@ service cloud.firestore {
           .hasOnly(["status", "updatedAt"]);
 
       // Customer may decide only on the exact current pending start request.
-      allow update: if signedIn()
+      allow update: if request.resource.data.get("status", "") != "cancelled"
+        && signedIn()
         && resource.data.customerId == request.auth.uid
         && resource.data.status == "accepted"
         && resource.data.get("startRequestId", "") is string
@@ -547,7 +558,8 @@ service cloud.firestore {
           .hasOnly(["customerStartDecision", "customerStartRespondedAt"]);
 
       // Customer confirms receipt to complete a goods booking.
-      allow update: if signedIn()
+      allow update: if request.resource.data.get("status", "") != "cancelled"
+        && signedIn()
         && resource.data.get("serviceType", "ride") == "goods"
         && resource.data.customerId == request.auth.uid
         && resource.data.status == "started"
