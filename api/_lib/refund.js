@@ -8,7 +8,7 @@ function getRefundEligibility(booking) {
     return { eligible: false, reason: 'payment_reference_invalid' };
   }
   if (booking.refundStatus === 'refunded' || booking.refundStatus === 'processing' ||
-      booking.refundStatus === 'needs_reconciliation') {
+      booking.refundStatus === 'failed' || booking.refundStatus === 'needs_reconciliation') {
     return { eligible: false, reason: 'refund_already_started' };
   }
   return { eligible: true, reason: null };
