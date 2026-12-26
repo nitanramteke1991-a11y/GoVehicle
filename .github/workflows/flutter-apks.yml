@@ -125,6 +125,8 @@ jobs:
           from pathlib import Path
           p = Path("android/app/build.gradle.kts")
           s = p.read_text()
+          # Use Android API 36 for the app module.
+          s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 36")
           s = s.replace(
               '    defaultConfig {',
               '''    flavorDimensions += "app"
@@ -171,6 +173,26 @@ jobs:
       - name: Resolve Flutter packages
         working-directory: build_src
         run: flutter pub get
+
+      # file_picker 8.1.4 pins its Android library compile SDK to 34.
+      # Raise that library to API 36 for flutter_plugin_android_lifecycle compatibility.
+      - name: Align Android plugin compile SDK
+        working-directory: build_src
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          pub_cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          matches = list(pub_cache.glob("file_picker-*/android/build.gradle"))
+          if not matches:
+              raise SystemExit("Could not find resolved file_picker Android Gradle file")
+          for path in matches:
+              source = path.read_text()
+              source = source.replace("compileSdkVersion 34", "compileSdkVersion 36")
+              source = source.replace("compileSdkVersion = 34", "compileSdkVersion = 36")
+              path.write_text(source)
+              print(f"Aligned {path} to Android API 36")
+          PY
 
       - name: Run Flutter tests
         working-directory: build_src
