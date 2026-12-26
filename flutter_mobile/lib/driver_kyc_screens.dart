@@ -226,17 +226,17 @@ class AdminDriverKycTab extends StatelessWidget {
 
   Future<void> _preview(BuildContext context, String path, String title) async {
     try {
-      final bytes = await FirebaseStorage.instance.ref(path).getData(10 * 1024 * 1024);
-      if (bytes == null) throw StateError('फाईल उपलब्ध नाही.');
       final ext = path.split('.').last.toLowerCase();
       if (ext == 'jpg' || ext == 'jpeg' || ext == 'png') {
+        final bytes = await FirebaseStorage.instance.ref(path).getData(10 * 1024 * 1024);
+        if (bytes == null) throw StateError('फाईल उपलब्ध नाही.');
         if (!context.mounted) return;
         await showDialog<void>(
           context: context,
           builder: (_) => Dialog(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Padding(padding: const EdgeInsets.all(12), child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold))),
-              Flexible(child: InteractiveViewer(child: Image.memory(bytes, fit: BoxFit.contain))),
+              ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: InteractiveViewer(child: Image.memory(bytes, fit: BoxFit.contain))),
             ]),
           ),
         );
