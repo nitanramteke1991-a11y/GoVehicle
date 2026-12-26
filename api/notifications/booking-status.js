@@ -4,6 +4,7 @@ const { json, getAdmin, authenticate } = require('../_lib/razorpay');
 const {
   validBookingId,
   validBookingEvent,
+  bookingNotificationEventId,
   getBookingEventEligibility,
   getBookingNotificationTargets,
   buildBookingPushMessage,
@@ -23,16 +24,14 @@ module.exports = async function notifyBookingStatus(req, res) {
     admin = getAdmin();
     const db = admin.firestore();
     const bookingRef = db.collection('bookings').doc(bookingId);
-    eventRef = db.collection('bookingNotificationEvents').doc(bookingId + '_' + event);
-
     const claim = await db.runTransaction(async transaction => {
-      const [bookingSnapshot, eventSnapshot] = await Promise.all([
-        transaction.get(bookingRef), transaction.get(eventRef),
-      ]);
+      const bookingSnapshot = await transaction.get(bookingRef);
       if (!bookingSnapshot.exists) throw Object.assign(new Error('Booking not found.'), { status: 404 });
       const booking = { id: bookingId, ...bookingSnapshot.data() };
       const eligibility = getBookingEventEligibility(user, booking, event);
       if (!eligibility.allowed) throw Object.assign(new Error('This account cannot notify for the current booking state.'), { status: 403 });
+      eventRef = db.collection('bookingNotificationEvents').doc(bookingNotificationEventId(bookingId, booking, event));
+      const eventSnapshot = await transaction.get(eventRef);
       if (eventSnapshot.exists && ['sent', 'sending'].includes(eventSnapshot.data().status)) return 'duplicate';
       transaction.set(eventRef, {
         bookingId, event, actorUid: user.uid, status: 'sending',
