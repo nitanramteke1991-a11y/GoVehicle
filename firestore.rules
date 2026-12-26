@@ -119,7 +119,7 @@ service cloud.firestore {
       // Restrict the changed fields; this also keeps owner, token and platform immutable.
       allow update: if isAdmin()
         && resource.data.ownerUid == request.auth.uid
-        // Only active and updatedAt may change; ownership and token identity stay immutable.
+        // Only active and updatedAt may change; diff validation preserves ownerUid, token, and platform.
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool
         && request.resource.data.updatedAt is timestamp;
