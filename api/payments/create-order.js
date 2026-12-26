@@ -1,6 +1,7 @@
 'use strict';
 
 const { json, getAdmin, authenticate, getRazorpayCredentials, createOrder, fetchRazorpayOrder } = require('../_lib/razorpay');
+const { claimPaymentOrderCreation } = require('../_lib/payment-order-lock');
 
 function isBookingPayable(booking) {
   if (!booking || !['unpaid', 'created'].includes(booking.paymentStatus || 'unpaid')) return false;
@@ -13,23 +14,30 @@ function isBookingPayable(booking) {
 
 async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
+  let db;
+  let ref;
+  let claimToken;
   try {
     const user = await authenticate(req);
     const bookingId = String(req.body?.bookingId || '').trim();
     if (!bookingId || bookingId.length > 128) return json(res, 400, { error: 'Valid bookingId is required.' });
-    const db = getAdmin().firestore();
-    const ref = db.collection('bookings').doc(bookingId);
-    const snap = await ref.get();
-    if (!snap.exists) return json(res, 404, { error: 'Booking not found.' });
-    const booking = snap.data();
-    if (booking.customerId !== user.uid) return json(res, 403, { error: 'You cannot pay for this booking.' });
-    if (!isBookingPayable(booking)) {
-      if (booking.paymentStatus === 'paid') return json(res, 409, { error: 'This booking is already paid.' });
-      return json(res, 409, { error: 'This booking is not eligible for payment.' });
+    const admin = getAdmin();
+    db = admin.firestore();
+    ref = db.collection('bookings').doc(bookingId);
+
+    // Claim creation atomically so two simultaneous requests cannot both call
+    // Razorpay for the same unpaid booking.
+    const claim = await claimPaymentOrderCreation(db, ref, user.uid);
+    if (claim.kind === 'missing') return json(res, 404, { error: 'Booking not found.' });
+    if (claim.kind === 'forbidden') return json(res, 403, { error: 'You cannot pay for this booking.' });
+    if (claim.kind === 'already_paid') return json(res, 409, { error: 'This booking is already paid.' });
+    if (claim.kind === 'not_payable') return json(res, 409, { error: 'This booking is not eligible for payment.' });
+    if (claim.kind === 'busy') {
+      return json(res, 409, { error: 'Payment order is currently being prepared. Please retry shortly.' });
     }
-    // Reuse the same server-created Razorpay order on retries. Creating a
-    // second order here would orphan a late capture against the first order.
-    if (booking.paymentStatus === 'created') {
+
+    if (claim.kind === 'existing') {
+      const booking = claim.booking;
       if (typeof booking.razorpayOrderId !== 'string' ||
           !Number.isSafeInteger(booking.paymentAmountPaise) ||
           booking.paymentCurrency !== 'INR') {
@@ -45,26 +53,57 @@ async function handler(req, res) {
         customerPhone: booking.customerPhone || ''
       });
     }
+
+    claimToken = claim.token;
+    const booking = claim.booking;
     const order = await createOrder({ bookingId, booking, db });
-    await ref.update({
-      paymentRequired: true,
-      paymentStatus: 'created',
-      paymentProvider: 'razorpay',
-      razorpayOrderId: order.orderId,
-      paymentAmountPaise: order.amount,
-      paymentCurrency: order.currency,
-      paymentQuote: order.quote,
-      commissionPercent: order.commissionPercent,
-      commissionAmount: order.commissionAmount,
-      ownerPayableAmount: order.ownerPayableAmount,
-      paymentUpdatedAt: getAdmin().firestore.FieldValue.serverTimestamp()
+    await db.runTransaction(async transaction => {
+      const latest = await transaction.get(ref);
+      if (!latest.exists || latest.data().paymentOrderCreationToken !== claimToken) {
+        throw Object.assign(new Error('Payment order claim expired. Please retry payment.'), { status: 409 });
+      }
+      transaction.update(ref, {
+        paymentRequired: true,
+        paymentStatus: 'created',
+        paymentProvider: 'razorpay',
+        razorpayOrderId: order.orderId,
+        paymentAmountPaise: order.amount,
+        paymentCurrency: order.currency,
+        paymentQuote: order.quote,
+        commissionPercent: order.commissionPercent,
+        commissionAmount: order.commissionAmount,
+        ownerPayableAmount: order.ownerPayableAmount,
+        paymentUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        paymentOrderCreationStatus: admin.firestore.FieldValue.delete(),
+        paymentOrderCreationToken: admin.firestore.FieldValue.delete(),
+        paymentOrderCreationLeaseUntilMs: admin.firestore.FieldValue.delete()
+      });
     });
+    claimToken = null;
     return json(res, 200, {
       keyId: order.keyId, orderId: order.orderId, amount: order.amount,
       currency: order.currency, bookingId, customerName: booking.customerName || '',
       customerEmail: booking.customerEmail || '', customerPhone: booking.customerPhone || ''
     });
   } catch (error) {
+    // Release a failed request's claim. A later retry can then proceed without
+    // waiting for the lease to expire.
+    if (claimToken && db && ref) {
+      try {
+        await db.runTransaction(async transaction => {
+          const latest = await transaction.get(ref);
+          if (latest.exists && latest.data().paymentOrderCreationToken === claimToken) {
+            transaction.update(ref, {
+              paymentOrderCreationStatus: getAdmin().firestore.FieldValue.delete(),
+              paymentOrderCreationToken: getAdmin().firestore.FieldValue.delete(),
+              paymentOrderCreationLeaseUntilMs: getAdmin().firestore.FieldValue.delete()
+            });
+          }
+        });
+      } catch (releaseError) {
+        console.error('Razorpay order claim release failed:', releaseError.message);
+      }
+    }
     console.error('Razorpay create-order failed:', error.message);
     return json(res, error.status || 500, { error: error.status ? error.message : 'Payment service is not configured or temporarily unavailable.' });
   }
