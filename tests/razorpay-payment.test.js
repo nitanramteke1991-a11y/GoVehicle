@@ -227,3 +227,55 @@ test('create-order route reuses an existing created order instead of creating a 
   assert.ok(route.includes('fetchRazorpayOrder(booking.razorpayOrderId, booking.paymentAmountPaise)'));
   assert.match(route,/Existing payment order details are incomplete/);
 });
+
+
+test('concurrent create-order requests allow only one active order-creation claim', async () => {
+  const { claimPaymentOrderCreation } = require('../api/_lib/payment-order-lock.js');
+  let booking = { customerId: 'customer_1', status: 'pending', paymentStatus: 'unpaid' };
+  let queue = Promise.resolve();
+  const ref = {};
+  const db = {
+    runTransaction(work) {
+      const run = async () => work({
+        get: async () => ({ exists: true, data: () => ({ ...booking }) }),
+        update: (_ref, patch) => { booking = { ...booking, ...patch }; }
+      });
+      const result = queue.then(run, run);
+      queue = result.then(() => undefined, () => undefined);
+      return result;
+    }
+  };
+  const claims = await Promise.all([
+    claimPaymentOrderCreation(db, ref, 'customer_1', 1000, 60000, 'claim_a'),
+    claimPaymentOrderCreation(db, ref, 'customer_1', 1000, 60000, 'claim_b')
+  ]);
+  assert.equal(claims.filter(result => result.kind === 'claimed').length, 1);
+  assert.equal(claims.filter(result => result.kind === 'busy').length, 1);
+  assert.equal(booking.paymentOrderCreationStatus, 'creating');
+});
+
+test('expired create-order claim can be safely reclaimed by a later request', async () => {
+  const { claimPaymentOrderCreation } = require('../api/_lib/payment-order-lock.js');
+  let booking = {
+    customerId: 'customer_1', status: 'pending', paymentStatus: 'unpaid',
+    paymentOrderCreationStatus: 'creating', paymentOrderCreationToken: 'old',
+    paymentOrderCreationLeaseUntilMs: 999
+  };
+  const db = {
+    runTransaction: work => work({
+      get: async () => ({ exists: true, data: () => ({ ...booking }) }),
+      update: (_ref, patch) => { booking = { ...booking, ...patch }; }
+    })
+  };
+  const result = await claimPaymentOrderCreation(db, {}, 'customer_1', 1000, 60000, 'new');
+  assert.equal(result.kind, 'claimed');
+  assert.equal(result.token, 'new');
+  assert.equal(booking.paymentOrderCreationToken, 'new');
+});
+
+test('create-order route uses a Firestore transaction claim before contacting Razorpay', () => {
+  const route = fs.readFileSync(path.join(__dirname,'..','api','payments','create-order.js'),'utf8');
+  assert.match(route,/claimPaymentOrderCreation/);
+  assert.match(route,/paymentOrderCreationToken/);
+  assert.match(route,/runTransaction/);
+});
