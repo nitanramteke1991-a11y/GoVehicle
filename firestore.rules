@@ -224,7 +224,7 @@ service cloud.firestore {
         || (signedIn() && resource.data.approvalStatus == "approved"
             && resource.data.availability == "online");
       // Do not evaluate update-only lookups for a newly created booking.
-      allow update: if resource != null && (isAdmin()
+      allow update: if resource != null && ((isAdmin()
             && resource.data.approvalStatus == "pending"
             && request.resource.data.ownerUid == resource.data.ownerUid
             && request.resource.data.vehicleType == resource.data.vehicleType
