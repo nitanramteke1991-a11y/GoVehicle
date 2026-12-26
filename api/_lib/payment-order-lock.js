@@ -3,6 +3,9 @@
 const crypto = require('node:crypto');
 
 async function claimPaymentOrderCreation(db, ref, userId, nowMs = Date.now(), leaseMs = 60000, token = crypto.randomUUID()) {
+  if (!Number.isSafeInteger(nowMs) || !Number.isSafeInteger(leaseMs) || leaseMs < 1000 || leaseMs > 300000 || typeof token !== 'string' || !token) {
+    throw new TypeError('A valid payment-order claim lease and token are required.');
+  }
   return db.runTransaction(async transaction => {
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists) return { kind: 'missing' };
