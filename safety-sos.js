@@ -51,19 +51,43 @@
        const data=profile.exists?profile.data():{};
        const finalName=emergencyName;
        const finalPhone=emergencyPhone;
-       await db.collection('sosAlerts').add({
+       const alertRef=await db.collection('sosAlerts').add({
          ownerUid:current.uid,userRole:role,accountName:current.displayName||data.name||'',
          accountEmail:current.email||'',contactName:finalName,contactPhone:finalPhone,
          location:location,status:'open',createdAt:firebase.firestore.FieldValue.serverTimestamp()
        });
-       set(statusId,'SOS अलर्ट GoVehicle Admin कडे नोंदवला. Emergency Contact ला SMS/WhatsApp पाठवलेले नाहीत आणि 112 वर कॉल केलेला नाही. तातडीच्या मदतीसाठी 112 वर कॉल करा.');
+       let pushMessage=' Admin Push पाठवता आला नाही; Admin पोर्टलमध्ये अलर्ट तपासा.';
+       try{
+         const idToken=await current.getIdToken();
+         const response=await fetch('/api/notifications/send-sos',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+idToken},body:JSON.stringify({sosId:alertRef.id})});
+         const result=await response.json().catch(()=>({}));
+         if(response.ok&&result.sent>0)pushMessage=' Admin डिव्हाइसवर Push सूचना पाठवली.';
+         else if(response.ok)pushMessage=' Admin ने Push सुरू केलेले नाही; पोर्टलमध्ये अलर्ट तपासा.';
+       }catch(pushError){console.warn('GoVehicle SOS push unavailable:',pushError);}
+       set(statusId,'SOS अलर्ट GoVehicle Admin कडे नोंदवला.'+pushMessage+' Emergency Contact ला SMS/WhatsApp पाठवलेले नाहीत आणि 112 वर कॉल केलेला नाही. तातडीच्या मदतीसाठी 112 वर कॉल करा.');
      }catch(e){set(statusId,'SOS पाठवता आला नाही: '+e.message+' — आवश्यक असल्यास 112 वर कॉल करा.');}
      finally{button.disabled=false;}
    }
    const customer=byId('customerSosButton');if(customer)customer.onclick=()=>sendSos('customer',customer,'customerSosStatus');
    const driver=byId('driverSosButton');if(driver)driver.onclick=()=>sendSos('driver',driver,'driverSosStatus');
  }
- function setupAdminNotifications(){
+ async function enableAdminPush(db,user){
+   if(window.GV_ENVIRONMENT==='test')return set('adminNotificationStatus','TEST MODE मध्ये Live Admin Push बंद आहे.');
+   const vapidKey=String(window.GV_FIREBASE_VAPID_KEY||'').trim();
+   if(!vapidKey)return set('adminNotificationStatus','Firebase Console मधील Web Push public key अजून सेट केलेली नाही.');
+   if(!('serviceWorker' in navigator)||!firebase.messaging||!(await firebase.messaging.isSupported()))return set('adminNotificationStatus','या Browser मध्ये Firebase background push उपलब्ध नाही.');
+   const registration=await navigator.serviceWorker.register('./firebase-messaging-sw.js',{scope:'./'});
+   const messaging=firebase.messaging();
+   const token=await messaging.getToken({vapidKey,serviceWorkerRegistration:registration});
+   if(!token)throw new Error('FCM token मिळाला नाही.');
+   const ref=db.collection('adminNotificationTokens').doc(user.uid);
+   const existing=await ref.get();
+   const tokens=existing.exists&&Array.isArray(existing.data().tokens)?existing.data().tokens:[];
+   const nextTokens=Array.from(new Set(tokens.concat(token))).slice(-10);
+   await ref.set({tokens:nextTokens,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+   set('adminNotificationStatus','या Admin डिव्हाइसवर Background Push सुरू झाले.');
+ }
+ function setupAdminNotifications(db,user){
    const button=byId('adminEnableNotifications');
    if(!button)return;
    if(!('Notification' in window)){
@@ -78,7 +102,7 @@
        :permission==='denied'
          ?'Notification बंद आहे. Browser Settings मधून GoVehicle साठी परवानगी द्या.'
          :'नवीन SOS अलर्टसाठी Notification परवानगी द्या.');
-     button.disabled=permission==='granted';
+     button.disabled=permission==='denied';
    };
    refresh();
    button.onclick=async()=>{
@@ -89,7 +113,8 @@
      try{
        const permission=await Notification.requestPermission();
        refresh();
-       if(permission!=='granted')set('adminNotificationStatus','Notification परवानगी मिळाली नाही. Browser Settings तपासा.');
+       if(permission!=='granted'){set('adminNotificationStatus','Notification परवानगी मिळाली नाही. Browser Settings तपासा.');return;}
+       await enableAdminPush(db,user);
      }catch(e){set('adminNotificationStatus','Notification सुरू करता आले नाही: '+e.message);}
    };
  }
@@ -118,7 +143,7 @@
    if(!(user&&user.getIdTokenResult))return;
    user.getIdTokenResult().then(token=>{
      if(!token.claims.admin){set('adminSosAlerts','Admin परवानगी आवश्यक.');return;}
-     setupAdminNotifications();
+     setupAdminNotifications(db,user);
      let initialSnapshot=true;
      db.collection('sosAlerts').orderBy('createdAt','desc').limit(50).onSnapshot(snap=>{
        const host=byId('adminSosAlerts');if(!host)return;

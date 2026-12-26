@@ -115,3 +115,15 @@ test('Cloud Run webhook acknowledges a valid signed non-payment event without to
     else process.env.RAZORPAY_WEBHOOK_SECRET = previous;
   }
 });
+
+test('Cloud Run server dispatches SOS push API and requires authentication', async () => {
+  await withServer(async base => {
+    const response = await request(base + '/api/notifications/send-sos', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sosId: 'sos-test' })
+    });
+    assert.equal(response.status, 401);
+    assert.match(JSON.parse(response.body).error, /Authentication required/);
+  });
+});

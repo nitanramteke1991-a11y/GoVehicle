@@ -3,6 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 test('Customer and Driver portals expose SOS controls and load the safety module',()=>{
  const customer=fs.readFileSync(path.join(root,'customer.html'),'utf8');
@@ -68,4 +69,36 @@ test('SOS location is best-effort and Admin map link is restricted to valid coor
  assert.match(safety,/location:location/);
  assert.match(safety,/validCoordinates/);
  assert.match(safety,/GPS लोकेशन उपलब्ध नाही/);
+});
+
+test('Admin background push uses FCM service worker and a configured public VAPID key',()=>{
+ const admin=fs.readFileSync(path.join(root,'admin.html'),'utf8');
+ const config=fs.readFileSync(path.join(root,'firebase-config.js'),'utf8');
+ const worker=fs.readFileSync(path.join(root,'firebase-messaging-sw.js'),'utf8');
+ const safety=fs.readFileSync(path.join(root,'safety-sos.js'),'utf8');
+ assert.match(admin,/firebase-messaging-compat\.js/);
+ assert.match(config,/GV_FIREBASE_VAPID_KEY/);
+ assert.match(worker,/firebase-messaging-compat\.js/);
+ assert.match(worker,/onBackgroundMessage/);
+ assert.match(safety,/getToken\(\{vapidKey,serviceWorkerRegistration:registration\}\)/);
+ assert.match(safety,/adminNotificationTokens/);
+});
+test('SOS push sender authenticates the SOS owner and targets Admin tokens only',()=>{
+ const api=fs.readFileSync(path.join(root,'api/notifications/send-sos.js'),'utf8');
+ const server=fs.readFileSync(path.join(root,'server.js'),'utf8');
+ const rules=fs.readFileSync(path.join(root,'firestore.rules'),'utf8');
+ assert.match(server,/\/api\/notifications\/send-sos/);
+ assert.match(api,/authenticate\(req\)/);
+ assert.match(api,/sos\.ownerUid !== requester\.uid/);
+ assert.match(api,/collection\('adminNotificationTokens'\)/);
+ assert.match(api,/sendEachForMulticast/);
+ assert.match(rules,/match \/adminNotificationTokens\/{uid}/);
+ assert.match(rules,/allow create, update: if isAdmin\(\)/);
+});
+
+test('FCM API handler and background service worker are valid JavaScript',()=>{
+ const api=fs.readFileSync(path.join(root,'api/notifications/send-sos.js'),'utf8');
+ const worker=fs.readFileSync(path.join(root,'firebase-messaging-sw.js'),'utf8');
+ assert.doesNotThrow(()=>new vm.Script(api));
+ assert.doesNotThrow(()=>new vm.Script(worker));
 });

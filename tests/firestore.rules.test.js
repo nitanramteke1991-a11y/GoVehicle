@@ -40,6 +40,13 @@ test.beforeEach(async () => {
     await setDoc(doc(db, 'users', 'driver-offline'), {
       uid: 'driver-offline', email: 'offline@example.com', role: 'driver', driverApproved: true, isOnline: false,
     });
+    await setDoc(doc(db, 'users', 'customer-sos'), {
+      uid: 'customer-sos', email: 'sos@example.com', role: 'customer',
+    });
+    await setDoc(doc(db, 'users', 'driver-unapproved-sos'), {
+      uid: 'driver-unapproved-sos', email: 'bad-driver@example.com',
+      role: 'driver', driverApproved: false,
+    });
     for (const id of ['pending-1', 'pending-2']) {
       await setDoc(doc(db, 'bookings', id), {
         customerId: 'customer-1',
@@ -728,4 +735,70 @@ test('only the booking customer may confirm a goods delivery and complete the bo
   };
   await assertSucceeds(updateDoc(doc(customer, 'bookings', 'goods-customer-confirm'), update));
   await assertFails(updateDoc(doc(other, 'bookings', 'goods-customer-confirm'), update));
+});
+
+
+test('customer can create an SOS alert for their own account, but cannot create one for another user', async () => {
+  const db = env.authenticatedContext('customer-sos', { email: 'sos@example.com' }).firestore();
+  const alert = {
+    ownerUid: 'customer-sos', userRole: 'customer',
+    accountName: 'SOS Customer', accountEmail: 'sos@example.com',
+    contactName: 'Emergency Contact', contactPhone: '9876543210',
+    location: null, status: 'open', createdAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(db, 'sosAlerts', 'customer-own'), alert));
+  await assertFails(setDoc(doc(db, 'sosAlerts', 'customer-forged'), {
+    ...alert, ownerUid: 'another-user',
+  }));
+});
+
+test('approved Driver can create SOS and ordinary users cannot read SOS alerts', async () => {
+  const driverDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(driverDb, 'sosAlerts', 'driver-own'), {
+    ownerUid: 'driver-online', userRole: 'driver',
+    accountName: 'Approved Driver', accountEmail: 'online@example.com',
+    contactName: 'Emergency Contact', contactPhone: '9876543210',
+    location: { lat: 19.95, lng: 79.3, accuracyMeters: 20 },
+    status: 'open', createdAt: serverTimestamp(),
+  }));
+  const customerDb = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(getDoc(doc(customerDb, 'sosAlerts', 'driver-own')));
+  const adminDb = env.authenticatedContext('admin-sos', { admin: true }).firestore();
+  await assertSucceeds(getDoc(doc(adminDb, 'sosAlerts', 'driver-own')));
+});
+
+test('SOS rules reject invalid phone numbers, out-of-range coordinates, and unapproved drivers', async () => {
+  const customerDb = env.authenticatedContext('customer-sos', { email: 'sos@example.com' }).firestore();
+  const base = {
+    ownerUid: 'customer-sos', userRole: 'customer',
+    contactName: 'Emergency Contact', contactPhone: '9876543210',
+    location: null, status: 'open', createdAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(customerDb, 'sosAlerts', 'bad-phone'), {
+    ...base, contactPhone: '123',
+  }));
+  await assertFails(setDoc(doc(customerDb, 'sosAlerts', 'bad-location'), {
+    ...base, location: { lat: 190, lng: 79.3 },
+  }));
+  const unapprovedDb = env.authenticatedContext('driver-unapproved-sos', { email: 'bad-driver@example.com' }).firestore();
+  await assertFails(setDoc(doc(unapprovedDb, 'sosAlerts', 'unapproved-driver'), {
+    ...base, ownerUid: 'driver-unapproved-sos', userRole: 'driver',
+  }));
+});
+
+test('only an Admin can register their own background push tokens', async () => {
+  const adminDb = env.authenticatedContext('admin-push', { email: 'admin@example.com', admin: true }).firestore();
+  const customerDb = env.authenticatedContext('customer-sos', { email: 'sos@example.com' }).firestore();
+  await assertSucceeds(setDoc(doc(adminDb, 'adminNotificationTokens', 'admin-push'), {
+    tokens: ['fcm-token-example-12345678901234567890'],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(customerDb, 'adminNotificationTokens', 'customer-sos'), {
+    tokens: ['fcm-token-example-12345678901234567890'],
+    updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(adminDb, 'adminNotificationTokens', 'other-admin'), {
+    tokens: ['fcm-token-example-12345678901234567890'],
+    updatedAt: serverTimestamp(),
+  }));
 });

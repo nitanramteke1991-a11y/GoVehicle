@@ -41,11 +41,16 @@ class DriverLocationService : Service() {
         tripListener = db.collection("bookings").whereEqualTo("assignedDriverId", user.uid)
             .whereEqualTo("status", "started")
             .addSnapshotListener { snapshot, error ->
-                if (error != null) { updateNotification("Trip माहिती मिळाली नाही. नेटवर्क तपासा."); return@addSnapshotListener }
+                if (error != null) {
+                    updateNotification("Trip माहिती मिळाली नाही. GPS सेवा थांबवली.")
+                    stopSelf()
+                    return@addSnapshotListener
+                }
                 if (snapshot != null && !snapshot.isEmpty) startLocationUpdates()
                 else {
                     stopLocationUpdates()
-                    updateNotification("सध्या सुरू असलेली Trip नाही. GPS शेअर होत नाही.")
+                    updateNotification("सध्या सुरू असलेली Trip नाही. GPS सेवा थांबवली.")
+                    stopSelf()
                 }
             }
     }
@@ -64,6 +69,7 @@ class DriverLocationService : Service() {
                         if (bookings.isEmpty) {
                             stopLocationUpdates()
                             updateNotification("Trip पूर्ण. GPS शेअरिंग थांबवले.")
+                            stopSelf()
                         } else {
                             val payload = mapOf(
                                 "lat" to location.latitude,
