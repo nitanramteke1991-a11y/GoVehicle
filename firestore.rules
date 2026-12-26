@@ -647,8 +647,16 @@ service cloud.firestore {
           && request.resource.data.documents.get("licenseFront", "") == resource.data.documents.get("licenseFront", "")
           && request.resource.data.documents.get("licenseBack", "") == resource.data.documents.get("licenseBack", "")
           && request.resource.data.documents.get("vehicleRc", "") == resource.data.documents.get("vehicleRc", "")
-          && request.resource.data.documents.get("insurance", null) == resource.data.documents.get("insurance", null)
-          && request.resource.data.documents.get("permit", null) == resource.data.documents.get("permit", null)
+          && ((!request.resource.data.documents.keys().hasAny(["insurance"])
+                && !resource.data.documents.keys().hasAny(["insurance"]))
+              || (request.resource.data.documents.keys().hasAny(["insurance"])
+                  && resource.data.documents.keys().hasAny(["insurance"])
+                  && request.resource.data.documents.insurance == resource.data.documents.insurance))
+          && ((!request.resource.data.documents.keys().hasAny(["permit"])
+                && !resource.data.documents.keys().hasAny(["permit"]))
+              || (request.resource.data.documents.keys().hasAny(["permit"])
+                  && resource.data.documents.keys().hasAny(["permit"])
+                  && request.resource.data.documents.permit == resource.data.documents.permit))
           && request.resource.data.submittedAt == resource.data.submittedAt
           && request.resource.data.status in ["approved", "rejected"]
           && request.resource.data.reviewedBy == request.auth.uid
