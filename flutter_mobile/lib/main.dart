@@ -20,6 +20,7 @@ import 'driver_location_service.dart';
 import 'fare_settings.dart';
 import 'sos_help.dart';
 import 'admin_push_notifications.dart';
+import 'booking_push_notifications.dart';
 import 'admin_booking_details.dart';
 import 'admin_financial_report.dart';
 import 'driver_kyc_screens.dart';
@@ -29,6 +30,12 @@ export 'trip_share.dart' show buildTripShareText;
 export 'sos_help.dart' show isValidEmergencyContact, sosAlertStatusLabel;
 
 final DriverLocationService driverLocationService = DriverLocationService();
+
+Future<void> _notifyBookingStatusBestEffort(String bookingId, String event) async {
+  try { await PaymentApi().notifyBookingStatus(bookingId, event); } catch (error) {
+    debugPrint('Booking push notification was not delivered: $error');
+  }
+}
 final GlobalKey<NavigatorState> _goVehicleNavigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
@@ -254,6 +261,7 @@ class PassengerBookingRepository {
     );
     data['createdAt'] = FieldValue.serverTimestamp();
     final ref = await _firestore.collection('bookings').add(data);
+    await _notifyBookingStatusBestEffort(ref.id, 'booking_created');
     return ref.id;
   }
 
@@ -303,6 +311,7 @@ class PassengerBookingRepository {
     );
     payload['createdAt'] = FieldValue.serverTimestamp();
     final booking = await _firestore.collection('bookings').add(payload);
+    await _notifyBookingStatusBestEffort(booking.id, 'booking_created');
     return booking.id;
   }
 
@@ -310,6 +319,7 @@ class PassengerBookingRepository {
     await _firestore.collection('bookings').doc(bookingId).update(
       buildGoodsDeliveryConfirmedUpdate(at: FieldValue.serverTimestamp(), customerId: FirebaseAuth.instance.currentUser!.uid),
     );
+    await _notifyBookingStatusBestEffort(bookingId, 'completed');
   }
 
   Future<void> respondToTripStart({
@@ -324,6 +334,7 @@ class PassengerBookingRepository {
         respondedAt: FieldValue.serverTimestamp(),
       ),
     );
+    if (confirm) await _notifyBookingStatusBestEffort(bookingId, 'start_confirmed');
   }
 
   Future<void> cancelUnpaidBooking({required String bookingId, required String customerId}) async {
@@ -332,6 +343,7 @@ class PassengerBookingRepository {
       'cancelledBy': customerId,
       'cancelledAt': FieldValue.serverTimestamp(),
     });
+    await _notifyBookingStatusBestEffort(bookingId, 'cancelled');
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyBookings(String uid) {
@@ -423,18 +435,21 @@ class DriverBookingRepository {
         requestedAt: FieldValue.serverTimestamp(),
       ),
     );
+    await _notifyBookingStatusBestEffort(bookingId, 'start_requested');
   }
 
   Future<void> startTrip({required String bookingId}) async {
     await _firestore.collection('bookings').doc(bookingId).update(
       buildDriverStartTripUpdate(at: FieldValue.serverTimestamp()),
     );
+    await _notifyBookingStatusBestEffort(bookingId, 'started');
   }
 
   Future<void> completeTrip({required String bookingId}) async {
     await _firestore.collection('bookings').doc(bookingId).update(
       buildDriverCompleteTripUpdate(at: FieldValue.serverTimestamp()),
     );
+    await _notifyBookingStatusBestEffort(bookingId, 'completed');
   }
 
   Future<void> acceptRideBooking({
@@ -466,6 +481,7 @@ class DriverBookingRepository {
         acceptedAt: DateTime.now(),
       ));
     });
+    await _notifyBookingStatusBestEffort(bookingId, 'accepted');
   }
 }
 
@@ -483,11 +499,21 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
   bool _languageLoaded = false;
   final Set<String> _loadedLanguageProfiles = <String>{};
   StreamSubscription<User?>? _adminAuthSubscription;
+  StreamSubscription<User?>? _bookingPushAuthSubscription;
 
   @override
   void initState() {
     super.initState();
     _restoreLanguage();
+    if (widget.firebaseEnabled && widget.role != 'admin') {
+      _bookingPushAuthSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
+        if (user == null) {
+          unawaited(BookingPushNotifications.instance.deactivate());
+        } else {
+          unawaited(BookingPushNotifications.instance.start(user: user, navigatorKey: _goVehicleNavigatorKey));
+        }
+      });
+    }
     if (widget.firebaseEnabled && widget.role == 'admin') {
       _adminAuthSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
         if (user == null) {
@@ -518,6 +544,8 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
   @override
   void dispose() {
     _adminAuthSubscription?.cancel();
+    _bookingPushAuthSubscription?.cancel();
+    unawaited(BookingPushNotifications.instance.dispose());
     unawaited(AdminPushNotifications.instance.dispose());
     super.dispose();
   }
