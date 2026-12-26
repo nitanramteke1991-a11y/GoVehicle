@@ -586,8 +586,9 @@ service cloud.firestore {
 
       // Do not evaluate the generic trip-transition rules for a cancellation;
       // cancellation has its own strict customer/payment/assignment checks.
-      allow update: if customerCanCancelBooking()
-        || (request.resource.data.get("status", "") != "cancelled" && bookingUpdateAllowed());
+      allow update: if request.resource.data.get("status", "") == "cancelled"
+        ? customerCanCancelBooking()
+        : bookingUpdateAllowed();
 
       allow delete: if isAdmin();
     }
