@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { json, getAdmin, fetchCapturedPayment, verifyWebhookSignature } = require('../_lib/razorpay');
+const { mapRazorpayRefundStatus, resolveRefundStatus } = require('../_lib/refund');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
@@ -21,6 +22,72 @@ module.exports = async function handler(req, res) {
     const eventId = String(req.headers['x-razorpay-event-id'] || '').trim();
     if (!eventId || eventId.length > 200) {
       return json(res, 400, { error: 'Missing or invalid webhook event ID.' });
+    }
+
+    // Refund events must settle the same booking refund record created by the
+    // Admin refund endpoint. A pending API response is not a completed refund.
+    if (['refund.created', 'refund.processed', 'refund.failed'].includes(event.event)) {
+      const refund = event.payload?.refund?.entity;
+      const bookingId = String(refund?.notes?.bookingId || '').trim();
+      const refundStatus = mapRazorpayRefundStatus(refund?.status);
+      if (!refund || typeof refund.id !== 'string' || !refund.id ||
+          typeof refund.payment_id !== 'string' || !refund.payment_id ||
+          !Number.isSafeInteger(refund.amount) || refund.amount < 1 ||
+          refund.currency !== 'INR' || !refundStatus) {
+        return json(res, 400, { error: 'Refund webhook details are incomplete.' });
+      }
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(bookingId)) {
+        return json(res, 200, { received: true, ignored: true, reason: 'refund_not_linked_to_booking' });
+      }
+
+      const admin = getAdmin();
+      const db = admin.firestore();
+      const bookingRef = db.collection('bookings').doc(bookingId);
+      const refundRef = db.collection('bookingRefunds').doc(bookingId);
+      const eventRef = db.collection('razorpayWebhookEvents')
+        .doc(crypto.createHash('sha256').update(eventId).digest('hex'));
+      const now = admin.firestore.FieldValue.serverTimestamp();
+
+      await db.runTransaction(async transaction => {
+        const [eventSnap, bookingSnap, refundSnap] = await Promise.all([
+          transaction.get(eventRef), transaction.get(bookingRef), transaction.get(refundRef)
+        ]);
+        if (eventSnap.exists) return;
+        if (!bookingSnap.exists || !refundSnap.exists) {
+          throw Object.assign(new Error('Refund is not linked to an existing GoVehicle booking.'), { status: 409 });
+        }
+        const booking = bookingSnap.data();
+        const record = refundSnap.data();
+        if (record.paymentId !== refund.payment_id ||
+            booking.razorpayPaymentId !== refund.payment_id ||
+            !Number.isSafeInteger(booking.paymentAmountPaise) ||
+            refund.amount !== booking.paymentAmountPaise ||
+            record.razorpayRefundId && record.razorpayRefundId !== refund.id) {
+          throw Object.assign(new Error('Refund does not match the recorded booking payment.'), { status: 409 });
+        }
+        const finalStatus = resolveRefundStatus(record.status, refund.status);
+        if (!finalStatus) throw Object.assign(new Error('Unsupported Razorpay refund status.'), { status: 400 });
+        transaction.update(refundRef, {
+          status: finalStatus,
+          razorpayRefundId: refund.id,
+          amountPaise: refund.amount,
+          currency: refund.currency,
+          providerStatus: refund.status,
+          updatedAt: now,
+          ...(finalStatus === 'refunded' ? { processedAt: now } : {}),
+          ...(finalStatus === 'failed' ? { lastError: 'Razorpay reported that the refund failed.' } : {})
+        });
+        transaction.update(bookingRef, {
+          refundStatus: finalStatus,
+          ...(finalStatus === 'refunded'
+            ? { razorpayRefundId: refund.id, refundedAt: now }
+            : { refundUpdatedAt: now })
+        });
+        transaction.create(eventRef, {
+          eventId, event: event.event, refundId: refund.id, bookingId, processedAt: now
+        });
+      });
+      return json(res, 200, { received: true, processed: true, refundStatus });
     }
 
     // Only captured/paid events can settle a customer booking. Other Razorpay

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -101,30 +103,73 @@ class BookingMap extends StatelessWidget {
   }
 }
 
-class LiveTripTrackingCard extends StatelessWidget {
+class LiveTripTrackingCard extends StatefulWidget {
   const LiveTripTrackingCard({
     super.key,
     required this.driverLocation,
     required this.updatedAt,
     this.accuracyMeters,
     this.now,
+    this.clock,
     this.staleAfter = const Duration(minutes: 2),
   });
 
   final LatLng? driverLocation;
   final DateTime? updatedAt;
   final double? accuracyMeters;
+
+  /// Fixed time for deterministic widget tests. In production, the card
+  /// refreshes its age automatically while it is visible.
   final DateTime? now;
+  final DateTime Function()? clock;
   final Duration staleAfter;
 
   @override
+  State<LiveTripTrackingCard> createState() => _LiveTripTrackingCardState();
+}
+
+class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
+  Timer? _freshnessTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startFreshnessTimerIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(covariant LiveTripTrackingCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.now != widget.now || oldWidget.clock != widget.clock) {
+      _freshnessTimer?.cancel();
+      _freshnessTimer = null;
+      _startFreshnessTimerIfNeeded();
+    }
+  }
+
+  void _startFreshnessTimerIfNeeded() {
+    if (widget.now != null && widget.clock == null) return;
+    _freshnessTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _freshnessTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final currentTime = now ?? DateTime.now();
-    if (driverLocation == null || updatedAt == null) {
+    final currentTime = widget.clock?.call() ?? widget.now ?? DateTime.now();
+    final location = widget.driverLocation;
+    final updatedAt = widget.updatedAt;
+    if (location == null || updatedAt == null) {
       return const Text('Driver चे Live Location अजून उपलब्ध नाही.');
     }
-    final age = currentTime.difference(updatedAt!);
-    if (age.isNegative || age > staleAfter) {
+    final age = currentTime.difference(updatedAt);
+    if (age.isNegative || age > widget.staleAfter) {
       return const Text('Driver चे Live Location अपडेट होत नाही. शेवटचे स्थान जुने असू शकते.');
     }
     return Column(
@@ -136,7 +181,7 @@ class LiveTripTrackingCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             child: FlutterMap(
               options: MapOptions(
-                initialCenter: driverLocation!,
+                initialCenter: location,
                 initialZoom: 15,
               ),
               children: [
@@ -147,7 +192,7 @@ class LiveTripTrackingCard extends StatelessWidget {
                 MarkerLayer(
                   markers: [
                     Marker(
-                      point: driverLocation!,
+                      point: location,
                       width: 48,
                       height: 52,
                       child: const Tooltip(
@@ -170,14 +215,16 @@ class LiveTripTrackingCard extends StatelessWidget {
           ),
         ),
         Text(
-          'Live Location • Updated ${updatedAt!.toLocal().toString().substring(0, 16)}',
+          'Live Location • Updated ${updatedAt.toLocal().toString().substring(0, 16)}',
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
-        if (accuracyMeters != null && accuracyMeters!.isFinite && accuracyMeters! >= 0)
+        if (widget.accuracyMeters != null &&
+            widget.accuracyMeters!.isFinite &&
+            widget.accuracyMeters! >= 0)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'GPS अचूकता: ±${accuracyMeters!.toStringAsFixed(1)} मीटर',
+              'GPS अचूकता: ±${widget.accuracyMeters!.toStringAsFixed(1)} मीटर',
               style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
             ),
           ),

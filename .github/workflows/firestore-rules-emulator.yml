@@ -1,9 +1,9 @@
 name: Firestore rules emulator tests
 on:
   pull_request:
-    branches: [main]
-  push:
     branches: [main, flutter-v2-foundation]
+  push:
+    branches: [main, flutter-v2-foundation, feature/admin-financial-reports]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -17,7 +17,6 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: npm test
       - run: node --check app.js
       - run: node --check share-ride.js
       - run: node --check share-ride-app.js

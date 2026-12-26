@@ -516,5 +516,12 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
     }
+
+    // Refund records are created and updated only by trusted server code.
+    // Admin clients may read them for reconciliation and financial reporting.
+    match /bookingRefunds/{bookingId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
   }
 }
