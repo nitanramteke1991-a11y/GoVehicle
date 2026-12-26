@@ -2171,7 +2171,7 @@ class _AdminFinancialReportsTabState extends State<_AdminFinancialReportsTab> {
     final strings = GoVehicleStrings(Localizations.localeOf(context).languageCode);
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('bookings')
-          .orderBy('createdAt', descending: true).limit(500).snapshots(),
+          .orderBy('createdAt', descending: true).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(child: Text('${strings.text('loading_error')}: ${snapshot.error}'));
