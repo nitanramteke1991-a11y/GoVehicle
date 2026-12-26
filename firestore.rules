@@ -442,9 +442,9 @@ service cloud.firestore {
                     && (resource.data.get("serviceType", "ride") != "goods"
                         || resource.data.get("goodsVehicleOwnerUid", "") == request.auth.uid))));
 
-      // Evaluate the narrow customer cancellation first so it short-circuits
-      // before the much larger driver/admin transition policy.
-      allow update: if (signedIn()
+      // Keep customer cancellation in its own allow expression so Firestore
+      // can authorize this narrow path without evaluating the large transition policy.
+      allow update: if signedIn()
         && resource.data.customerId == request.auth.uid
         && resource.data.get("status", "") == "pending"
         && resource.data.get("assignedDriverId", null) == null
@@ -454,8 +454,9 @@ service cloud.firestore {
         && request.resource.data.get("cancelledBy", "") == request.auth.uid
         && request.resource.data.get("cancelledAt", null) == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelledBy", "cancelledAt"])
-        && request.resource.data.keys().hasAll(["status", "cancelledBy", "cancelledAt"]))
-        || ((isAdmin()
+        && request.resource.data.keys().hasAll(["status", "cancelledBy", "cancelledAt"]);
+
+      allow update: if (isAdmin()
         && !(request.resource.data.get("status", "") == "started" && resource.data.get("status", "") != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
