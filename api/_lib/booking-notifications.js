@@ -6,6 +6,7 @@ const EVENT_CONFIG = {
   accepted: { title: 'बुकिंग स्वीकारली', body: 'Driver ने तुमची बुकिंग स्वीकारली आहे.', actor: 'driver', recipients: 'customer_admin' },
   start_requested: { title: 'ट्रिप सुरू करण्याची विनंती', body: 'Driver ने ट्रिप सुरू करण्याची विनंती केली आहे.', actor: 'driver', recipients: 'customer' },
   started: { title: 'ट्रिप सुरू झाली', body: 'तुमची ट्रिप सुरू झाली आहे.', actor: 'driver', recipients: 'customer_admin' },
+  delivery_marked: { title: 'डिलिव्हरी पुष्टी आवश्यक', body: 'Driver ने डिलिव्हरी पूर्ण झाल्याचे कळवले आहे. कृपया पुष्टी करा.', actor: 'driver', recipients: 'customer' },
   start_confirmed: { title: 'ट्रिप सुरू करण्यास मंजुरी', body: 'ग्राहकाने ट्रिप सुरू करण्यास मंजुरी दिली आहे.', actor: 'customer', recipients: 'driver' },
   completed: { title: 'ट्रिप पूर्ण झाली', body: 'तुमची ट्रिप पूर्ण झाली आहे.', actor: 'participant', recipients: 'other_admin' },
   cancelled: { title: 'बुकिंग रद्द झाली', body: 'बुकिंग रद्द करण्यात आली आहे.', actor: 'customer', recipients: 'driver_admin' },
@@ -40,6 +41,9 @@ function getBookingEventEligibility(user, booking, event) {
         ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
     case 'started':
       return driver && booking.status === 'started'
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    case 'delivery_marked':
+      return driver && booking.status === 'started' && booking.deliveryStatus === 'awaiting_customer_confirmation' && booking.deliveryMarkedBy === user.uid
         ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
     case 'start_confirmed':
       return customer && booking.status === 'accepted' &&
