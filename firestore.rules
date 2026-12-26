@@ -443,7 +443,8 @@ service cloud.firestore {
 
       // Keep transitions in one short-circuiting expression: Firestore ORs separate allow rules,
       // which caused every unrelated state transition to be evaluated for each cancellation.
-      allow update: if (\n        (request.resource.data.keys().hasAll(["status", "cancelledBy", "cancelledAt"])
+      allow update: if (
+        (request.resource.data.keys().hasAll(["status", "cancelledBy", "cancelledAt"])
         && signedIn()
         && resource.data.customerId == request.auth.uid
         && resource.data.get("status", "") == "pending"
@@ -453,13 +454,15 @@ service cloud.firestore {
         && request.resource.data.get("status", "") == "cancelled"
         && request.resource.data.get("cancelledBy", "") == request.auth.uid
         && request.resource.data.get("cancelledAt", null) == request.time
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelledBy", "cancelledAt"]))\n        || ((request.resource.data.get("status", "") != "cancelled" || isAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelledBy", "cancelledAt"]))
+        || ((request.resource.data.get("status", "") != "cancelled" || isAdmin())
         && isAdmin()
         && !(request.resource.data.get("status", "") == "started" && resource.data.get("status", "") != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
           "customerStartDecision", "customerStartRespondedAt", "startedAt"
-        ]))\n        || (request.resource.data.get("status", "") != "cancelled"
+        ]))
+        || (request.resource.data.get("status", "") != "cancelled"
         && isOnlineDriver()
         && resource.data.status == "pending"
         && resource.data.get("assignedDriverId", null) == null
@@ -472,7 +475,8 @@ service cloud.firestore {
             || (resource.data.goodsVehicleOwnerUid == request.auth.uid
                 && acceptedGoodsVehicleMatchesBooking()))
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))\n        || (request.resource.data.get("status", "") != "cancelled"
+          .hasOnly(["status", "assignedDriverId", "driverEmail", "acceptedAt"]))
+        || (request.resource.data.get("status", "") != "cancelled"
         && isDriver()
         && resource.data.status == "accepted"
         && resource.data.get("assignedDriverId", null) == request.auth.uid
@@ -487,7 +491,8 @@ service cloud.firestore {
         && request.resource.data.get("customerStartDecision", "") == "pending"
         && request.resource.data.get("customerStartRespondedAt", null) == null
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["startRequestId", "startRequestAt", "startRequestBy", "customerStartDecision", "customerStartRespondedAt"]))\n        || (request.resource.data.get("status", "") != "cancelled"
+          .hasOnly(["startRequestId", "startRequestAt", "startRequestBy", "customerStartDecision", "customerStartRespondedAt"]))
+        || (request.resource.data.get("status", "") != "cancelled"
         && isDriver()
         && resource.data.get("serviceType", "ride") == "goods"
         && resource.data.get("assignedDriverId", null) == request.auth.uid
@@ -499,7 +504,8 @@ service cloud.firestore {
         && request.resource.data.get("deliveryMarkedAt", null) == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]))\n        || (request.resource.data.get("status", "") != "cancelled"
+          .hasOnly(["deliveryStatus", "deliveryMarkedBy", "deliveryMarkedAt", "updatedAt"]))
+        || (request.resource.data.get("status", "") != "cancelled"
         && isDriver()
         && resource.data.get("assignedDriverId", null) == request.auth.uid
         && resource.data.status == "accepted"
@@ -512,7 +518,8 @@ service cloud.firestore {
         && request.resource.data.startedAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["status", "startedAt", "updatedAt"]))\n        || (request.resource.data.get("status", "") != "cancelled"
+          .hasOnly(["status", "startedAt", "updatedAt"]))
+        || (request.resource.data.get("status", "") != "cancelled"
         && isDriver()
         && resource.data.get("assignedDriverId", null) == request.auth.uid
         && resource.data.status == "started"
@@ -520,7 +527,8 @@ service cloud.firestore {
         && request.resource.data.status == "completed"
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["status", "updatedAt"]))\n        || (request.resource.data.get("status", "") != "cancelled"
+          .hasOnly(["status", "updatedAt"]))
+        || (request.resource.data.get("status", "") != "cancelled"
         && signedIn()
         && resource.data.customerId == request.auth.uid
         && resource.data.status == "accepted"
@@ -533,7 +541,8 @@ service cloud.firestore {
         && request.resource.data.get("customerStartDecision", "") in ["confirmed", "declined"]
         && request.resource.data.customerStartRespondedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["customerStartDecision", "customerStartRespondedAt"]))\n        || (request.resource.data.get("status", "") != "cancelled"
+          .hasOnly(["customerStartDecision", "customerStartRespondedAt"]))
+        || (request.resource.data.get("status", "") != "cancelled"
         && signedIn()
         && resource.data.get("serviceType", "ride") == "goods"
         && resource.data.customerId == request.auth.uid
@@ -547,7 +556,8 @@ service cloud.firestore {
         && request.resource.data.status == "completed"
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]))\n      );
+          .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]))
+      );
 
       allow delete: if isAdmin();
     }
