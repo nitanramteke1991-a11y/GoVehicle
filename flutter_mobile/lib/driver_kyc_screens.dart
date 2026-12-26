@@ -113,7 +113,7 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
         if (existing.data()?['status'] == 'approved') {
           throw StateError('KYC आधीच मंजूर आहे. बदलासाठी Admin शी संपर्क करा.');
         }
-        await ref.update(payload);
+        await ref.set(payload);
       } else {
         await ref.set(payload);
       }
