@@ -21,6 +21,19 @@ test('booking event eligibility is tied to authenticated participant and canonic
   assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, status: 'cancelled', cancelledBy: 'customer-1' }, 'cancelled').allowed, true);
 });
 
+test('trip-start notification idempotency is unique to each request attempt', () => {
+  const first = 'a'.repeat(32);
+  const second = 'b'.repeat(32);
+  assert.equal(bookingNotificationEventId('booking_1', { startRequestId: first }, 'start_requested'), `booking_1_start_requested_${first}`);
+  assert.equal(bookingNotificationEventId('booking_1', { startRequestId: second }, 'start_requested'), `booking_1_start_requested_${second}`);
+  assert.notEqual(
+    bookingNotificationEventId('booking_1', { startRequestId: first }, 'start_confirmed'),
+    bookingNotificationEventId('booking_1', { startRequestId: second }, 'start_confirmed'),
+  );
+  assert.equal(bookingNotificationEventId('booking_1', base, 'accepted'), 'booking_1_accepted');
+  assert.throws(() => bookingNotificationEventId('booking_1', {}, 'start_requested'));
+});
+
 test('trip-start request and confirmation events require the expected actor and state', () => {
   const request = { ...base, startRequestBy: 'driver-1', customerStartDecision: 'pending' };
   assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, request, 'start_requested').allowed, true);
