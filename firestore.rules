@@ -7,10 +7,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // Check claim presence before reading the optional custom claim.
-      return request.auth != null
-        && request.auth.token.keys().hasAny(["admin"])
-        && request.auth.token.admin == true;
+      // Firebase custom claims expose the Admin role as a boolean token claim.
+      return request.auth != null && request.auth.token.admin == true;
     }
 
     function driverProfileIsApproved() {
