@@ -116,12 +116,12 @@ service cloud.firestore {
       // Creation is Admin-only, so this preserves Admin-only token ownership
       // without re-reading optional custom claims during an update.
       allow update: if request.auth != null
-        && resource.data.get("ownerUid", "") == request.auth.uid
-        // Explicit comparisons keep ownership, token and platform immutable.
-        && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
-        && request.resource.data.get("token", "") == resource.data.get("token", "")
-        && request.resource.data.get("platform", "") == resource.data.get("platform", "")
-        && request.resource.data.get("active", false) is bool;
+        && resource.data.ownerUid == request.auth.uid
+        // Direct field comparisons avoid null/default map lookups on partial updates.
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.token == resource.data.token
+        && request.resource.data.platform == resource.data.platform
+        && request.resource.data.active is bool;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -632,12 +632,12 @@ service cloud.firestore {
           isAdmin()
           && resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt"])
           && request.resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt", "reviewedBy", "reviewedAt"])
-          && resource.data.get("ownerUid", "") == uid
-          && resource.data.get("status", "") == "pending"
-          && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
-          && request.resource.data.get("documents", {}) == resource.data.get("documents", {})
-          && request.resource.data.get("submittedAt", null) == resource.data.get("submittedAt", null)
-          && request.resource.data.get("status", "") in ["approved", "rejected"]
+          && resource.data.ownerUid == uid
+          && resource.data.status == "pending"
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.documents == resource.data.documents
+          && request.resource.data.submittedAt == resource.data.submittedAt
+          && request.resource.data.status in ["approved", "rejected"]
           && request.resource.data.get("reviewedBy", "") == request.auth.uid
           && request.resource.data.get("reviewedAt", null) is timestamp
           && request.resource.data.keys().hasOnly(["ownerUid", "status", "documents", "submittedAt", "reviewedBy", "reviewedAt", "rejectionReason"])
