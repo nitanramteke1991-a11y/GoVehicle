@@ -8,6 +8,7 @@ on:
       - flutter-v2-foundation
       - feature/admin-financial-reports
       - feature/driver-kyc-security
+      - feature/modern-hybrid-ui
   pull_request:
     branches:
       - main
