@@ -7,7 +7,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return signedIn() && request.auth.token.get('admin', false) == true;
+      return request.auth != null && request.auth.token.admin == true;
     }
 
     function driverProfileIsApproved() {
@@ -605,15 +605,16 @@ service cloud.firestore {
       // identity, document paths and submission timestamp.
       allow update: if (
           isAdmin()
-          && resource.data.ownerUid == uid
-          && resource.data.status == "pending"
-          && request.resource.data.ownerUid == resource.data.ownerUid
-          && request.resource.data.documents == resource.data.documents
-          && request.resource.data.submittedAt == resource.data.submittedAt
-          && request.resource.data.status in ["approved", "rejected"]
-          && request.resource.data.reviewedBy == request.auth.uid
-          && request.resource.data.reviewedAt is timestamp
+          && resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt"])
           && request.resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt", "reviewedBy", "reviewedAt"])
+          && resource.data.get("ownerUid", "") == uid
+          && resource.data.get("status", "") == "pending"
+          && request.resource.data.get("ownerUid", "") == resource.data.get("ownerUid", "")
+          && request.resource.data.get("documents", {}) == resource.data.get("documents", {})
+          && request.resource.data.get("submittedAt", null) == resource.data.get("submittedAt", null)
+          && request.resource.data.get("status", "") in ["approved", "rejected"]
+          && request.resource.data.get("reviewedBy", "") == request.auth.uid
+          && request.resource.data.get("reviewedAt", null) is timestamp
           && request.resource.data.keys().hasOnly(["ownerUid", "status", "documents", "submittedAt", "reviewedBy", "reviewedAt", "rejectionReason"])
         ) || (
           signedIn()
