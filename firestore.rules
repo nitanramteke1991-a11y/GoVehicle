@@ -577,7 +577,7 @@ service cloud.firestore {
 
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
 
-      allow update: if (
+      allow update: if resource != null && request.resource != null && (
           signedIn()
           && request.auth.uid == uid
           && resource.data.ownerUid == uid
