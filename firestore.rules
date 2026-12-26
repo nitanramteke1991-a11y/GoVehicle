@@ -120,13 +120,14 @@ service cloud.firestore {
       // MapDiff evaluation while preventing token, owner, or platform replacement.
       allow update: if isAdmin()
         && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
+        // Keep identity and token fields immutable without relying on diff evaluation.
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.token == resource.data.token
         && request.resource.data.platform == resource.data.platform
         && request.resource.data.active is bool
-        && request.resource.data.updatedAt is timestamp;
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
+        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -586,9 +587,7 @@ service cloud.firestore {
 
       // Do not evaluate the generic trip-transition rules for a cancellation;
       // cancellation has its own strict customer/payment/assignment checks.
-      allow update: if request.resource.data.get("status", "") == "cancelled"
-        ? customerCanCancelBooking()
-        : bookingUpdateAllowed();
+      allow update: if customerCanCancelBooking() || bookingUpdateAllowed();
 
       allow delete: if isAdmin();
     }
@@ -651,8 +650,12 @@ service cloud.firestore {
           && resource.data.ownerUid == uid
           && resource.data.status == "pending"
           && request.resource.data.ownerUid == resource.data.ownerUid
-          // The submitted document map is immutable during Admin review.
-          && request.resource.data.documents == resource.data.documents
+          && request.resource.data.documents is map
+          && request.resource.data.documents.get("licenseFront", "") == resource.data.documents.get("licenseFront", "")
+          && request.resource.data.documents.get("licenseBack", "") == resource.data.documents.get("licenseBack", "")
+          && request.resource.data.documents.get("vehicleRc", "") == resource.data.documents.get("vehicleRc", "")
+          && request.resource.data.documents.get("insurance", null) == resource.data.documents.get("insurance", null)
+          && request.resource.data.documents.get("permit", null) == resource.data.documents.get("permit", null)
           && request.resource.data.submittedAt == resource.data.submittedAt
           && request.resource.data.status in ["approved", "rejected"]
           && request.resource.data.reviewedBy == request.auth.uid
