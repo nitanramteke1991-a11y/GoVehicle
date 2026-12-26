@@ -10,7 +10,7 @@ on:
       - "flutter_mobile/**"
       - ".github/workflows/flutter-apks.yml"
   push:
-    branches: [main, flutter-v2-foundation, feature/driver-kyc-security]
+    branches: [main, flutter-v2-foundation, feature/driver-kyc-security, feature/booking-push-notifications]
     paths:
       - "flutter_mobile/**"
       - ".github/workflows/flutter-apks.yml"
@@ -113,8 +113,14 @@ jobs:
           settings.write_text(s)
           app = Path("android/app/build.gradle.kts")
           s = app.read_text()
+          import re
+          s, count = re.subn(r"compileSdk\s*=\s*[^\n]+", "compileSdk = 36", s, count=1)
+          if count != 1:
+              raise SystemExit("Could not set Android compileSdk to 36")
           s = s.replace('    id("dev.flutter.flutter-gradle-plugin")', '    id("dev.flutter.flutter-gradle-plugin")\n    id("com.google.gms.google-services")')
           app.write_text(s)
+
+
           PY
 
       - name: Configure separate app IDs
@@ -171,6 +177,34 @@ jobs:
       - name: Resolve Flutter packages
         working-directory: build_src
         run: flutter pub get
+
+      - name: Enforce Android plugin compileSdk 36 without Gradle listeners
+        working-directory: build_src
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          cache = Path.home() / ".pub-cache" / "hosted" / "pub.dev"
+          if not cache.exists():
+              raise SystemExit(f"Pub cache not found: {cache}")
+
+          changed = []
+          for path in cache.glob("*/android/build.gradle*"):
+              source = path.read_text()
+              updated, count = re.subn(
+                  r"(compileSdk(?:Version)?\s*(?:=\s*)?)(\d+)",
+                  lambda match: match.group(1) + "36",
+                  source,
+              )
+              if count and updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path))
+          print(f"Updated Android plugin compileSdk in {len(changed)} files")
+          for path in changed:
+              print(path)
+          PY
 
       - name: Run Flutter tests
         working-directory: build_src

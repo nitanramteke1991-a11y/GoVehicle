@@ -13,6 +13,7 @@ const {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   serverTimestamp,
   Timestamp,
   runTransaction,
@@ -1012,4 +1013,32 @@ test('GPS publishing is denied for pending, accepted, completed and unassigned b
   for (const id of ['gps-pending', 'gps-accepted', 'gps-completed', 'gps-unassigned']) {
     await assertFails(setDoc(doc(driver, 'bookingLocations', id), update));
   }
+});
+
+
+test('users can manage only their own private booking push tokens', async () => {
+  const owner = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const other = env.authenticatedContext('customer-2', { email: 'other@example.com' }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  const tokenRef = doc(owner, 'userDeviceTokens', 'customer-1-device');
+  await assertSucceeds(setDoc(tokenRef, {
+    ownerUid: 'customer-1', token: 'private-fcm-token', active: true,
+    platform: 'android', updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(tokenRef));
+  await assertFails(getDoc(doc(other, 'userDeviceTokens', 'customer-1-device')));
+  await assertFails(getDoc(doc(admin, 'userDeviceTokens', 'customer-1-device')));
+  await assertFails(updateDoc(tokenRef, { ownerUid: 'customer-2' }));
+  await assertSucceeds(updateDoc(tokenRef, { active: false, updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(other, 'userDeviceTokens', 'forged-device'), {
+    ownerUid: 'customer-1', token: 'forged', active: true, platform: 'android', updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(deleteDoc(tokenRef));
+});
+
+test('booking notification event records are server-only', async () => {
+  const user = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertFails(setDoc(doc(user, 'bookingNotificationEvents', 'booking_1_accepted'), {
+    bookingId: 'booking_1', event: 'accepted', status: 'sent',
+  }));
 });

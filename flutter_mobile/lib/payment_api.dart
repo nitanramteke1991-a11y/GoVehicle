@@ -198,6 +198,13 @@ class PaymentApi {
     }
   }
 
+  Future<int> notifyBookingStatus(String bookingId, String event) async {
+    if (bookingId.trim().isEmpty) throw ArgumentError.value(bookingId, 'bookingId');
+    final payload = await _post('/api/notifications/booking-status', {'bookingId': bookingId, 'event': event});
+    final count = payload['notifiedDevices'];
+    return count is int && count > 0 ? count : 0;
+  }
+
   Future<int> notifySosAlert(String alertId) async {
     if (alertId.trim().isEmpty) throw ArgumentError.value(alertId, 'alertId');
     final payload = await _post('/api/sos/notify', {'alertId': alertId});
@@ -220,5 +227,6 @@ class PaymentApi {
     if (payload['verified'] != true || payload['bookingId'] != bookingId) {
       throw const PaymentApiException('पेमेंटची सर्व्हर पडताळणी पूर्ण झाली नाही.');
     }
+    try { await notifyBookingStatus(bookingId, 'payment_paid'); } catch (_) {}
   }
 }

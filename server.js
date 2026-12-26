@@ -12,6 +12,7 @@ const API_HANDLERS = {
   '/api/payments/reconcile-captured': require('./api/payments/reconcile-captured.js'),
   '/api/payments/quote': require('./api/payments/quote.js'),
   '/api/sos/notify': require('./api/sos/notify.js'),
+  '/api/notifications/booking-status': require('./api/notifications/booking-status.js'),
   '/api/webhooks/razorpay': require('./api/webhooks/razorpay.js')
 };
 const STATIC_TYPES = {

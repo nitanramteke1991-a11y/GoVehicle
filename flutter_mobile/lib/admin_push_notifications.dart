@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 
 class AdminPushNotifications {
   AdminPushNotifications._();
-
   static final AdminPushNotifications instance = AdminPushNotifications._();
 
   StreamSubscription<String>? _tokenRefresh;
@@ -18,40 +17,33 @@ class AdminPushNotifications {
   DocumentReference<Map<String, dynamic>>? _tokenDocument;
   GlobalKey<NavigatorState>? _navigatorKey;
   ValueChanged<String>? _onSosAlert;
+  ValueChanged<String>? _onBookingNotification;
   String? _uid;
 
   Future<void> start({
     required User user,
     required GlobalKey<NavigatorState> navigatorKey,
     required ValueChanged<String> onSosAlert,
+    ValueChanged<String>? onBookingNotification,
   }) async {
     if (_uid == user.uid) return;
     await deactivate();
     try {
       final tokenResult = await user.getIdTokenResult(true);
       if (tokenResult.claims?['admin'] != true) return;
-
-      final settings = await FirebaseMessaging.instance.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
+      final settings = await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
       if (settings.authorizationStatus == AuthorizationStatus.denied) return;
-
       _navigatorKey = navigatorKey;
       _onSosAlert = onSosAlert;
-
+      _onBookingNotification = onBookingNotification;
       final token = await FirebaseMessaging.instance.getToken();
-      if (token != null && token.isNotEmpty) {
-        await _saveToken(user.uid, token);
-      }
+      if (token != null && token.isNotEmpty) await _saveToken(user.uid, token);
       _uid = user.uid;
       _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen(
         (nextToken) => _saveToken(user.uid, nextToken).catchError((_) {}),
       );
       _messageOpened = FirebaseMessaging.onMessageOpenedApp.listen(_handleMessage);
       _foregroundMessage = FirebaseMessaging.onMessage.listen(_showForegroundMessage);
-
       final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
       if (initialMessage != null) _handleMessage(initialMessage);
     } catch (error) {
@@ -62,15 +54,10 @@ class AdminPushNotifications {
 
   Future<void> _saveToken(String uid, String token) async {
     final digest = sha256.convert(utf8.encode(token)).toString();
-    final ref = FirebaseFirestore.instance
-        .collection('adminDeviceTokens')
-        .doc('${uid}_${digest}');
+    final ref = FirebaseFirestore.instance.collection('adminDeviceTokens').doc('${uid}_${digest}');
     if (_tokenDocument != null && _tokenDocument!.id != ref.id) {
       try {
-        await _tokenDocument!.update({
-          'active': false,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+        await _tokenDocument!.update({'active': false, 'updatedAt': FieldValue.serverTimestamp()});
       } catch (_) {}
     }
     await ref.set({
@@ -84,6 +71,13 @@ class AdminPushNotifications {
   }
 
   void _handleMessage(RemoteMessage message) {
+    if (message.data['type'] == 'booking_status') {
+      final bookingId = message.data['bookingId'];
+      if (bookingId is String && RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(bookingId)) {
+        _onBookingNotification?.call(bookingId);
+      }
+      return;
+    }
     if (message.data['type'] != 'sos_alert') return;
     final alertId = message.data['alertId'];
     if (alertId is String && RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(alertId)) {
@@ -92,6 +86,15 @@ class AdminPushNotifications {
   }
 
   void _showForegroundMessage(RemoteMessage message) {
+    if (message.data['type'] == 'booking_status') {
+      final context = _navigatorKey?.currentContext;
+      if (context != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('तुमच्या बुकिंगमध्ये नवीन अपडेट आहे.')),
+        );
+      }
+      return;
+    }
     if (message.data['type'] != 'sos_alert') return;
     final context = _navigatorKey?.currentContext;
     if (context == null) return;
@@ -102,12 +105,7 @@ class AdminPushNotifications {
 
   Future<void> deactivate() async {
     try {
-      if (_tokenDocument != null) {
-        await _tokenDocument!.update({
-          'active': false,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      await _tokenDocument?.update({'active': false, 'updatedAt': FieldValue.serverTimestamp()});
     } catch (_) {
       // Token cleanup is best-effort; the server also removes invalid FCM tokens.
     }
@@ -120,6 +118,7 @@ class AdminPushNotifications {
     _tokenDocument = null;
     _navigatorKey = null;
     _onSosAlert = null;
+    _onBookingNotification = null;
     _uid = null;
   }
 
