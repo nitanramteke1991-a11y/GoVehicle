@@ -11,6 +11,8 @@ const EVENT_CONFIG = {
   cancelled: { title: 'बुकिंग रद्द झाली', body: 'बुकिंग रद्द करण्यात आली आहे.', actor: 'customer', recipients: 'driver_admin' },
 };
 
+function validBookingEvent(value) { return typeof value === 'string' && Object.hasOwn(EVENT_CONFIG, value); }
+
 function validBookingId(value) {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 }
@@ -87,6 +89,7 @@ function buildBookingPushMessage(event, bookingId) {
 module.exports = {
   EVENT_CONFIG,
   validBookingId,
+  validBookingEvent,
   getBookingEventEligibility,
   getBookingNotificationTargets,
   buildBookingPushMessage,
