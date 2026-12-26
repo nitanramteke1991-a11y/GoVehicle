@@ -2,7 +2,7 @@ name: Firestore rules emulator tests
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main, flutter-v2-foundation, feature/admin-refunds, feature/driver-kyc-security, feature/booking-push-notifications]
+    branches: [main, flutter-v2-foundation, feature/admin-refunds, feature/driver-kyc-security, feature/booking-push-notifications, fix/firestore-rules-regression]
   push:
     branches: [main, flutter-v2-foundation, feature/admin-financial-reports, feature/driver-kyc-security, feature/booking-push-notifications]
 concurrency:
