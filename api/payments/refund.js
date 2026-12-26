@@ -34,10 +34,10 @@ module.exports = async function handler(req, res) {
       });
       transaction.create(refundRef, record);
       transaction.update(bookingRef, { refundStatus: 'processing', refundRequestedAt: record.createdAt });
-      return { paymentId: booking.razorpayPaymentId, expectedAmount: booking.paymentAmountPaise };
+      return { paymentId: booking.razorpayPaymentId, orderId: booking.razorpayOrderId, expectedAmount: booking.paymentAmountPaise };
     });
 
-    const payment = await fetchCapturedPayment(reservation.paymentId, undefined, reservation.expectedAmount);
+    const payment = await fetchCapturedPayment(reservation.paymentId, reservation.orderId, reservation.expectedAmount);
     const { keyId, keySecret } = getRazorpayCredentials();
     const response = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(payment.id) + '/refund', {
       method: 'POST',
