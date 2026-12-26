@@ -223,8 +223,10 @@ test('reuses the existing Razorpay order on retry and verifies its canonical amo
 
 test('create-order route reuses an existing created order instead of creating a duplicate', () => {
   const route = fs.readFileSync(path.join(__dirname,'..','api','payments','create-order.js'),'utf8');
-  assert.match(route,/booking.paymentStatus === 'created'/);
+  const lock = fs.readFileSync(path.join(__dirname,'..','api','_lib','payment-order-lock.js'),'utf8');
+  assert.match(route,/claim\.kind === 'existing'/);
   assert.ok(route.includes('fetchRazorpayOrder(booking.razorpayOrderId, booking.paymentAmountPaise)'));
+  assert.match(lock,/paymentStatus === 'created'/);
   assert.match(route,/Existing payment order details are incomplete/);
 });
 
