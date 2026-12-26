@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const Map<String, String> driverKycStorageFolders = {
   'licenseFront': 'license-front',
@@ -250,8 +251,20 @@ class AdminDriverKycTab extends StatelessWidget {
             ]),
           ),
         );
-      } else if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PDF खाजगी Storage मध्ये सुरक्षित आहे. PDF preview पुढील अपडेटमध्ये जोडला जाईल.')));
+      } else if (ext == 'pdf') {
+        // Resolve the private Storage object only after the Admin taps the document.
+        // The resulting Firebase download URL is opened externally; no public URL is stored in Firestore.
+        final downloadUrl = await FirebaseStorage.instance.ref(path).getDownloadURL();
+        if (!context.mounted) return;
+        final opened = await launchUrl(
+          Uri.parse(downloadUrl),
+          mode: LaunchMode.externalApplication,
+        );
+        if (!opened && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('PDF उघडण्यासाठी फोनमध्ये PDF Viewer उपलब्ध नाही.')),
+          );
+        }
       }
     } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('कागदपत्र उघडता आले नाही: $e')));
