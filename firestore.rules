@@ -11,18 +11,21 @@ service cloud.firestore {
     }
 
     function driverProfileIsApproved() {
-      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      return profile.role == "driver" && profile.driverApproved == true;
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(profilePath)
+        && get(profilePath).data.get("role", "") == "driver"
+        && get(profilePath).data.get("driverApproved", false) == true;
     }
 
     function driverProfileIsOnlineAndApproved() {
-      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
       let kycPath = /databases/$(database)/documents/driverKyc/$(request.auth.uid);
-      return profile.role == "driver"
-        && profile.driverApproved == true
-        && profile.isOnline == true
+      return exists(profilePath)
+        && get(profilePath).data.get("role", "") == "driver"
+        && get(profilePath).data.get("driverApproved", false) == true
+        && get(profilePath).data.get("isOnline", false) == true
         && exists(kycPath)
-        && get(kycPath).data.status == "approved";
+        && get(kycPath).data.get("status", "") == "approved";
     }
 
     function isDriver() {
