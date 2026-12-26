@@ -14,6 +14,20 @@ function getRefundEligibility(booking) {
   return { eligible: true, reason: null };
 }
 
+function mapRazorpayRefundStatus(status) {
+  if (status === 'processed') return 'refunded';
+  if (status === 'pending') return 'processing';
+  if (status === 'failed') return 'failed';
+  return null;
+}
+
+function resolveRefundStatus(currentStatus, incomingStatus) {
+  const incoming = mapRazorpayRefundStatus(incomingStatus) || incomingStatus;
+  if (!['processing', 'refunded', 'failed', 'needs_reconciliation'].includes(incoming)) return null;
+  if (currentStatus === 'refunded' || currentStatus === 'failed') return currentStatus;
+  return incoming;
+}
+
 function buildRefundRecord({ bookingId, paymentId, adminUid, createdAt }) {
   if (![bookingId, paymentId, adminUid].every(value => typeof value === 'string' && value.trim())) {
     throw new TypeError('bookingId, paymentId and adminUid are required.');
@@ -27,4 +41,4 @@ function buildRefundRecord({ bookingId, paymentId, adminUid, createdAt }) {
   };
 }
 
-module.exports = { getRefundEligibility, buildRefundRecord };
+module.exports = { getRefundEligibility, mapRazorpayRefundStatus, resolveRefundStatus, buildRefundRecord };
