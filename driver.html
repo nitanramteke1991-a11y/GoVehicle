@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c3a"><link rel="manifest" href="./manifest-driver.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>GoVehicle Driver</title><link rel="stylesheet" href="style.css"></head>
-<body>
+<body class="gv-app gv-app-driver">
 <div id="environmentBanner" class="notice" hidden style="position:sticky;top:0;z-index:1000;background:#fff3cd;border:2px solid #d97706;color:#7c2d12;font-weight:700;text-align:center">TEST MODE</div>
 <header class="page-head"><a href="index.html">← GoVehicle Home</a><h1>GoVehicle Partner</h1><p>वाहनमालक आणि ड्रायव्हरसाठी स्वतंत्र पोर्टल</p></header>
-<main class="container">
+<main class="container gv-shell">
 <section class="card" style="margin-bottom:16px"><h2>Partner Login</h2><p class="muted">तुमच्या Customer Gmail नेच Driver अर्ज करू शकता. Admin मंजुरीनंतरच बुकिंग स्वीकारता येतील.</p><div class="toolbar"><button class="btn" id="googleLogin">Google द्वारे Login</button><button class="btn secondary" id="logout">Logout</button></div><div id="authStatus" class="status">Google खात्याने लॉगिन करा.</div><div id="driverApplicationStatus" class="notice">Driver अर्जाची स्थिती येथे दिसेल.</div></section>
 <nav class="gv-tabs gv-tabs-six" aria-label="Driver navigation">
 <button class="gv-tab active" data-page="driverHome">🏠<span>Dashboard</span></button><button class="gv-tab" data-page="driverBookings">📋<span>Bookings</span></button><button class="gv-tab" data-page="driverVehicle">🚘<span>Vehicle</span></button><button class="gv-tab" data-page="driverShareRide">💺<span>Share Ride</span></button><button class="gv-tab" data-page="driverEarningsPage">₹<span>Earnings</span></button><button class="gv-tab" data-page="driverProfilePage">👤<span>Profile</span></button></nav>
