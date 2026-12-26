@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c3a"><link rel="manifest" href="./manifest-customer.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>GoVehicle Customer</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></head>
-<body>
+<body class="gv-app gv-app-customer">
 <div id="environmentBanner" class="notice" hidden style="position:sticky;top:0;z-index:1000;background:#fff3cd;border:2px solid #d97706;color:#7c2d12;font-weight:700;text-align:center">TEST MODE</div>
 <header class="page-head"><a href="index.html">← GoVehicle Home</a><h1>GoVehicle</h1><p>तुमचा प्रवास, तुमच्या हातात.</p></header>
-<main class="container">
+<main class="container gv-shell">
 <section class="card" style="margin-bottom:16px"><div class="toolbar"><div><span class="eyebrow">WELCOME TO GOVehicle</span><h2 style="margin:6px 0">नमस्कार! कुठे जायचे आहे?</h2><p class="muted">प्रवासी राईड आणि मालवाहतूक एका ठिकाणी.</p></div><div class="portal-icon">🚕</div></div>
 <div class="toolbar"><button class="btn" id="googleLogin">Google Login</button><button class="btn secondary" id="logout">Logout</button></div><div id="authStatus" class="status">Google खात्याने लॉगिन करा.</div></section>
 <nav class="gv-tabs" aria-label="Customer pages"><button class="gv-tab active" data-tab="home">⌂<span>Home</span></button><button class="gv-tab" data-tab="booking">＋<span>Booking</span></button><button class="gv-tab" data-tab="reports">▤<span>Reports</span></button><button class="gv-tab" data-tab="wallet">₹<span>Wallet</span></button><button class="gv-tab" data-tab="profile">●<span>Profile</span></button></nav>
