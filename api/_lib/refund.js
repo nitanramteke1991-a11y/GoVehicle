@@ -2,8 +2,10 @@
 
 function getRefundEligibility(booking) {
   if (!booking || booking.paymentStatus !== 'paid') return { eligible: false, reason: 'payment_not_paid' };
-  if (typeof booking.razorpayPaymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(booking.razorpayPaymentId)) {
-    return { eligible: false, reason: 'payment_id_missing' };
+  if (typeof booking.razorpayPaymentId !== 'string' || !/^pay_[A-Za-z0-9]+$/.test(booking.razorpayPaymentId) ||
+      typeof booking.razorpayOrderId !== 'string' || !/^order_[A-Za-z0-9]+$/.test(booking.razorpayOrderId) ||
+      !Number.isSafeInteger(booking.paymentAmountPaise) || booking.paymentAmountPaise < 1) {
+    return { eligible: false, reason: 'payment_reference_invalid' };
   }
   if (booking.refundStatus === 'refunded' || booking.refundStatus === 'processing' ||
       booking.refundStatus === 'needs_reconciliation') {
