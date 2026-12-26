@@ -116,8 +116,7 @@ service cloud.firestore {
         && request.resource.data.platform == resource.data.platform
         && request.resource.data.active is bool
         && request.resource.data.updatedAt is timestamp
-        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"]);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"]);
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -454,7 +453,8 @@ service cloud.firestore {
         || (signedIn()
             && resource.data.customerId == request.auth.uid
             && resource.data.get("status", "") == "pending"
-            && resource.data.get("assignedDriverId", null) == null
+            && (!resource.data.keys().hasAny(["assignedDriverId"])
+                || resource.data.assignedDriverId == null)
             && resource.data.get("paymentRequired", false) == true
             && resource.data.get("paymentStatus", "") == "unpaid"
             && request.resource.data.get("status", "") == "cancelled"
