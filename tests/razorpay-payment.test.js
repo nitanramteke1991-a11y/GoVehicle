@@ -291,3 +291,12 @@ test('cancelled bookings cannot reuse an old created payment order', async () =>
   const result = await claimPaymentOrderCreation(db, {}, 'customer_1', 1000, 60000, 'claim_x');
   assert.equal(result.kind, 'not_payable');
 });
+
+
+test('payment order claim rejects invalid or excessively long leases', async () => {
+  const { claimPaymentOrderCreation } = require('../api/_lib/payment-order-lock.js');
+  await assert.rejects(
+    claimPaymentOrderCreation({}, {}, 'customer_1', 1000, 600000, 'claim_bad'),
+    /valid payment-order claim lease/
+  );
+});
