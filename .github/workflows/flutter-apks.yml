@@ -129,9 +129,9 @@ jobs:
                   continue
               if root_build.suffix == ".kts":
                   root += '''
-          // GoVehicle: enforce Android library compileSdk 36
+          // GoVehicle: configure Android library compileSdk before project evaluation.
           subprojects {
-              afterEvaluate {
+              plugins.withId("com.android.library") {
                   extensions.findByName("android")?.let { androidExtension ->
                       runCatching {
                           androidExtension.javaClass
@@ -144,9 +144,9 @@ jobs:
           '''
               else:
                   root += '''
-          // GoVehicle: enforce Android library compileSdk 36
+          // GoVehicle: configure Android library compileSdk before project evaluation.
           subprojects {
-              afterEvaluate {
+              plugins.withId("com.android.library") {
                   def androidExtension = extensions.findByName("android")
                   if (androidExtension != null) {
                       androidExtension.compileSdkVersion 36
