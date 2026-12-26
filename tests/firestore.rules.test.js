@@ -240,6 +240,13 @@ test('only online drivers can read unassigned pending bookings', async () => {
   await assertFails(getDoc(doc(offlineDb, 'bookings', 'pending-1')));
 });
 
+test('signed-in account without a driver profile cannot read pending bookings', async () => {
+  const unknownDriver = env.authenticatedContext('missing-driver-profile', {
+    email: 'missing-driver@example.com',
+  }).firestore();
+  await assertFails(getDoc(doc(unknownDriver, 'bookings', 'pending-1')));
+});
+
 test('only an online driver can accept an unassigned pending booking', async () => {
   const onlineDb = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
   const offlineDb = env.authenticatedContext('driver-offline', { email: 'offline@example.com' }).firestore();
