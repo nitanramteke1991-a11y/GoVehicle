@@ -1,0 +1,93 @@
+'use strict';
+
+const EVENT_CONFIG = {
+  booking_created: { title: 'नवीन बुकिंग', body: 'तुमची बुकिंग नोंदवली आहे.', actor: 'customer', recipients: 'admin' },
+  payment_paid: { title: 'पेमेंट यशस्वी', body: 'बुकिंगचे पेमेंट यशस्वी झाले आहे.', actor: 'customer', recipients: 'driver_admin' },
+  accepted: { title: 'बुकिंग स्वीकारली', body: 'Driver ने तुमची बुकिंग स्वीकारली आहे.', actor: 'driver', recipients: 'customer_admin' },
+  start_requested: { title: 'ट्रिप सुरू करण्याची विनंती', body: 'Driver ने ट्रिप सुरू करण्याची विनंती केली आहे.', actor: 'driver', recipients: 'customer' },
+  started: { title: 'ट्रिप सुरू झाली', body: 'तुमची ट्रिप सुरू झाली आहे.', actor: 'driver', recipients: 'customer_admin' },
+  start_confirmed: { title: 'ट्रिप सुरू करण्यास मंजुरी', body: 'ग्राहकाने ट्रिप सुरू करण्यास मंजुरी दिली आहे.', actor: 'customer', recipients: 'driver' },
+  completed: { title: 'ट्रिप पूर्ण झाली', body: 'तुमची ट्रिप पूर्ण झाली आहे.', actor: 'participant', recipients: 'other_admin' },
+  cancelled: { title: 'बुकिंग रद्द झाली', body: 'बुकिंग रद्द करण्यात आली आहे.', actor: 'customer', recipients: 'driver_admin' },
+};
+
+function validBookingId(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
+
+function getBookingEventEligibility(user, booking, event) {
+  const config = EVENT_CONFIG[event];
+  if (!config || !validBookingId(booking?.id) || typeof user?.uid !== 'string' || !user.uid) {
+    return { allowed: false, reason: 'invalid_event' };
+  }
+  const customer = booking.customerId === user.uid;
+  const driver = booking.assignedDriverId === user.uid;
+  switch (event) {
+    case 'booking_created':
+      return customer && booking.status === 'pending'
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    case 'payment_paid':
+      return customer && booking.paymentStatus === 'paid'
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    case 'accepted':
+      return driver && booking.status === 'accepted'
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    case 'start_requested':
+      return driver && booking.status === 'accepted' &&
+        booking.startRequestBy === user.uid && booking.customerStartDecision === 'pending'
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    case 'started':
+      return driver && booking.status === 'started'
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    case 'start_confirmed':
+      return customer && booking.status === 'accepted' &&
+        booking.customerStartDecision === 'confirmed'
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    case 'completed':
+      return booking.status === 'completed' && (customer || driver)
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    case 'cancelled':
+      return customer && booking.status === 'cancelled' && booking.cancelledBy === user.uid
+        ? { allowed: true, reason: null } : { allowed: false, reason: 'actor_or_state_invalid' };
+    default:
+      return { allowed: false, reason: 'invalid_event' };
+  }
+}
+
+function getBookingNotificationTargets(user, booking, event) {
+  const customerId = booking.customerId;
+  const driverId = booking.assignedDriverId;
+  const targets = new Set();
+  const config = EVENT_CONFIG[event];
+  if (!config) return { userIds: [], notifyAdmins: false };
+  if (config.recipients === 'customer_admin' && customerId !== user.uid) targets.add(customerId);
+  if (config.recipients === 'driver_admin' && driverId && driverId !== user.uid) targets.add(driverId);
+  if (config.recipients === 'other_admin') {
+    if (customerId !== user.uid) targets.add(customerId);
+    if (driverId && driverId !== user.uid) targets.add(driverId);
+  }
+  if (config.recipients === 'customer') targets.add(customerId);
+  if (config.recipients === 'driver' && driverId) targets.add(driverId);
+  return {
+    userIds: [...targets].filter(id => typeof id === 'string' && id.length > 0),
+    notifyAdmins: config.recipients.includes('admin'),
+  };
+}
+
+function buildBookingPushMessage(event, bookingId) {
+  const config = EVENT_CONFIG[event];
+  if (!config || !validBookingId(bookingId)) throw new TypeError('A valid booking event and ID are required.');
+  return {
+    notification: { title: config.title, body: config.body },
+    data: { type: 'booking_status', event, bookingId },
+    android: { priority: 'high', notification: { sound: 'default' } },
+  };
+}
+
+module.exports = {
+  EVENT_CONFIG,
+  validBookingId,
+  getBookingEventEligibility,
+  getBookingNotificationTargets,
+  buildBookingPushMessage,
+};
