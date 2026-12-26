@@ -436,9 +436,9 @@ service cloud.firestore {
                     && (resource.data.get("serviceType", "ride") != "goods"
                         || resource.data.get("goodsVehicleOwnerUid", "") == request.auth.uid))));
 
-      // Keep the customer's narrow cancellation path separate from the larger
-      // driver transition expression to avoid Firestore's expression-evaluation cap.
-      allow update: if signedIn()
+      // Evaluate the narrow customer cancellation first so it short-circuits
+      // before the much larger driver/admin transition policy.
+      allow update: if (signedIn()
         && resource.data.customerId == request.auth.uid
         && resource.data.get("status", "") == "pending"
         && resource.data.get("assignedDriverId", null) == null
@@ -448,15 +448,8 @@ service cloud.firestore {
         && request.resource.data.get("cancelledBy", "") == request.auth.uid
         && request.resource.data.cancelledAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelledBy", "cancelledAt"])
-        && request.resource.data.keys().hasAll(["status", "cancelledBy", "cancelledAt"]);
-
-      // Admin may review booking data but cannot bypass customer approval to start a trip.
-      // Keep each role gate outside its action alternatives so the driver
-      // profile lookup is evaluated once rather than once per driver action.
-      // Keep GPS and transition authorization in one allow expression so
-      // Firestore short-circuits after a valid GPS write instead of evaluating
-      // both independent allow statements.
-      allow update: if (isAdmin()
+        && request.resource.data.keys().hasAll(["status", "cancelledBy", "cancelledAt"]))
+        || ((isAdmin()
         && !(request.resource.data.get("status", "") == "started" && resource.data.get("status", "") != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
@@ -552,7 +545,7 @@ service cloud.firestore {
             && request.resource.data.status == "completed"
             && request.resource.data.updatedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]));
+              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"])););
 
       allow delete: if isAdmin();
     }
@@ -606,28 +599,31 @@ service cloud.firestore {
 
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
 
+      // Admin review is evaluated first and preserves the applicant's submitted
+      // identity, document paths and submission timestamp.
       allow update: if (
-          signedIn()
-          && request.auth.uid == uid
-          && resource.data.get("ownerUid", "") == uid
-          && resource.data.get("status", "") in ["pending", "rejected"]
-          && request.resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt"])
-          && request.resource.data.keys().hasOnly(["ownerUid", "status", "documents", "submittedAt"])
-          && request.resource.data.get("ownerUid", "") == uid
-          && request.resource.data.get("status", "") == "pending"
-          && request.resource.data.get("submittedAt", null) is timestamp
-          && validKycDocuments()
-        ) || (
           isAdmin()
-          && resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt"])
-          && request.resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt", "reviewedBy", "reviewedAt"])
+          && resource.data.ownerUid == uid
           && resource.data.status == "pending"
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.documents == resource.data.documents
+          && request.resource.data.submittedAt == resource.data.submittedAt
           && request.resource.data.status in ["approved", "rejected"]
           && request.resource.data.reviewedBy == request.auth.uid
           && request.resource.data.reviewedAt is timestamp
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            "status", "reviewedBy", "reviewedAt", "rejectionReason"
-          ])
+          && request.resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt", "reviewedBy", "reviewedAt"])
+          && request.resource.data.keys().hasOnly(["ownerUid", "status", "documents", "submittedAt", "reviewedBy", "reviewedAt", "rejectionReason"])
+        ) || (
+          signedIn()
+          && request.auth.uid == uid
+          && resource.data.ownerUid == uid
+          && resource.data.status in ["pending", "rejected"]
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.status == "pending"
+          && request.resource.data.submittedAt is timestamp
+          && request.resource.data.keys().hasAll(["ownerUid", "status", "documents", "submittedAt"])
+          && request.resource.data.keys().hasOnly(["ownerUid", "status", "documents", "submittedAt"])
+          && validKycDocuments()
         );
 
       allow delete: if false;
