@@ -3,6 +3,7 @@
 const { json, getAdmin, authenticate } = require('../_lib/razorpay');
 const {
   validBookingId,
+  validBookingEvent,
   getBookingEventEligibility,
   getBookingNotificationTargets,
   buildBookingPushMessage,
@@ -18,6 +19,7 @@ module.exports = async function notifyBookingStatus(req, res) {
     const bookingId = String(req.body?.bookingId || '').trim();
     const event = String(req.body?.event || '').trim();
     if (!validBookingId(bookingId)) return json(res, 400, { error: 'Valid booking ID is required.' });
+    if (!validBookingEvent(event)) return json(res, 400, { error: 'Unsupported booking notification event.' });
     admin = getAdmin();
     const db = admin.firestore();
     const bookingRef = db.collection('bookings').doc(bookingId);
