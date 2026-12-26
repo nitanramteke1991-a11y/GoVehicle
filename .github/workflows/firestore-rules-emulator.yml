@@ -4,9 +4,9 @@ on:
   pull_request:
     branches: [main, flutter-v2-foundation, feature/admin-refunds, feature/driver-kyc-security, feature/booking-push-notifications, fix/firestore-rules-regression]
   push:
-    branches: [main, flutter-v2-foundation, feature/admin-financial-reports, feature/driver-kyc-security, feature/booking-push-notifications]
+    branches: [main, flutter-v2-foundation, feature/admin-financial-reports, feature/driver-kyc-security, feature/booking-push-notifications, fix/admin-push-token-rules-test]
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:

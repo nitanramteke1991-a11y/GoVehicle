@@ -55,13 +55,13 @@ service cloud.firestore {
     }
 
     function goodsVehicleMatchesBooking() {
-      let vehiclePath = goodsVehiclePath(request.resource.data.goodsVehicleId);
-      return exists(vehiclePath)
-        && get(vehiclePath).data.ownerUid == request.resource.data.goodsVehicleOwnerUid
-        && get(vehiclePath).data.approvalStatus == "approved"
-        && get(vehiclePath).data.availability == "online"
-        && get(vehiclePath).data.capacityKg is number
-        && get(vehiclePath).data.capacityKg >= request.resource.data.goodsDetails.weightKg;
+      // Read the selected vehicle once; a missing vehicle makes this access fail closed.
+      let vehicle = get(goodsVehiclePath(request.resource.data.goodsVehicleId)).data;
+      return vehicle.ownerUid == request.resource.data.goodsVehicleOwnerUid
+        && vehicle.approvalStatus == "approved"
+        && vehicle.availability == "online"
+        && vehicle.capacityKg is number
+        && vehicle.capacityKg >= request.resource.data.goodsDetails.weightKg;
     }
 
     function validGoodsVehicleBooking() {
@@ -115,18 +115,12 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
         && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
-      // Only the owning Admin may toggle active state or refresh its timestamp.
-      // Restrict the changed fields; this also keeps owner, token and platform immutable.
+      // Only the owning Admin may update activation metadata; token identity is immutable.
       allow update: if isAdmin()
         && resource.data.ownerUid == request.auth.uid
-        // Keep identity and token fields immutable without relying on diff evaluation.
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.token == resource.data.token
-        && request.resource.data.platform == resource.data.platform
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool
-        && request.resource.data.updatedAt is timestamp
-        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
+        && request.resource.data.updatedAt is timestamp;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -451,14 +445,14 @@ service cloud.firestore {
       function customerCanCancelBooking() {
         let changed = request.resource.data.diff(resource.data).affectedKeys();
         return signedIn()
+          && request.resource.data.get("status", "") == "cancelled"
           && resource.data.customerId == request.auth.uid
           && resource.data.get("status", "") == "pending"
-          && resource.data.assignedDriverId == null
+          && resource.data.get("assignedDriverId", null) == null
           && resource.data.get("paymentRequired", false) == true
           && resource.data.get("paymentStatus", "") == "unpaid"
-          && request.resource.data.get("status", "") == "cancelled"
           && request.resource.data.get("cancelledBy", "") == request.auth.uid
-          && request.resource.data.cancelledAt == request.time
+          && request.resource.data.get("cancelledAt", null) == request.time
           && changed.hasOnly(["status", "cancelledBy", "cancelledAt"]);
       }
 
@@ -584,6 +578,8 @@ service cloud.firestore {
         );
       }
 
+      // Do not evaluate the generic trip-transition rules for a cancellation;
+      // cancellation has its own strict customer/payment/assignment checks.
       allow update: if customerCanCancelBooking() || bookingUpdateAllowed();
 
       allow delete: if isAdmin();
@@ -647,12 +643,7 @@ service cloud.firestore {
           && resource.data.ownerUid == uid
           && resource.data.status == "pending"
           && request.resource.data.ownerUid == resource.data.ownerUid
-          && request.resource.data.documents is map
-          && request.resource.data.documents.get("licenseFront", "") == resource.data.documents.get("licenseFront", "")
-          && request.resource.data.documents.get("licenseBack", "") == resource.data.documents.get("licenseBack", "")
-          && request.resource.data.documents.get("vehicleRc", "") == resource.data.documents.get("vehicleRc", "")
-          && request.resource.data.documents.get("insurance", null) == resource.data.documents.get("insurance", null)
-          && request.resource.data.documents.get("permit", null) == resource.data.documents.get("permit", null)
+          && request.resource.data.documents == resource.data.documents
           && request.resource.data.submittedAt == resource.data.submittedAt
           && request.resource.data.status in ["approved", "rejected"]
           && request.resource.data.reviewedBy == request.auth.uid
