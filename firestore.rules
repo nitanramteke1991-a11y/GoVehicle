@@ -419,7 +419,7 @@ service cloud.firestore {
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
           "customerStartDecision", "customerStartRespondedAt", "startedAt"
-        ])))
+        ]))
         // Customers may cancel only their own pending, unpaid, unassigned booking.
         || (signedIn()
             && resource.data.customerId == request.auth.uid
@@ -522,7 +522,7 @@ service cloud.firestore {
             && request.resource.data.status == "completed"
             && request.resource.data.updatedAt == request.time
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"]));
+              .hasOnly(["deliveryStatus", "deliveryConfirmedBy", "deliveryConfirmedAt", "status", "updatedAt"])));
 
       allow delete: if isAdmin();
     }
