@@ -116,8 +116,7 @@ service cloud.firestore {
         && request.resource.data.platform == resource.data.platform
         && request.resource.data.active is bool
         && request.resource.data.updatedAt is timestamp
-        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"]);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"]);
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -461,7 +460,7 @@ service cloud.firestore {
             && request.resource.data.get("cancelledBy", "") == request.auth.uid
             && request.resource.data.get("cancelledAt", "missing") == request.time
             && request.resource.data.keys().hasAll(resource.data.keys())
-            && request.resource.data.keys().hasOnly(resource.data.keys().toSet().union(["status", "cancelledBy", "cancelledAt"])))
+            && request.resource.data.keys().hasOnly(resource.data.keys().toSet().union(["status", "cancelledBy", "cancelledAt"].toSet())))
         // Only an online driver may claim an unassigned pending booking.
         || (isOnlineDriver()
             && resource.data.status == "pending"
