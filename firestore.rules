@@ -573,12 +573,12 @@ service cloud.firestore {
           signedIn()
           && request.auth.uid == uid
           && resource.data.ownerUid == uid
-          && resource.data.status == "pending"
+          && resource.data.status in ["pending", "rejected"]
           && request.resource.data.ownerUid == uid
           && request.resource.data.status == "pending"
           && request.resource.data.submittedAt is timestamp
           && request.resource.data.keys().hasOnly(["ownerUid", "status", "documents", "submittedAt"])
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["documents", "submittedAt"])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "documents", "submittedAt"])
           && validKycDocuments()
         ) || (
           isAdmin()
