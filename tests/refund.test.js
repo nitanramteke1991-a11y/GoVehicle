@@ -9,9 +9,12 @@ test('refunds require a paid booking and a valid Razorpay payment ID', () => {
     eligible: false, reason: 'payment_not_paid'
   });
   assert.deepEqual(getRefundEligibility({ paymentStatus: 'paid' }), {
-    eligible: false, reason: 'payment_id_missing'
+    eligible: false, reason: 'payment_reference_invalid'
   });
   assert.deepEqual(getRefundEligibility({ paymentStatus: 'paid', razorpayPaymentId: 'pay_123' }), {
+    eligible: false, reason: 'payment_reference_invalid'
+  });
+  assert.deepEqual(getRefundEligibility({ paymentStatus: 'paid', razorpayPaymentId: 'pay_123', razorpayOrderId: 'order_123', paymentAmountPaise: 10000 }), {
     eligible: true, reason: null
   });
 });
@@ -19,7 +22,7 @@ test('refunds require a paid booking and a valid Razorpay payment ID', () => {
 test('processing, refunded and uncertain refunds cannot be automatically repeated', () => {
   for (const refundStatus of ['processing', 'refunded', 'needs_reconciliation']) {
     assert.deepEqual(getRefundEligibility({
-      paymentStatus: 'paid', razorpayPaymentId: 'pay_123', refundStatus
+      paymentStatus: 'paid', razorpayPaymentId: 'pay_123', razorpayOrderId: 'order_123', paymentAmountPaise: 10000, refundStatus
     }), { eligible: false, reason: 'refund_already_started' });
   }
 });
