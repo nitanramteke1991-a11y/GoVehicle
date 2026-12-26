@@ -10,7 +10,7 @@ on:
       - "flutter_mobile/**"
       - ".github/workflows/flutter-apks.yml"
   push:
-    branches: [main, flutter-v2-foundation]
+    branches: [main, flutter-v2-foundation, feature/driver-kyc-security]
     paths:
       - "flutter_mobile/**"
       - ".github/workflows/flutter-apks.yml"
