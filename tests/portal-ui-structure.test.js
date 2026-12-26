@@ -7,17 +7,20 @@ const pages = {
   customer: {
     file: 'customer.html',
     hooks: ['googleLogin', 'book', 'pickup', 'drop', 'map', 'gps', 'myBookings', 'liveTrackingMap', 'bookingStatus'],
-    nav: ['home', 'booking', 'reports', 'wallet', 'profile']
+    nav: ['home', 'booking', 'reports', 'wallet', 'profile'],
+    navAttribute: 'data-tab'
   },
   driver: {
     file: 'driver.html',
     hooks: ['googleLogin', 'setOnline', 'setOffline', 'driverLocationStatus'],
-    nav: ['driverHome', 'driverBookings', 'driverVehicle', 'driverShareRide', 'driverEarningsPage', 'driverProfilePage']
+    nav: ['driverHome', 'driverBookings', 'driverVehicle', 'driverShareRide', 'driverEarningsPage', 'driverProfilePage'],
+    navAttribute: 'data-page'
   },
   admin: {
     file: 'admin.html',
     hooks: ['googleLogin', 'refreshAdmin', 'allBookings', 'driverApplications', 'allDrivers', 'adminGoodsVehicles', 'fareRateEditor', 'adminReportsPage'],
-    nav: ['adminOverview', 'adminBookings', 'adminDrivers', 'adminShareRide', 'adminPricingPage', 'adminReportsPage', 'adminSafetyPage']
+    nav: ['adminOverview', 'adminBookings', 'adminDrivers', 'adminShareRide', 'adminPricingPage', 'adminReportsPage', 'adminSafetyPage'],
+    navAttribute: 'data-page'
   }
 };
 
@@ -30,7 +33,10 @@ test('all portals keep the shared modern app shell and legacy behavior hooks', (
     assert.match(html, /href="style\.css"/, name + ' shared stylesheet');
     assert.match(html, /class="[^"]*gv-app[^"]*"/, name + ' modern app shell');
     for (const id of config.hooks) assert.match(html, new RegExp('id="' + id + '"'), name + ' hook #' + id);
-    for (const id of config.nav) assert.match(html, new RegExp('id="' + id + '"'), name + ' navigation target #' + id);
+    for (const id of config.nav) {
+      if (name === 'customer') assert.match(html, new RegExp(config.navAttribute + '="' + id + '"'), name + ' navigation item ' + id);
+      else assert.match(html, new RegExp('id="' + id + '"'), name + ' navigation target #' + id);
+    }
   }
 });
 
