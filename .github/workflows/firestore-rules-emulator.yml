@@ -1,9 +1,9 @@
 name: Firestore rules emulator tests
 on:
   pull_request:
-    branches: [main, flutter-v2-foundation]
+    branches: [main, flutter-v2-foundation, feature/admin-refunds]
   push:
-    branches: [main, flutter-v2-foundation, feature/admin-financial-reports]
+    branches: [main, flutter-v2-foundation, feature/admin-financial-reports, feature/driver-kyc-security]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
