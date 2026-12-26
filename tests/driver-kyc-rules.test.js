@@ -5,6 +5,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
 const { doc, getDoc, setDoc, updateDoc, serverTimestamp } = require('firebase/firestore');
+const { ref, uploadBytes, getBytes, deleteObject } = require('firebase/storage');
 
 const projectId = 'demo-govehicle';
 let env;
@@ -13,11 +14,13 @@ test.before(async () => {
   env = await initializeTestEnvironment({
     projectId,
     firestore: { rules: fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8') },
+    storage: { rules: fs.readFileSync(path.join(__dirname, '..', 'storage.rules'), 'utf8') },
   });
 });
 
 test.beforeEach(async () => {
   await env.clearFirestore();
+  await env.clearStorage();
   await env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'users', 'applicant-1'), {
       uid: 'applicant-1', email: 'applicant@example.com', role: 'customer',
@@ -93,4 +96,36 @@ test('only Admin can approve or reject KYC while retaining submitted documents',
     status: 'approved', reviewedBy: 'admin-1', reviewedAt: serverTimestamp(),
   }));
   await assertFails(updateDoc(ref, { status: 'pending' }));
+});
+
+test('Storage allows only the owner and Admin to read private KYC files', async () => {
+  const ownerStorage = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).storage();
+  const otherStorage = env.authenticatedContext('other-user', { email: 'other@example.com' }).storage();
+  const adminStorage = env.authenticatedContext('admin-1', { admin: true }).storage();
+  const objectPath = 'driver-kyc/applicant-1/license-front/front.jpg';
+  const ownerRef = ref(ownerStorage, objectPath);
+  await assertSucceeds(uploadBytes(ownerRef, new Uint8Array([1, 2, 3]), { contentType: 'image/jpeg' }));
+  await assertSucceeds(getBytes(ownerRef));
+  await assertSucceeds(getBytes(ref(adminStorage, objectPath)));
+  await assertFails(getBytes(ref(otherStorage, objectPath)));
+  await assertFails(deleteObject(ownerRef));
+});
+
+test('Storage rejects public, unsupported and oversized KYC uploads', async () => {
+  const storage = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).storage();
+  await assertFails(uploadBytes(
+    ref(storage, 'driver-kyc/applicant-1/license-front/file.txt'),
+    new Uint8Array([1, 2, 3]),
+    { contentType: 'text/plain' },
+  ));
+  await assertFails(uploadBytes(
+    ref(storage, 'driver-kyc/other-user/license-front/file.jpg'),
+    new Uint8Array([1, 2, 3]),
+    { contentType: 'image/jpeg' },
+  ));
+  await assertFails(uploadBytes(
+    ref(storage, 'driver-kyc/applicant-1/license-front/large.jpg'),
+    new Uint8Array(10 * 1024 * 1024 + 1),
+    { contentType: 'image/jpeg' },
+  ));
 });
