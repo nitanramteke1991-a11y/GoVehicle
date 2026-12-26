@@ -349,6 +349,12 @@ class DriverBookingRepository {
       _firestore.collection('users').doc(uid).snapshots();
 
   Future<void> setOnline({required String uid, required bool online}) async {
+    if (online) {
+      final kyc = await _firestore.collection('driverKyc').doc(uid).get();
+      if (kyc.data()?['status'] != 'approved') {
+        throw StateError('Admin कडून Driver KYC मंजूर झाल्यानंतरच Online होता येईल.');
+      }
+    }
     await _firestore.collection('users').doc(uid).update({
       'isOnline': online,
       'updatedAt': FieldValue.serverTimestamp(),
@@ -435,6 +441,10 @@ class DriverBookingRepository {
     required String bookingId,
     required User driver,
   }) async {
+    final kyc = await _firestore.collection('driverKyc').doc(driver.uid).get();
+    if (kyc.data()?['status'] != 'approved') {
+      throw StateError('बुकिंग स्वीकारण्यासाठी Admin कडून Driver KYC मंजूर असणे आवश्यक आहे.');
+    }
     final email = driver.email;
     if (email == null || email.isEmpty) {
       throw StateError('Driver Gmail उपलब्ध नाही. पुन्हा Google Login करा.');
