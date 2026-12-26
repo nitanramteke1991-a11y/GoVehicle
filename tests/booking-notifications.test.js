@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  validBookingId, bookingNotificationEventId, getBookingEventEligibility,
+  validBookingId, bookingNotificationEventId, isNotificationClaimActive, getBookingEventEligibility,
   getBookingNotificationTargets, buildBookingPushMessage,
 } = require('../api/_lib/booking-notifications');
 
@@ -59,4 +59,16 @@ test('push payload is generic and contains only booking reference and event', ()
   assert.throws(() => buildBookingPushMessage('started', '../private'));
   assert.equal(validBookingId('booking_1'), true);
   assert.equal(validBookingId('../private'), false);
+});
+
+test('notification claims expire so abandoned sending events can be retried', () => {
+  const now = 1_800_000_000_000;
+  const fresh = { status: 'sending', updatedAt: { toMillis: () => now - 60_000 } };
+  const stale = { status: 'sending', updatedAt: { toMillis: () => now - 6 * 60_000 } };
+
+  assert.equal(isNotificationClaimActive(fresh, now), true);
+  assert.equal(isNotificationClaimActive(stale, now), false);
+  assert.equal(isNotificationClaimActive({ status: 'sent' }, now), true);
+  assert.equal(isNotificationClaimActive({ status: 'failed' }, now), false);
+  assert.equal(isNotificationClaimActive({ status: 'sending' }, now), false);
 });
