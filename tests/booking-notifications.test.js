@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  validBookingId, getBookingEventEligibility,
+  validBookingId, bookingNotificationEventId, getBookingEventEligibility,
   getBookingNotificationTargets, buildBookingPushMessage,
 } = require('../api/_lib/booking-notifications');
 
@@ -35,10 +35,10 @@ test('trip-start notification idempotency is unique to each request attempt', ()
 });
 
 test('trip-start request and confirmation events require the expected actor and state', () => {
-  const request = { ...base, startRequestBy: 'driver-1', customerStartDecision: 'pending' };
+  const request = { ...base, startRequestId: 'a'.repeat(32), startRequestBy: 'driver-1', customerStartDecision: 'pending' };
   assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, request, 'start_requested').allowed, true);
   assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, request, 'start_requested').allowed, false);
-  assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, customerStartDecision: 'confirmed' }, 'start_confirmed').allowed, true);
+  assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, startRequestId: 'a'.repeat(32), startRequestBy: 'driver-1', customerStartDecision: 'confirmed' }, 'start_confirmed').allowed, true);
 });
 
 test('notification targets exclude the actor and include the relevant participant and Admin', () => {
