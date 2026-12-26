@@ -21,6 +21,7 @@ import 'fare_settings.dart';
 import 'sos_help.dart';
 import 'admin_push_notifications.dart';
 import 'admin_booking_details.dart';
+import 'admin_financial_report.dart';
 import 'trip_share.dart';
 import 'trip_status_message.dart';
 export 'trip_share.dart' show buildTripShareText;
@@ -1882,8 +1883,8 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
-      initialIndex: initialTab < 0 ? 0 : (initialTab > 4 ? 4 : initialTab),
+      length: 6,
+      initialIndex: initialTab < 0 ? 0 : (initialTab > 5 ? 5 : initialTab),
       child: Scaffold(
         appBar: AppBar(
           title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_govehicle'), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -1894,6 +1895,7 @@ class AdminDashboardScreen extends StatelessWidget {
             Tab(icon: const Icon(Icons.local_shipping_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods_vehicles')),
             Tab(icon: const Icon(Icons.payments_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('fare_rates')),
             Tab(icon: const Icon(Icons.sos_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('sos_alerts')),
+            Tab(icon: const Icon(Icons.analytics_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('financial_reports')),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -1908,7 +1910,7 @@ class AdminDashboardScreen extends StatelessWidget {
                 child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('admin_claim_missing'), textAlign: TextAlign.center),
               ));
             }
-            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab(), AdminFareSettingsTab(), _AdminSosAlertsTab()]);
+            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab(), AdminFareSettingsTab(), _AdminSosAlertsTab(), _AdminFinancialReportsTab()]);
           },
         ),
       ),
@@ -2113,6 +2115,111 @@ class _AdminSosAlertsTab extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _AdminFinancialReportsTab extends StatefulWidget {
+  const _AdminFinancialReportsTab();
+
+  @override
+  State<_AdminFinancialReportsTab> createState() => _AdminFinancialReportsTabState();
+}
+
+class _AdminFinancialReportsTabState extends State<_AdminFinancialReportsTab> {
+  String period = 'month';
+  DateTimeRange? customRange;
+
+  DateTime _startOfDay(DateTime value) => DateTime(value.year, value.month, value.day);
+
+  bool _withinPeriod(Map<String, dynamic> booking) {
+    final created = booking['createdAt'];
+    final date = created is Timestamp ? created.toDate() : created is DateTime ? created : null;
+    if (date == null) return false;
+    final now = DateTime.now();
+    final start = period == 'today'
+        ? _startOfDay(now)
+        : period == 'month'
+            ? DateTime(now.year, now.month)
+            : period == 'custom' && customRange != null
+                ? _startOfDay(customRange!.start)
+                : DateTime(2000);
+    final end = period == 'custom' && customRange != null
+        ? DateTime(customRange!.end.year, customRange!.end.month, customRange!.end.day, 23, 59, 59)
+        : now;
+    return !date.isBefore(start) && !date.isAfter(end);
+  }
+
+  String _money(double amount) => '₹${amount.toStringAsFixed(2)}';
+
+  Future<void> _chooseCustomRange() async {
+    final now = DateTime.now();
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(now.year + 1),
+      initialDateRange: customRange ?? DateTimeRange(start: DateTime(now.year, now.month), end: now),
+    );
+    if (selected != null && mounted) setState(() { customRange = selected; period = 'custom'; });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = GoVehicleStrings(Localizations.localeOf(context).languageCode);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('bookings')
+          .orderBy('createdAt', descending: true).limit(500).snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(child: Text('${strings.text('loading_error')}: ${snapshot.error}'));
+        }
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        final docs = snapshot.data!.docs.where((doc) => _withinPeriod(doc.data())).toList();
+        final bookings = docs.map((doc) => doc.data()).toList();
+        final summary = AdminFinancialSummary.fromBookings(bookings);
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(strings.text('financial_reports'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ChoiceChip(label: Text(strings.text('today')), selected: period == 'today', onSelected: (_) => setState(() => period = 'today')),
+              ChoiceChip(label: Text(strings.text('this_month')), selected: period == 'month', onSelected: (_) => setState(() => period = 'month')),
+              ChoiceChip(label: Text(strings.text('all_time')), selected: period == 'all', onSelected: (_) => setState(() => period = 'all')),
+              ActionChip(label: Text(period == 'custom' && customRange != null ? '${customRange!.start.day}/${customRange!.start.month}/${customRange!.start.year} – ${customRange!.end.day}/${customRange!.end.month}/${customRange!.end.year}' : strings.text('custom_dates')), onPressed: _chooseCustomRange),
+            ]),
+            const SizedBox(height: 14),
+            _AdminMetric(title: strings.text('total_bookings'), value: '${summary.bookingCount}', icon: Icons.receipt_long_rounded),
+            const SizedBox(height: 8),
+            _AdminMetric(title: strings.text('paid_bookings'), value: '${summary.paidBookingCount}', icon: Icons.verified_rounded),
+            const SizedBox(height: 8),
+            _AdminMetric(title: strings.text('pending_payments'), value: '${summary.pendingPaymentCount}', icon: Icons.hourglass_top_rounded),
+            const SizedBox(height: 8),
+            _AdminMetric(title: strings.text('received_amount'), value: _money(summary.paidAmountRupees), icon: Icons.account_balance_wallet_rounded),
+            const SizedBox(height: 8),
+            _AdminMetric(title: strings.text('platform_commission'), value: _money(summary.platformCommissionRupees), icon: Icons.trending_up_rounded),
+            const SizedBox(height: 8),
+            _AdminMetric(title: strings.text('owner_payable'), value: _money(summary.ownerPayableRupees), icon: Icons.payments_rounded),
+            const SizedBox(height: 18),
+            Text(strings.text('transaction_details'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            if (docs.isEmpty) Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(strings.text('no_transactions'), textAlign: TextAlign.center),
+            ),
+            for (final doc in docs)
+              Card(
+                child: ListTile(
+                  title: Text('${doc.data()['pickup'] ?? '—'} → ${doc.data()['drop'] ?? '—'}'),
+                  subtitle: Text('${doc.id}\n${doc.data()['paymentStatus'] ?? 'unpaid'} • ${doc.data()['status'] ?? ''}'),
+                  isThreeLine: true,
+                  trailing: Text(_money(((doc.data()['paymentAmountPaise'] as num?)?.toDouble() ?? 0) / 100), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(strings.text('financial_report_note'), style: Theme.of(context).textTheme.bodySmall),
           ],
         );
       },
