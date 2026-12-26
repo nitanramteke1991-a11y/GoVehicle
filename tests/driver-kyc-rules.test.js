@@ -92,6 +92,16 @@ test('only Admin can approve or reject KYC while retaining submitted documents',
   const admin = env.authenticatedContext('admin-1', { admin: true }).firestore();
   const ref = doc(admin, 'driverKyc', 'applicant-1');
   await assertSucceeds(getDoc(ref));
+  await assertFails(updateDoc(ref, {
+    status: 'approved',
+    reviewedBy: 'admin-1',
+    reviewedAt: serverTimestamp(),
+    documents: {
+      licenseFront: 'driver-kyc/applicant-1/license-front/forged.jpg',
+      licenseBack: 'driver-kyc/applicant-1/license-back/back.jpg',
+      vehicleRc: 'driver-kyc/applicant-1/vehicle-rc/rc.pdf',
+    },
+  }));
   await assertSucceeds(updateDoc(ref, {
     status: 'approved', reviewedBy: 'admin-1', reviewedAt: serverTimestamp(),
   }));
