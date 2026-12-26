@@ -18,12 +18,14 @@ class AdminPushNotifications {
   DocumentReference<Map<String, dynamic>>? _tokenDocument;
   GlobalKey<NavigatorState>? _navigatorKey;
   ValueChanged<String>? _onSosAlert;
+  ValueChanged<String>? _onBookingNotification;
   String? _uid;
 
   Future<void> start({
     required User user,
     required GlobalKey<NavigatorState> navigatorKey,
     required ValueChanged<String> onSosAlert,
+    ValueChanged<String>? onBookingNotification,
   }) async {
     if (_uid == user.uid) return;
     await deactivate();
@@ -40,6 +42,7 @@ class AdminPushNotifications {
 
       _navigatorKey = navigatorKey;
       _onSosAlert = onSosAlert;
+      _onBookingNotification = onBookingNotification;
 
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {
@@ -84,6 +87,69 @@ class AdminPushNotifications {
   }
 
   void _handleMessage(RemoteMessage message) {
+    if (message.data['type'] == 'booking_status') {
+      final bookingId = message.data['bookingId'];
+      if (bookingId is String && RegExp(r'^[A-Za-z0-9_-]{1,128}
+    final alertId = message.data['alertId'];
+    if (alertId is String && RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(alertId)) {
+      _onSosAlert?.call(alertId);
+    }
+  }
+
+  void _showForegroundMessage(RemoteMessage message) {
+    if (message.data['type'] == 'booking_status') {
+      final context = _navigatorKey?.currentContext;
+      if (context != null) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('तुमच्या बुकिंगमध्ये नवीन अपडेट आहे.')),
+      );
+      return;
+    }
+    if (message.data['type'] != 'sos_alert') return;
+    final context = _navigatorKey?.currentContext;
+    if (context == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('नवीन SOS अलर्ट आला आहे. कृपया तपासा.')),
+    );
+  }
+
+  Future<void> deactivate() async {
+    try {
+      if (_tokenDocument != null) {
+        await _tokenDocument!.update({
+          'active': false,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } catch (_) {
+      // Token cleanup is best-effort; the server also removes invalid FCM tokens.
+    }
+    await _tokenRefresh?.cancel();
+    await _messageOpened?.cancel();
+    await _foregroundMessage?.cancel();
+    _tokenRefresh = null;
+    _messageOpened = null;
+    _foregroundMessage = null;
+    _tokenDocument = null;
+    _navigatorKey = null;
+    _onSosAlert = null;
+    _onBookingNotification = null;
+    _uid = null;
+  }
+
+  Future<void> dispose() async {
+    await _tokenRefresh?.cancel();
+    await _messageOpened?.cancel();
+    await _foregroundMessage?.cancel();
+    _tokenRefresh = null;
+    _messageOpened = null;
+    _foregroundMessage = null;
+  }
+}
+).hasMatch(bookingId)) {
+        _onBookingNotification?.call(bookingId);
+      }
+      return;
+    }
     if (message.data['type'] != 'sos_alert') return;
     final alertId = message.data['alertId'];
     if (alertId is String && RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(alertId)) {
