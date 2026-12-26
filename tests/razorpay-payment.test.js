@@ -279,3 +279,15 @@ test('create-order route uses a Firestore transaction claim before contacting Ra
   assert.match(route,/paymentOrderCreationToken/);
   assert.match(route,/runTransaction/);
 });
+
+
+test('cancelled bookings cannot reuse an old created payment order', async () => {
+  const { claimPaymentOrderCreation } = require('../api/_lib/payment-order-lock.js');
+  const booking = { customerId: 'customer_1', status: 'cancelled', paymentStatus: 'created', razorpayOrderId: 'order_old' };
+  const db = { runTransaction: work => work({
+    get: async () => ({ exists: true, data: () => ({ ...booking }) }),
+    update: () => { throw new Error('Cancelled booking must not be claimed'); }
+  }) };
+  const result = await claimPaymentOrderCreation(db, {}, 'customer_1', 1000, 60000, 'claim_x');
+  assert.equal(result.kind, 'not_payable');
+});
