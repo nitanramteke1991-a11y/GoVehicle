@@ -75,6 +75,26 @@ test('other users cannot read or submit KYC for another account', async () => {
   await assertFails(setDoc(doc(other, 'driverKyc', 'applicant-1'), validKyc()));
 });
 
+test('rejected applicant may resubmit KYC and clear previous review fields', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'driverKyc', 'applicant-1'), {
+      ...validKyc(),
+      status: 'rejected',
+      reviewedBy: 'admin-1',
+      reviewedAt: new Date(),
+      rejectionReason: 'Please upload a clearer licence image.',
+    });
+  });
+  const db = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).firestore();
+  const ref = doc(db, 'driverKyc', 'applicant-1');
+  await assertSucceeds(setDoc(ref, validKyc()));
+  const updated = await getDoc(ref);
+  assert.equal(updated.data().status, 'pending');
+  assert.equal('reviewedBy' in updated.data(), false);
+  assert.equal('reviewedAt' in updated.data(), false);
+  assert.equal('rejectionReason' in updated.data(), false);
+});
+
 test('applicant cannot self-approve KYC or alter review fields', async () => {
   const db = env.authenticatedContext('applicant-1', { email: 'applicant@example.com' }).firestore();
   const ref = doc(db, 'driverKyc', 'applicant-1');
