@@ -72,7 +72,7 @@ service cloud.firestore {
     // FCM tokens are private to the Admin account that registered each device.
     // Server-side notification dispatch uses the Admin SDK and bypasses client rules.
     match /adminDeviceTokens/{tokenId} {
-      allow create, update: if isAdmin()
+      allow create: if isAdmin()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.token is string
         && request.resource.data.token.size() > 0
@@ -81,6 +81,16 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
         && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
+      // Device ownership and token identity are immutable after registration.
+      // Only the owner Admin may toggle active state or refresh its timestamp.
+      allow update: if isAdmin()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.token == resource.data.token
+        && request.resource.data.platform == resource.data.platform
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"]);
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
