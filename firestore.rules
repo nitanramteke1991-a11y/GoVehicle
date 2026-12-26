@@ -7,7 +7,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return request.auth != null && request.auth.token.admin == true;
+      return request.auth != null && request.auth.token.get("admin", false) == true;
     }
 
     function driverProfileIsApproved() {
@@ -448,7 +448,7 @@ service cloud.firestore {
         && resource.data.get("paymentStatus", "") == "unpaid"
         && request.resource.data.get("status", "") == "cancelled"
         && request.resource.data.get("cancelledBy", "") == request.auth.uid
-        && request.resource.data.cancelledAt == request.time
+        && request.resource.data.get("cancelledAt", null) == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "cancelledBy", "cancelledAt"])
         && request.resource.data.keys().hasAll(["status", "cancelledBy", "cancelledAt"]))
         || ((isAdmin()
