@@ -1,7 +1,7 @@
 name: GoVehicle Flutter APKs
 # Build three Firebase-enabled Flutter Android flavors and publish direct APK downloads.
 # Release runs publish three standalone APK assets (Customer, Driver, Admin).
-# Rebuild requested after verified payment-order concurrency fixes (2026-12-26).
+# Rebuild requested after Firestore token-rule regression fix (2026-12-26).
 
 on:
   workflow_dispatch:
