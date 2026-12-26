@@ -52,4 +52,20 @@ void main() {
 
     expect(find.textContaining('अजून उपलब्ध नाही'), findsOneWidget);
   });
+
+  testWidgets('automatically changes to a stale warning when location updates stop', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: LiveTripTrackingCard(
+          driverLocation: LatLng(19.9, 79.1),
+          updatedAt: DateTime.now(),
+        ),
+      ),
+    ));
+
+    expect(find.byType(FlutterMap), findsOneWidget);
+    await tester.pump(const Duration(minutes: 3));
+    expect(find.textContaining('अपडेट होत नाही'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsNothing);
+  });
 }
