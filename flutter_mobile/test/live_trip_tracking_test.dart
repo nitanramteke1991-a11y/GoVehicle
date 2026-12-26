@@ -54,17 +54,20 @@ void main() {
   });
 
   testWidgets('automatically changes to a stale warning when location updates stop', (tester) async {
+    var currentTime = DateTime(2026, 12, 21, 12);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: LiveTripTrackingCard(
           driverLocation: LatLng(19.9, 79.1),
-          updatedAt: DateTime.now(),
+          updatedAt: currentTime,
+          clock: () => currentTime,
         ),
       ),
     ));
 
     expect(find.byType(FlutterMap), findsOneWidget);
-    await tester.pump(const Duration(minutes: 3));
+    currentTime = currentTime.add(const Duration(minutes: 3));
+    await tester.pump(const Duration(seconds: 15));
     expect(find.textContaining('अपडेट होत नाही'), findsOneWidget);
     expect(find.byType(FlutterMap), findsNothing);
   });
