@@ -14,6 +14,8 @@ test('booking event eligibility is tied to authenticated participant and canonic
   assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, base, 'accepted').allowed, false);
   assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, paymentStatus: 'paid' }, 'payment_paid').allowed, true);
   assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, { ...base, status: 'started' }, 'started').allowed, true);
+  assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, status: 'pending' }, 'booking_created').allowed, true);
+  assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, { ...base, status: 'started', deliveryStatus: 'awaiting_customer_confirmation', deliveryMarkedBy: 'driver-1' }, 'delivery_marked').allowed, true);
   assert.equal(getBookingEventEligibility({ uid: 'driver-1' }, { ...base, status: 'completed' }, 'completed').allowed, true);
   assert.equal(getBookingEventEligibility({ uid: 'customer-1' }, { ...base, status: 'cancelled', cancelledBy: 'customer-1' }, 'cancelled').allowed, true);
 });
