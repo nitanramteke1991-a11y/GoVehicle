@@ -39,8 +39,9 @@ class AdminFinancialSummary {
       if (status == 'paid') {
         paidBookingCount++;
         final amount = booking['paymentAmountPaise'];
-        if (amount is num && amount >= 0) {
-          paidAmountPaise += amount.round();
+        final capturedAmount = booking['capturedAmountPaise'] ?? amount;
+        if (capturedAmount is num && capturedAmount >= 0) {
+          paidAmountPaise += capturedAmount.round();
         }
         final isRefunded = booking['refundStatus'] == 'refunded';
         if (isRefunded) {
