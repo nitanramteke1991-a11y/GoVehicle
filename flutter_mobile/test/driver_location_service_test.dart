@@ -199,4 +199,41 @@ void main() {
     await positions.close();
     await store.close();
   });
+
+  test('drops queued GPS readings after a trip is stopped', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    })..publishGate = Completer<void>();
+    final positions = StreamController<Position>.broadcast();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      permissionGranted: () async => true,
+      minInterval: Duration.zero,
+      minDistanceMeters: 0,
+    );
+
+    await service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    positions.add(position(19.9, 79.1));
+    positions.add(position(19.91, 79.11));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(store.activePublishes, 1);
+    await service.stop();
+    store.publishGate!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+
+    // The in-flight write may finish, but the queued second reading belongs
+    // to the invalidated tracking generation and must never be published.
+    expect(store.updates, hasLength(1));
+    expect(store.updates.single['lat'], 19.9);
+    expect(service.isTracking, isFalse);
+
+    await positions.close();
+    await store.close();
+  });
+
 }
