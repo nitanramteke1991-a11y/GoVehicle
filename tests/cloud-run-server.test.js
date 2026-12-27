@@ -98,6 +98,18 @@ test('Cloud Run server dispatches SOS notification API requests to the authentic
   });
 });
 
+test('Cloud Run server dispatches booking push notification requests to the authenticated handler', async () => {
+  await withServer(async base => {
+    const response = await request(base + '/api/bookings/notify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ bookingId: 'test-booking', event: 'new_booking' })
+    });
+    assert.equal(response.status, 401);
+    assert.match(JSON.parse(response.body).error, /Authentication required/);
+  });
+});
+
 test('Cloud Run server rejects malformed JSON with a client error', async () => {
   await withServer(async base => {
     const response = await request(base + '/api/payments/create-order', {
