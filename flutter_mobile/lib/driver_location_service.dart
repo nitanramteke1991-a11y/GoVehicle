@@ -83,6 +83,8 @@ class DriverLocationService {
   DateTime? _lastPublishedAt;
   LatLng? _lastPublishedPoint;
 
+  bool _isStarting = false;
+
   bool get isTracking => _activeBookingId != null;
   String? get trackingBookingId => _activeBookingId;
 
@@ -132,39 +134,49 @@ class DriverLocationService {
     if (isTracking && _activeBookingId == bookingId && _activeDriverUid == driverUid) {
       return;
     }
-    await stop();
-    if (_currentUserId() != driverUid) {
-      throw StateError('फक्त साइन-इन केलेला Driver स्वतःचे Live Location शेअर करू शकतो.');
-    }
-    final booking = await _store.readBooking(bookingId);
-    if (booking == null ||
-        booking['assignedDriverId'] != driverUid ||
-        booking['status'] != 'started') {
-      throw StateError('Live Location फक्त स्वतःला नेमलेल्या सुरू असलेल्या Trip साठी उपलब्ध आहे.');
-    }
-    if (!await _permissionGranted()) {
-      throw StateError('Live Location साठी फोनचे Location सुरू करून परवानगी द्या.');
-    }
-
-    _activeBookingId = bookingId;
-    _activeDriverUid = driverUid;
-    final generation = ++_trackingGeneration;
-    _bookingSubscription = _store.watchBooking(bookingId).listen((latest) {
-      if (latest == null ||
-          latest['status'] != 'started' ||
-          latest['assignedDriverId'] != driverUid) {
-        unawaited(stop());
+    // A screen rebuild can request tracking more than once while the
+    // permission dialog or booking read is still pending. Only one start
+    // attempt may proceed at a time, otherwise duplicate GPS subscriptions
+    // are attached to the same trip.
+    if (_isStarting) return;
+    _isStarting = true;
+    try {
+      await stop();
+      if (_currentUserId() != driverUid) {
+        throw StateError('फक्त साइन-इन केलेला Driver स्वतःचे Live Location शेअर करू शकतो.');
       }
-    }, onError: (_) => unawaited(stop()));
+      final booking = await _store.readBooking(bookingId);
+      if (booking == null ||
+          booking['assignedDriverId'] != driverUid ||
+          booking['status'] != 'started') {
+        throw StateError('Live Location फक्त स्वतःला नेमलेल्या सुरू असलेल्या Trip साठी उपलब्ध आहे.');
+      }
+      if (!await _permissionGranted()) {
+        throw StateError('Live Location साठी फोनचे Location सुरू करून परवानगी द्या.');
+      }
 
-    _authSubscription = _authUserStream().listen((uid) {
-      if (uid != driverUid) unawaited(stop());
-    }, onError: (_) => unawaited(stop()));
+      _activeBookingId = bookingId;
+      _activeDriverUid = driverUid;
+      final generation = ++_trackingGeneration;
+      _bookingSubscription = _store.watchBooking(bookingId).listen((latest) {
+        if (latest == null ||
+            latest['status'] != 'started' ||
+            latest['assignedDriverId'] != driverUid) {
+          unawaited(stop());
+        }
+      }, onError: (_) => unawaited(stop()));
 
-    _positionSubscription = _positionStream().listen(
-      (position) => _queuePosition(position, generation),
-      onError: (_) => unawaited(stop()),
-    );
+      _authSubscription = _authUserStream().listen((uid) {
+        if (uid != driverUid) unawaited(stop());
+      }, onError: (_) => unawaited(stop()));
+
+      _positionSubscription = _positionStream().listen(
+        (position) => _queuePosition(position, generation),
+        onError: (_) => unawaited(stop()),
+      );
+    } finally {
+      _isStarting = false;
+    }
   }
 
   void _queuePosition(Position position, int generation) {
