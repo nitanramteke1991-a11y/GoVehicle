@@ -271,4 +271,29 @@ void main() {
     expect(events, ['booking_123:new_booking']);
   });
 
+
+  test('keeps verified payment successful when driver notification delivery fails', () async {
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'firebase-id-token',
+      notificationDispatcher: ({required bookingId, required event}) async {
+        throw StateError('Push service unavailable');
+      },
+      client: MockClient((_) async => http.Response(jsonEncode({
+        'verified': true,
+        'bookingId': 'booking_123',
+      }), 200)),
+    );
+
+    await expectLater(
+      api.verifyPayment(
+        bookingId: 'booking_123',
+        orderId: 'order_123',
+        paymentId: 'pay_123',
+        signature: 'checkout-signature',
+      ),
+      completes,
+    );
+  });
+
 }
