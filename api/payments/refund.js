@@ -67,7 +67,10 @@ module.exports = async function handler(req, res) {
         currency: result.currency || 'INR', processedAt: now
       });
       transaction.update(bookingRef, {
-        refundStatus: 'refunded', razorpayRefundId: result.id, refundedAt: now
+        refundStatus: 'refunded',
+        razorpayRefundId: result.id,
+        refundedAmountPaise: result.amount,
+        refundedAt: now
       });
     });
     return json(res, 200, { refunded: true, bookingId, refundId: result.id, amountPaise: result.amount });
