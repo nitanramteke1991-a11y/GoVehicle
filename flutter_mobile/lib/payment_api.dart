@@ -198,6 +198,7 @@ class PaymentApi {
       throw const PaymentApiException('आधीच्या पेमेंटची पडताळणी पूर्ण झाली नाही.');
     }
     await BookingNotificationApi.notify(bookingId: bookingId, event: 'payment_received');
+    await BookingNotificationApi.notify(bookingId: bookingId, event: 'new_booking');
   }
 
   /// Initiates a server-authorized Razorpay refund for a paid booking.
