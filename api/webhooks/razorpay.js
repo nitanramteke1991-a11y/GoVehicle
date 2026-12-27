@@ -79,6 +79,7 @@ module.exports = async function handler(req, res) {
           paymentStatus: 'paid',
           paymentProvider: 'razorpay',
           razorpayPaymentId: verifiedPayment.id,
+          capturedAmountPaise: verifiedPayment.amount,
           razorpayWebhookVerified: true,
           paidAt: now,
           paymentUpdatedAt: now
