@@ -422,7 +422,7 @@ service cloud.firestore {
       // Keep GPS and transition authorization in one allow expression so
       // Firestore short-circuits after a valid GPS write instead of evaluating
       // both independent allow statements.
-      allow update: if ((isAdmin()
+      allow update: if resource != null && request.resource != null && ((isAdmin()
         && !(request.resource.data.get("status", "") == "started" && resource.data.get("status", "") != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
