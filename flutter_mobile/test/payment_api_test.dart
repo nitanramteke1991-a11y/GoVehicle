@@ -248,3 +248,28 @@ void main() {
 
 
 }
+
+  test('successful checkout notifies drivers that the paid booking is available', () async {
+    final events = <String>[];
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'firebase-id-token',
+      notificationDispatcher: ({required bookingId, required event}) async {
+        events.add('$bookingId:$event');
+      },
+      client: MockClient((_) async => http.Response(jsonEncode({
+        'verified': true,
+        'bookingId': 'booking_123',
+      }), 200)),
+    );
+
+    await api.verifyPayment(
+      bookingId: 'booking_123',
+      orderId: 'order_123',
+      paymentId: 'pay_123',
+      signature: 'checkout-signature',
+    );
+
+    expect(events, ['booking_123:new_booking']);
+  });
+
