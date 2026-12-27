@@ -63,6 +63,7 @@ async function handler(req, res) {
         paymentCurrency: payment.currency,
         razorpayOrderId: payment.order_id,
         razorpayPaymentId: payment.id,
+        capturedAmountPaise: payment.amount,
         razorpayReconciled: true,
         paidAt: now,
         paymentUpdatedAt: now,
