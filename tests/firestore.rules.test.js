@@ -122,7 +122,7 @@ test('signed-in users can register only private push tokens for their own accoun
     token: 'customer-fcm-token',
     active: true,
     platform: 'android',
-    updatedAt: serverTimestamp(),
+    updatedAt: Timestamp.now(),
   }));
   await assertSucceeds(getDoc(ref));
   await assertFails(getDoc(doc(other, 'userDeviceTokens', 'customer-push-1-device')));
