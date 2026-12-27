@@ -51,7 +51,7 @@ class AppPushNotifications {
       );
       _opened = FirebaseMessaging.onMessageOpenedApp.listen((_) => _onNotificationTap?.call());
       _foreground = FirebaseMessaging.onMessage.listen(_showForegroundMessage);
-      final initial = await _messaging.getInitialMessage();
+      final initial = await _fcm.getInitialMessage();
       if (initial != null) _onNotificationTap?.call();
     } catch (error) {
       debugPrint('GoVehicle push setup failed: $error');
