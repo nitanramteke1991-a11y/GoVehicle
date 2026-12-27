@@ -2218,6 +2218,19 @@ class _AdminFinancialReportsTabState extends State<_AdminFinancialReportsTab> {
             const SizedBox(height: 8),
             _AdminMetric(title: strings.text('owner_payable'), value: _money(summary.ownerPayableRupees), icon: Icons.payments_rounded),
             const SizedBox(height: 18),
+            const _AdminRefundsSection(),
+            const SizedBox(height: 18),
+            Text('Driver Commission Breakdown', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            for (final entry in _commissionByDriver(docs).entries)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.directions_car_filled_rounded),
+                  title: Text(entry.key),
+                  subtitle: Text('${entry.value['paidTrips']} paid trips • Owner payable ${_money((entry.value['ownerPayable'] as num).toDouble())}'),
+                  trailing: Text(_money((entry.value['commission'] as num).toDouble()), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            const SizedBox(height: 18),
             Text(strings.text('transaction_details'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             if (docs.isEmpty) Padding(
               padding: const EdgeInsets.all(20),
@@ -2237,6 +2250,149 @@ class _AdminFinancialReportsTabState extends State<_AdminFinancialReportsTab> {
           ],
         );
       },
+    );
+  }
+}
+
+Map<String, Map<String, dynamic>> _commissionByDriver(
+  Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+) {
+  final totals = <String, Map<String, dynamic>>{};
+  for (final doc in docs) {
+    final booking = doc.data();
+    if (booking['paymentStatus'] != 'paid') continue;
+    final driverId = booking['assignedDriverId']?.toString();
+    if (driverId == null || driverId.isEmpty) continue;
+    final row = totals.putIfAbsent(driverId, () => {
+      'paidTrips': 0, 'commission': 0.0, 'ownerPayable': 0.0,
+    });
+    row['paidTrips'] = (row['paidTrips'] as int) + 1;
+    final commission = booking['commissionAmount'];
+    final payable = booking['ownerPayableAmount'];
+    if (commission is num && commission >= 0) {
+      row['commission'] = (row['commission'] as double) + commission.toDouble();
+    }
+    if (payable is num && payable >= 0) {
+      row['ownerPayable'] = (row['ownerPayable'] as double) + payable.toDouble();
+    }
+  }
+  return totals;
+}
+
+class _AdminRefundsSection extends StatelessWidget {
+  const _AdminRefundsSection();
+
+  Future<void> _refund(
+    BuildContext context,
+    QueryDocumentSnapshot<Map<String, dynamic>> booking,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm refund'),
+        content: Text('Booking ${booking.id} साठी Razorpay refund सुरू करायचा आहे का? ही कृती पुन्हा मागे घेता येणार नाही.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Refund')),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      final result = await PaymentApi().refundBooking(booking.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Refund यशस्वी: ${result['refundId']} • ₹${((result['amountPaise'] as int) / 100).toStringAsFixed(2)}')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Refund निश्चित झाला नाही. Razorpay Dashboard तपासा. $error')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Refunds & Reconciliation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('bookingRefunds')
+              .orderBy('createdAt', descending: true).limit(50).snapshots(),
+          builder: (context, refundsSnapshot) {
+            if (refundsSnapshot.hasError) {
+              return Text('Refund records लोड झाले नाहीत: ${refundsSnapshot.error}');
+            }
+            if (!refundsSnapshot.hasData) {
+              return const LinearProgressIndicator();
+            }
+            final refunds = {for (final doc in refundsSnapshot.data!.docs) doc.id: doc.data()};
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance.collection('bookings')
+                  .where('paymentStatus', isEqualTo: 'paid')
+                  .orderBy('createdAt', descending: true).limit(50).snapshots(),
+              builder: (context, bookingsSnapshot) {
+                if (bookingsSnapshot.hasError) {
+                  return Text('Paid bookings लोड झाले नाहीत: ${bookingsSnapshot.error}');
+                }
+                if (!bookingsSnapshot.hasData) {
+                  return const LinearProgressIndicator();
+                }
+                final candidates = bookingsSnapshot.data!.docs;
+                if (candidates.isEmpty && refunds.isEmpty) {
+                  return const Text('अजून Refund किंवा paid booking उपलब्ध नाही.');
+                }
+                return Column(
+                  children: [
+                    for (final doc in candidates)
+                      Builder(builder: (context) {
+                        final booking = doc.data();
+                        final refund = refunds[doc.id];
+                        final status = refund?['status']?.toString()
+                            ?? booking['refundStatus']?.toString()
+                            ?? 'not_requested';
+                        final amount = ((booking['paymentAmountPaise'] as num?)?.toDouble() ?? 0) / 100;
+                        final canRefund = status == 'not_requested'
+                            && booking['paymentStatus'] == 'paid'
+                            && booking['razorpayPaymentId'] is String
+                            && booking['razorpayOrderId'] is String;
+                        return Card(
+                          child: ListTile(
+                            title: Text('${booking['pickup'] ?? '—'} → ${booking['drop'] ?? '—'}'),
+                            subtitle: Text('${doc.id}\nRefund: $status • ${booking['paymentStatus']}'),
+                            isThreeLine: true,
+                            trailing: canRefund
+                                ? FilledButton.tonal(
+                                    onPressed: () => _refund(context, doc),
+                                    child: const Text('Refund'),
+                                  )
+                                : Text(status == 'needs_reconciliation'
+                                    ? 'Check Razorpay'
+                                    : status == 'refunded' ? 'Refunded' : status),
+                          ),
+                        );
+                      }),
+                    for (final entry in refunds.entries.where((entry) =>
+                      !candidates.any((booking) => booking.id == entry.key)))
+                      Card(
+                        child: ListTile(
+                          title: Text('Booking ${entry.key}'),
+                          subtitle: Text('Refund: ${entry.value['status'] ?? 'unknown'} • Refund ID: ${entry.value['razorpayRefundId'] ?? '—'}'),
+                          trailing: (entry.value['status'] == 'needs_reconciliation')
+                              ? const Icon(Icons.warning_amber_rounded, color: Colors.orange)
+                              : const Icon(Icons.receipt_long_rounded),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ],
     );
   }
 }
