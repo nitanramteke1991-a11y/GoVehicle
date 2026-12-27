@@ -734,6 +734,90 @@ test('Admin cannot forge customer approval or create a trip start request', asyn
 });
 
 
+test('completed booking customer can submit one immutable driver review', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookings', 'review-booking'), {
+      customerId: 'customer-1',
+      status: 'completed',
+      assignedDriverId: 'driver-online',
+      paymentStatus: 'paid',
+    });
+  });
+
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const review = {
+    bookingId: 'review-booking',
+    customerId: 'customer-1',
+    driverId: 'driver-online',
+    rating: 5,
+    comment: 'On time and professional.',
+    createdAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(customer, 'bookingReviews', 'review-booking'), review));
+  await assertSucceeds(getDoc(doc(customer, 'bookingReviews', 'review-booking')));
+  await assertFails(updateDoc(doc(customer, 'bookingReviews', 'review-booking'), { rating: 1 }));
+  await assertFails(deleteDoc(doc(customer, 'bookingReviews', 'review-booking')));
+});
+
+test('only the booking customer may create a valid review for a completed paid trip', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'bookings', 'review-booking'), {
+      customerId: 'customer-1', status: 'completed',
+      assignedDriverId: 'driver-online', paymentStatus: 'paid',
+    });
+    await setDoc(doc(db, 'bookings', 'unfinished-booking'), {
+      customerId: 'customer-1', status: 'started',
+      assignedDriverId: 'driver-online', paymentStatus: 'paid',
+    });
+  });
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const other = env.authenticatedContext('customer-2', { email: 'other@example.com' }).firestore();
+  const review = {
+    bookingId: 'review-booking', customerId: 'customer-1',
+    driverId: 'driver-online', rating: 4, comment: '',
+    createdAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(other, 'bookingReviews', 'forged'), review));
+  await assertFails(setDoc(doc(customer, 'bookingReviews', 'unfinished-booking'), {
+    ...review, bookingId: 'unfinished-booking',
+  }));
+  await assertFails(setDoc(doc(customer, 'bookingReviews', 'bad-rating'), {
+    ...review, rating: 6,
+  }));
+  await assertFails(setDoc(doc(customer, 'bookingReviews', 'wrong-driver'), {
+    ...review, driverId: 'driver-offline',
+  }));
+});
+
+test('driver can read own reviews; unrelated users cannot read or create duplicates', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'bookings', 'review-booking'), {
+      customerId: 'customer-1', status: 'completed',
+      assignedDriverId: 'driver-online', paymentStatus: 'paid',
+    });
+    await setDoc(doc(db, 'bookingReviews', 'review-booking'), {
+      bookingId: 'review-booking', customerId: 'customer-1',
+      driverId: 'driver-online', rating: 5, comment: '',
+      createdAt: Timestamp.now(),
+    });
+  });
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  const other = env.authenticatedContext('customer-2', { email: 'other@example.com' }).firestore();
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  await assertSucceeds(getDoc(doc(driver, 'bookingReviews', 'review-booking')));
+  await assertSucceeds(getDoc(doc(admin, 'bookingReviews', 'review-booking')));
+  await assertFails(getDoc(doc(other, 'bookingReviews', 'review-booking')));
+  await assertFails(setDoc(doc(customer, 'bookingReviews', 'review-booking'), {
+    bookingId: 'review-booking', customerId: 'customer-1',
+    driverId: 'driver-online', rating: 3, comment: '',
+    createdAt: serverTimestamp(),
+  }));
+});
+
+
 function goodsVehicleRecord(overrides = {}) {
   return {
     ownerUid: 'driver-online',
