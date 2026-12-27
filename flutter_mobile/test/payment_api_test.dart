@@ -187,4 +187,64 @@ void main() {
     );
   });
 
+
+  test('admin refund request uses authenticated server endpoint and validates receipt', () async {
+    late http.Request captured;
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'admin-id-token',
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({
+          'refunded': true,
+          'bookingId': 'booking_123',
+          'refundId': 'rfnd_123',
+          'amountPaise': 12500,
+        }), 200);
+      }),
+    );
+
+    final result = await api.refundBooking('booking_123');
+
+    expect(captured.method, 'POST');
+    expect(captured.url.toString(), 'https://payments.example.test/api/payments/refund');
+    expect(captured.headers['authorization'], 'Bearer admin-id-token');
+    expect(jsonDecode(captured.body), {'bookingId': 'booking_123'});
+    expect(result['refundId'], 'rfnd_123');
+    expect(result['amountPaise'], 12500);
+  });
+
+  test('admin refund rejects unconfirmed or mismatched server responses', () async {
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'admin-id-token',
+      client: MockClient((_) async => http.Response(jsonEncode({
+        'refunded': false,
+        'bookingId': 'booking_123',
+        'reconciliationRequired': true,
+      }), 200)),
+    );
+
+    await expectLater(
+      api.refundBooking('booking_123'),
+      throwsA(isA<PaymentApiException>()),
+    );
+  });
+
+  test('admin refund propagates server errors without claiming success', () async {
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'admin-id-token',
+      client: MockClient((_) async => http.Response(jsonEncode({
+        'error': 'Admin access required.',
+      }), 403)),
+    );
+
+    await expectLater(
+      api.refundBooking('booking_123'),
+      throwsA(isA<PaymentApiException>()),
+    );
+  });
+
+
 }
