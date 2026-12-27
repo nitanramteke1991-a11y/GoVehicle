@@ -2256,7 +2256,9 @@ class _AdminFinancialReportsTabState extends State<_AdminFinancialReportsTab> {
             const SizedBox(height: 8),
             _AdminMetric(title: strings.text('pending_payments'), value: '${summary.pendingPaymentCount}', icon: Icons.hourglass_top_rounded),
             const SizedBox(height: 8),
-            _AdminMetric(title: strings.text('received_amount'), value: _money(summary.paidAmountRupees), icon: Icons.account_balance_wallet_rounded),
+            _AdminMetric(title: strings.text('received_amount'), value: _money(summary.netReceivedRupees), icon: Icons.account_balance_wallet_rounded),
+            const SizedBox(height: 8),
+            _AdminMetric(title: 'Refunded Amount', value: _money(summary.refundedAmountRupees), icon: Icons.currency_exchange_rounded),
             const SizedBox(height: 8),
             _AdminMetric(title: strings.text('platform_commission'), value: _money(summary.platformCommissionRupees), icon: Icons.trending_up_rounded),
             const SizedBox(height: 8),
@@ -2304,7 +2306,7 @@ Map<String, Map<String, dynamic>> _commissionByDriver(
   final totals = <String, Map<String, dynamic>>{};
   for (final doc in docs) {
     final booking = doc.data();
-    if (booking['paymentStatus'] != 'paid') continue;
+    if (booking['paymentStatus'] != 'paid' || booking['refundStatus'] == 'refunded') continue;
     final driverId = booking['assignedDriverId']?.toString();
     if (driverId == null || driverId.isEmpty) continue;
     final row = totals.putIfAbsent(driverId, () => {
