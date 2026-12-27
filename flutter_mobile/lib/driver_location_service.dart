@@ -76,6 +76,8 @@ class DriverLocationService {
   StreamSubscription<Position>? _positionSubscription;
   StreamSubscription<Map<String, dynamic>?>? _bookingSubscription;
   StreamSubscription<String?>? _authSubscription;
+  Future<void> _publishQueue = Future<void>.value();
+  int _trackingGeneration = 0;
   String? _activeBookingId;
   String? _activeDriverUid;
   DateTime? _lastPublishedAt;
@@ -146,6 +148,7 @@ class DriverLocationService {
 
     _activeBookingId = bookingId;
     _activeDriverUid = driverUid;
+    final generation = ++_trackingGeneration;
     _bookingSubscription = _store.watchBooking(bookingId).listen((latest) {
       if (latest == null ||
           latest['status'] != 'started' ||
@@ -159,12 +162,20 @@ class DriverLocationService {
     }, onError: (_) => unawaited(stop()));
 
     _positionSubscription = _positionStream().listen(
-      (position) => unawaited(_publishIfNeeded(position)),
+      (position) => _queuePosition(position, generation),
       onError: (_) => unawaited(stop()),
     );
   }
 
-  Future<void> _publishIfNeeded(Position position) async {
+  void _queuePosition(Position position, int generation) {
+    _publishQueue = _publishQueue
+        .catchError((Object _) {})
+        .then((_) => _publishIfNeeded(position, generation))
+        .catchError((Object _) {});
+  }
+
+  Future<void> _publishIfNeeded(Position position, int generation) async {
+    if (generation != _trackingGeneration) return;
     final bookingId = _activeBookingId;
     final driverUid = _activeDriverUid;
     if (bookingId == null || driverUid == null) return;
@@ -196,12 +207,20 @@ class DriverLocationService {
       return;
     }
 
+    if (generation != _trackingGeneration ||
+        _activeBookingId != bookingId ||
+        _activeDriverUid != driverUid) {
+      return;
+    }
     await _store.publishLocation(bookingId, lat, lng, position.accuracy);
-    _lastPublishedAt = now;
-    _lastPublishedPoint = point;
+    if (generation == _trackingGeneration && _activeBookingId == bookingId) {
+      _lastPublishedAt = now;
+      _lastPublishedPoint = point;
+    }
   }
 
   Future<void> stop() async {
+    _trackingGeneration++;
     final position = _positionSubscription;
     final booking = _bookingSubscription;
     final auth = _authSubscription;
