@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import 'booking_notification_api.dart';
 
 class FareQuote {
   const FareQuote({
@@ -235,5 +236,6 @@ class PaymentApi {
     if (payload['verified'] != true || payload['bookingId'] != bookingId) {
       throw const PaymentApiException('पेमेंटची सर्व्हर पडताळणी पूर्ण झाली नाही.');
     }
+    await BookingNotificationApi.notify(bookingId: bookingId, event: 'payment_received');
   }
 }
