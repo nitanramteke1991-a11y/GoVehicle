@@ -537,6 +537,43 @@ service cloud.firestore {
 
     // Refund records are created and updated only by trusted server code.
     // Admin clients may read them for reconciliation and financial reporting.
+    match /bookingReviews/{bookingId} {
+      function reviewTargetsAssignedCompletedBooking() {
+        let booking = get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+        return booking.customerId == request.auth.uid
+          && booking.status == "completed"
+          && booking.paymentStatus == "paid"
+          && booking.assignedDriverId == request.resource.data.driverId;
+      }
+
+      // One immutable review per booking, submitted only by its customer
+      // after a completed and paid trip.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll([
+          "bookingId", "customerId", "driverId", "rating", "comment", "createdAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "bookingId", "customerId", "driverId", "rating", "comment", "createdAt"
+        ])
+        && request.resource.data.bookingId == bookingId
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.driverId is string
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && reviewTargetsAssignedCompletedBooking();
+
+      allow read: if isAdmin()
+        || (signedIn()
+            && (resource.data.customerId == request.auth.uid
+                || resource.data.driverId == request.auth.uid));
+
+      allow update, delete: if false;
+    }
+
     match /bookingRefunds/{bookingId} {
       allow read: if isAdmin();
       allow create, update, delete: if false;
