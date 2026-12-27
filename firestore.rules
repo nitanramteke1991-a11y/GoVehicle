@@ -8,8 +8,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return signedIn()
-        && request.auth.token.keys().hasAny(['admin'])
-        && request.auth.token.admin == true;
+        && request.auth.token.get("admin", false) == true;
     }
 
     function driverProfileIsApproved() {
@@ -85,28 +84,10 @@ service cloud.firestore {
 
     // FCM tokens are private to the Admin account that registered each device.
     // Server-side notification dispatch uses the Admin SDK and bypasses client rules.
+    // Admin device tokens are registered and managed only by the authenticated backend.
+    // The backend stores Admin devices in userDeviceTokens with role=admin.
     match /adminDeviceTokens/{tokenId} {
-      allow create: if isAdmin()
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.token is string
-        && request.resource.data.token.size() > 0
-        && request.resource.data.active is bool
-        && request.resource.data.platform == "android"
-        && request.resource.data.updatedAt is timestamp
-        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
-      // Device ownership and token identity are immutable after registration.
-      // Only the owner Admin may toggle active state or refresh its timestamp.
-      allow update: if isAdmin()
-        && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.token == resource.data.token
-        && request.resource.data.platform == resource.data.platform
-        && request.resource.data.active is bool
-        && request.resource.data.updatedAt is timestamp
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"]);
-      allow read: if isAdmin() && resource.data.get("ownerUid", "") == request.auth.uid;
-      allow delete: if isAdmin() && resource.data.get("ownerUid", "") == request.auth.uid;
+      allow read, write: if false;
     }
 
     // SOS reports are created by the signed-in account and are visible only to Admin.
@@ -441,7 +422,8 @@ service cloud.firestore {
         || (signedIn()
             && resource.data.get("customerId", "") == request.auth.uid
             && resource.data.get("status", "") == "pending"
-            && resource.data.assignedDriverId == null
+            && resource.data.keys().hasAny(["assignedDriverId"])
+            && resource.data.get("assignedDriverId", "unassigned") == null
             && resource.data.get("paymentRequired", false) == true
             && resource.data.get("paymentStatus", "") == "unpaid"
             && request.resource.data.get("status", "") == "cancelled"
