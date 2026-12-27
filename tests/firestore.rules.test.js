@@ -13,6 +13,7 @@ const {
   getDoc,
   setDoc,
   updateDoc,
+  deleteDoc,
   serverTimestamp,
   Timestamp,
   runTransaction,
@@ -109,6 +110,27 @@ test('only Admin can register and read their own mobile push tokens', async () =
     active: false,
     updatedAt: serverTimestamp(),
   }));
+});
+
+test('refund records are visible only to Admin and remain server-write-only', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'bookingRefunds', 'booking-refund-1'), {
+      bookingId: 'booking-refund-1',
+      paymentId: 'pay_123',
+      requestedBy: 'admin-1',
+      status: 'refunded',
+      razorpayRefundId: 'rfnd_123',
+      createdAt: Timestamp.now(),
+    });
+  });
+  const admin = env.authenticatedContext('admin-1', { admin: true }).firestore();
+  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  const refundRef = doc(admin, 'bookingRefunds', 'booking-refund-1');
+  await assertSucceeds(getDoc(refundRef));
+  await assertFails(getDoc(doc(customer, 'bookingRefunds', 'booking-refund-1')));
+  await assertFails(setDoc(doc(admin, 'bookingRefunds', 'forged-refund'), { status: 'refunded' }));
+  await assertFails(updateDoc(refundRef, { status: 'refunded' }));
+  await assertFails(deleteDoc(refundRef));
 });
 
 test('customer may cancel only their own pending unpaid unassigned booking', async () => {
