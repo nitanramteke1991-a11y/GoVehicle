@@ -13,6 +13,7 @@ const API_HANDLERS = {
   '/api/payments/refund': require('./api/payments/refund.js'),
   '/api/payments/quote': require('./api/payments/quote.js'),
   '/api/sos/notify': require('./api/sos/notify.js'),
+  '/api/bookings/notify': require('./api/bookings/notify.js'),
   '/api/webhooks/razorpay': require('./api/webhooks/razorpay.js')
 };
 const STATIC_TYPES = {
