@@ -28,6 +28,35 @@ void main() {
       expect(summary.ownerPayableRupees, 225.0);
     });
 
+
+    test('reconciles full refunds and removes refunded commission and owner payable', () {
+      final summary = AdminFinancialSummary.fromBookings([
+        {
+          'paymentStatus': 'paid',
+          'paymentAmountPaise': 25000,
+          'commissionAmount': 25.0,
+          'ownerPayableAmount': 225.0,
+          'refundStatus': 'refunded',
+          'refundedAmountPaise': 26250,
+        },
+        {
+          'paymentStatus': 'paid',
+          'paymentAmountPaise': 40000,
+          'commissionAmount': 40.0,
+          'ownerPayableAmount': 360.0,
+          'refundStatus': 'not_requested',
+        },
+      ]);
+
+      expect(summary.paidBookingCount, 2);
+      expect(summary.refundedBookingCount, 1);
+      expect(summary.paidAmountRupees, 650.0);
+      expect(summary.refundedAmountRupees, 262.5);
+      expect(summary.netReceivedRupees, 387.5);
+      expect(summary.platformCommissionRupees, 40.0);
+      expect(summary.ownerPayableRupees, 360.0);
+    });
+
     test('does not add missing or invalid financial fields', () {
       final summary = AdminFinancialSummary.fromBookings([
         {
