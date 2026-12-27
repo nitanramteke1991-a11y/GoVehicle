@@ -10,6 +10,7 @@ class FakeDriverLocationStore implements DriverLocationStore {
 
   Map<String, dynamic>? booking;
   final controller = StreamController<Map<String, dynamic>?>.broadcast();
+  int bookingWatchCount = 0;
   final locationController = StreamController<Map<String, dynamic>?>.broadcast();
   final updates = <Map<String, dynamic>>[];
   Completer<void>? publishGate;
@@ -20,7 +21,10 @@ class FakeDriverLocationStore implements DriverLocationStore {
   Future<Map<String, dynamic>?> readBooking(String bookingId) async => booking;
 
   @override
-  Stream<Map<String, dynamic>?> watchBooking(String bookingId) => controller.stream;
+  Stream<Map<String, dynamic>?> watchBooking(String bookingId) {
+    bookingWatchCount++;
+    return controller.stream;
+  }
 
   @override
   Stream<Map<String, dynamic>?> watchLocation(String bookingId) => locationController.stream;
@@ -41,6 +45,36 @@ class FakeDriverLocationStore implements DriverLocationStore {
     await controller.close();
     await locationController.close();
   }
+
+  test('coalesces concurrent starts for the same trip into one location subscription', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>.broadcast();
+    final permission = Completer<bool>();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      permissionGranted: () => permission.future,
+    );
+
+    final firstStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    final secondStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    permission.complete(true);
+    await Future.wait([firstStart, secondStart]);
+
+    expect(store.bookingWatchCount, 1);
+    expect(service.isTracking, isTrue);
+
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
 }
 
 Position position(double lat, double lng, {double accuracy = 5}) => Position(
