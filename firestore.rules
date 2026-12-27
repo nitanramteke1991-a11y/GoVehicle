@@ -93,7 +93,8 @@ service cloud.firestore {
         && request.resource.data.token == resource.data.token
         && request.resource.data.platform == resource.data.platform
         && request.resource.data.active is bool
-        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["active", "updatedAt"])
         && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"])
         && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"]);
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
