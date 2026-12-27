@@ -111,6 +111,7 @@ class LiveTripTrackingCard extends StatefulWidget {
     this.accuracyMeters,
     this.now,
     this.clock,
+    this.mapController,
     this.staleAfter = const Duration(minutes: 2),
   });
 
@@ -122,6 +123,7 @@ class LiveTripTrackingCard extends StatefulWidget {
   /// refreshes its age automatically while it is visible.
   final DateTime? now;
   final DateTime Function()? clock;
+  final MapController? mapController;
   final Duration staleAfter;
 
   @override
@@ -130,6 +132,8 @@ class LiveTripTrackingCard extends StatefulWidget {
 
 class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
   Timer? _freshnessTimer;
+  late final MapController _mapController = widget.mapController ?? MapController();
+  bool _mapReady = false;
 
   @override
   void initState() {
@@ -140,11 +144,21 @@ class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
   @override
   void didUpdateWidget(covariant LiveTripTrackingCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final nextLocation = widget.driverLocation;
+    if (_mapReady && nextLocation != null && nextLocation != oldWidget.driverLocation) {
+      _mapController.move(nextLocation, 15);
+    }
     if (oldWidget.now != widget.now || oldWidget.clock != widget.clock) {
       _freshnessTimer?.cancel();
       _freshnessTimer = null;
       _startFreshnessTimerIfNeeded();
     }
+  }
+
+  void _handleMapReady() {
+    _mapReady = true;
+    final location = widget.driverLocation;
+    if (location != null) _mapController.move(location, 15);
   }
 
   void _startFreshnessTimerIfNeeded() {
@@ -180,9 +194,11 @@ class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
             child: FlutterMap(
+              mapController: _mapController,
               options: MapOptions(
                 initialCenter: location,
                 initialZoom: 15,
+                onMapReady: _handleMapReady,
               ),
               children: [
                 TileLayer(
