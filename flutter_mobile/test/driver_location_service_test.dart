@@ -12,6 +12,9 @@ class FakeDriverLocationStore implements DriverLocationStore {
   final controller = StreamController<Map<String, dynamic>?>.broadcast();
   final locationController = StreamController<Map<String, dynamic>?>.broadcast();
   final updates = <Map<String, dynamic>>[];
+  Completer<void>? publishGate;
+  int activePublishes = 0;
+  int maxConcurrentPublishes = 0;
 
   @override
   Future<Map<String, dynamic>?> readBooking(String bookingId) async => booking;
@@ -24,7 +27,14 @@ class FakeDriverLocationStore implements DriverLocationStore {
 
   @override
   Future<void> publishLocation(String bookingId, double lat, double lng, double accuracy) async {
-    updates.add({'bookingId': bookingId, 'lat': lat, 'lng': lng, 'accuracy': accuracy});
+    activePublishes++;
+    if (activePublishes > maxConcurrentPublishes) maxConcurrentPublishes = activePublishes;
+    try {
+      await publishGate?.future;
+      updates.add({'bookingId': bookingId, 'lat': lat, 'lng': lng, 'accuracy': accuracy});
+    } finally {
+      activePublishes--;
+    }
   }
 
   Future<void> close() async {
@@ -103,6 +113,39 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(store.updates, hasLength(1));
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
+
+  test('serializes rapid GPS writes so older coordinates cannot finish after newer ones', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    })..publishGate = Completer<void>();
+    final positions = StreamController<Position>.broadcast();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      permissionGranted: () async => true,
+      minInterval: Duration.zero,
+      minDistanceMeters: 0,
+    );
+
+    await service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    positions.add(position(19.9, 79.1));
+    positions.add(position(19.91, 79.11));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(store.maxConcurrentPublishes, 1);
+    store.publishGate!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(store.updates, hasLength(2));
+    expect(store.updates.last['lat'], 19.91);
+
     await service.stop();
     await positions.close();
     await store.close();
