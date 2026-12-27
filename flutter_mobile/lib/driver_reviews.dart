@@ -2,6 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+bool canReviewBooking(Map<String, dynamic> booking) {
+  final driverId = booking['assignedDriverId']?.toString().trim() ?? '';
+  return booking['status'] == 'completed' &&
+      booking['paymentStatus'] == 'paid' &&
+      driverId.isNotEmpty;
+}
+
 class DriverReviewRepository {
   DriverReviewRepository({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -64,10 +71,8 @@ class CustomerBookingReviewAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final driverId = booking['assignedDriverId']?.toString() ?? '';
-    if (booking['status'] != 'completed' ||
-        booking['paymentStatus'] != 'paid' ||
-        driverId.isEmpty) {
+    final driverId = booking['assignedDriverId']?.toString().trim() ?? '';
+    if (!canReviewBooking(booking)) {
       return const SizedBox.shrink();
     }
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
