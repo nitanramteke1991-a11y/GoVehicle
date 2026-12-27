@@ -200,7 +200,13 @@ class PaymentApi {
     if (payload['verified'] != true || payload['bookingId'] != bookingId) {
       throw const PaymentApiException('आधीच्या पेमेंटची पडताळणी पूर्ण झाली नाही.');
     }
-    await _notificationDispatcher(bookingId: bookingId, event: 'new_booking');
+    // The backend has confirmed capture; push delivery is best-effort and
+    // must not turn a reconciled payment into an apparent checkout failure.
+    try {
+      await _notificationDispatcher(bookingId: bookingId, event: 'new_booking');
+    } catch (_) {
+      // Booking remains paid even when notification delivery is unavailable.
+    }
   }
 
   /// Initiates a server-authorized Razorpay refund for a paid booking.
