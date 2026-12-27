@@ -2332,8 +2332,7 @@ class _AdminRefundsSection extends StatelessWidget {
             final refunds = {for (final doc in refundsSnapshot.data!.docs) doc.id: doc.data()};
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: FirebaseFirestore.instance.collection('bookings')
-                  .where('paymentStatus', isEqualTo: 'paid')
-                  .orderBy('createdAt', descending: true).limit(50).snapshots(),
+                  .orderBy('createdAt', descending: true).limit(100).snapshots(),
               builder: (context, bookingsSnapshot) {
                 if (bookingsSnapshot.hasError) {
                   return Text('Paid bookings लोड झाले नाहीत: ${bookingsSnapshot.error}');
@@ -2341,7 +2340,9 @@ class _AdminRefundsSection extends StatelessWidget {
                 if (!bookingsSnapshot.hasData) {
                   return const LinearProgressIndicator();
                 }
-                final candidates = bookingsSnapshot.data!.docs;
+                final candidates = bookingsSnapshot.data!.docs
+                    .where((doc) => doc.data()['paymentStatus'] == 'paid')
+                    .toList();
                 if (candidates.isEmpty && refunds.isEmpty) {
                   return const Text('अजून Refund किंवा paid booking उपलब्ध नाही.');
                 }
@@ -2354,7 +2355,6 @@ class _AdminRefundsSection extends StatelessWidget {
                         final status = refund?['status']?.toString()
                             ?? booking['refundStatus']?.toString()
                             ?? 'not_requested';
-                        final amount = ((booking['paymentAmountPaise'] as num?)?.toDouble() ?? 0) / 100;
                         final canRefund = status == 'not_requested'
                             && booking['paymentStatus'] == 'paid'
                             && booking['razorpayPaymentId'] is String
