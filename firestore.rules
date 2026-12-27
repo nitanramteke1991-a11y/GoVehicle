@@ -88,14 +88,11 @@ service cloud.firestore {
       // Only the owner Admin may toggle active state or refresh its timestamp.
       allow update: if isAdmin()
         && resource.data.ownerUid == request.auth.uid
-        // Keep ownership, token identity and platform immutable.
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && request.resource.data.token == resource.data.token
-        && request.resource.data.platform == resource.data.platform
+        // Permit only an active-state toggle and a server timestamp refresh.
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["active", "updatedAt"])
         && request.resource.data.active is bool
-        && request.resource.data.updatedAt is timestamp
-        && request.resource.data.keys().hasOnly(["ownerUid", "token", "active", "platform", "updatedAt"])
-        && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
+        && request.resource.data.updatedAt == request.time;
       allow read: if isAdmin() && resource.data.ownerUid == request.auth.uid;
       allow delete: if isAdmin() && resource.data.ownerUid == request.auth.uid;
     }
@@ -602,7 +599,7 @@ service cloud.firestore {
           && resource.data.status == "pending"
           && request.resource.data.status in ["approved", "rejected"]
           && request.resource.data.ownerUid == resource.data.ownerUid
-          && request.resource.data.documents == resource.data.documents
+          // The changed-key allowlist below keeps submitted document paths immutable.
           && request.resource.data.reviewedBy == request.auth.uid
           && request.resource.data.reviewedAt is timestamp
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
