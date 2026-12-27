@@ -40,18 +40,6 @@ module.exports = async function notifyBooking(req, res) {
       return json(res, 403, { error: 'You cannot send this booking notification.' });
     }
 
-    const eventRef = db.collection('bookingNotificationEvents').doc(bookingId + '_' + event);
-    const claimed = await db.runTransaction(async transaction => {
-      const previous = await transaction.get(eventRef);
-      if (previous.exists) return false;
-      transaction.create(eventRef, {
-        bookingId, event, senderUid: user.uid,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
-      return true;
-    });
-    if (!claimed) return json(res, 200, { sent: false, alreadySent: true, devices: 0 });
-
     let recipientIds = [];
     if (event === 'new_booking') {
       if (booking.serviceType === 'goods' && typeof booking.goodsVehicleOwnerUid === 'string') {
@@ -79,6 +67,18 @@ module.exports = async function notifyBooking(req, res) {
       return typeof data.token === 'string' && data.token.length > 0;
     });
     if (!tokenDocs.length) return json(res, 200, { sent: false, devices: 0, reason: 'no_registered_devices' });
+
+    const eventRef = db.collection('bookingNotificationEvents').doc(bookingId + '_' + event);
+    const claimed = await db.runTransaction(async transaction => {
+      const previous = await transaction.get(eventRef);
+      if (previous.exists) return false;
+      transaction.create(eventRef, {
+        bookingId, event, senderUid: user.uid,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return true;
+    });
+    if (!claimed) return json(res, 200, { sent: false, alreadySent: true, devices: 0 });
 
     const result = await admin.messaging().sendEachForMulticast({
       tokens: tokenDocs.map(doc => doc.data().token),
