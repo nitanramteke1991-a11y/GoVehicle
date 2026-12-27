@@ -43,4 +43,52 @@ void main() {
       }), isFalse);
     });
   });
+
+  group('customer payment actions', () {
+    test('allows retry for pending unpaid or created bookings', () {
+      expect(canCustomerPayForBooking({
+        'status': 'pending', 'paymentRequired': true, 'paymentStatus': 'unpaid',
+      }), isTrue);
+      expect(canCustomerPayForBooking({
+        'status': 'pending', 'paymentRequired': true, 'paymentStatus': 'created',
+      }), isTrue);
+    });
+
+    test('keeps completed payment-required bookings payable until captured', () {
+      expect(canCustomerPayForBooking({
+        'status': 'completed', 'paymentRequired': true, 'paymentStatus': 'unpaid',
+      }), isTrue);
+      expect(canCustomerPayForBooking({
+        'status': 'completed', 'paymentRequired': true, 'paymentStatus': 'created',
+      }), isTrue);
+      expect(canCustomerPayForBooking({
+        'status': 'completed', 'paymentRequired': true, 'paymentStatus': 'paid',
+      }), isFalse);
+    });
+
+    test('does not offer payment for cancelled or payment-disabled bookings', () {
+      expect(canCustomerPayForBooking({
+        'status': 'cancelled', 'paymentRequired': true, 'paymentStatus': 'unpaid',
+      }), isFalse);
+      expect(canCustomerPayForBooking({
+        'status': 'completed', 'paymentRequired': false, 'paymentStatus': 'unpaid',
+      }), isFalse);
+    });
+
+    test('offers captured-payment reconciliation only with a valid stored order', () {
+      expect(canCustomerReconcilePayment({
+        'status': 'completed', 'paymentRequired': true, 'paymentStatus': 'created',
+        'razorpayOrderId': 'order_123', 'paymentAmountPaise': 25000,
+      }), isTrue);
+      expect(canCustomerReconcilePayment({
+        'status': 'completed', 'paymentRequired': true, 'paymentStatus': 'created',
+        'razorpayOrderId': '', 'paymentAmountPaise': 25000,
+      }), isFalse);
+      expect(canCustomerReconcilePayment({
+        'status': 'completed', 'paymentRequired': true, 'paymentStatus': 'created',
+        'razorpayOrderId': 'order_123', 'paymentAmountPaise': 0,
+      }), isFalse);
+    });
+  });
+
 }
