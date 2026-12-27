@@ -1114,6 +1114,15 @@ test('only the assigned driver may publish GPS coordinates while the booking is 
   await assertFails(setDoc(doc(customer, 'bookingLocations', 'gps-active'), locationUpdate));
   await assertSucceeds(getDoc(doc(customer, 'bookingLocations', 'gps-active')));
   await assertFails(getDoc(doc(otherDriver, 'bookingLocations', 'gps-active')));
+
+  // Once the trip ends, participants must no longer be able to read retained GPS.
+  await env.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'bookings', 'gps-active'), { status: 'completed' });
+  });
+  await assertFails(getDoc(doc(customer, 'bookingLocations', 'gps-active')));
+  await assertFails(getDoc(doc(assignedDriver, 'bookingLocations', 'gps-active')));
+  const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
+  await assertSucceeds(getDoc(doc(admin, 'bookingLocations', 'gps-active')));
 });
 
 test('GPS publishing is denied for pending, accepted, completed and unassigned bookings', async () => {
