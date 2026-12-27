@@ -10,9 +10,10 @@ class BookingNotificationApi {
 
   static Future<void> notify({required String bookingId, required String event}) async {
     final base = _baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    if (base.isEmpty || token == null || token.isEmpty) return;
+    if (base.isEmpty) return;
     try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (token == null || token.isEmpty) return;
       final response = await http.post(
         Uri.parse('$base/api/bookings/notify'),
         headers: {
