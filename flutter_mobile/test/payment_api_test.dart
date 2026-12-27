@@ -247,8 +247,6 @@ void main() {
   });
 
 
-}
-
   test('successful checkout notifies drivers that the paid booking is available', () async {
     final events = <String>[];
     final api = PaymentApi(
@@ -273,3 +271,4 @@ void main() {
     expect(events, ['booking_123:new_booking']);
   });
 
+}
