@@ -258,7 +258,6 @@ class PassengerBookingRepository {
     );
     data['createdAt'] = FieldValue.serverTimestamp();
     final ref = await _firestore.collection('bookings').add(data);
-    unawaited(BookingNotificationApi.notify(bookingId: ref.id, event: 'new_booking'));
     return ref.id;
   }
 
@@ -308,7 +307,6 @@ class PassengerBookingRepository {
     );
     payload['createdAt'] = FieldValue.serverTimestamp();
     final booking = await _firestore.collection('bookings').add(payload);
-    unawaited(BookingNotificationApi.notify(bookingId: booking.id, event: 'new_booking'));
     return booking.id;
   }
 
