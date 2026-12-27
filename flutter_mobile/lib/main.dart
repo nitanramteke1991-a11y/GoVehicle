@@ -23,6 +23,7 @@ import 'admin_push_notifications.dart';
 import 'admin_booking_details.dart';
 import 'admin_financial_report.dart';
 import 'driver_kyc_screens.dart';
+import 'driver_reviews.dart';
 import 'trip_share.dart';
 import 'trip_status_message.dart';
 export 'trip_share.dart' show buildTripShareText;
@@ -1453,6 +1454,11 @@ class DriverBookingsScreen extends StatelessWidget {
         title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('driver_partner')),
         actions: [
           IconButton(
+            tooltip: 'माझे Ratings आणि Reviews',
+            icon: const Icon(Icons.star_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverReviewsScreen(user: user))),
+          ),
+          IconButton(
             tooltip: 'Driver KYC',
             icon: const Icon(Icons.badge_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriverKycUploadScreen(user: user))),
@@ -1737,6 +1743,11 @@ class MyBookingsScreen extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: TripShareButton(bookingId: doc.id, booking: booking),
                     ),
+                    CustomerBookingReviewAction(
+                      bookingId: doc.id,
+                      booking: booking,
+                      customerId: user.uid,
+                    ),
                     if (status == 'started') ...[
                       const SizedBox(height: 8),
                       StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -1896,8 +1907,8 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 7,
-      initialIndex: initialTab < 0 ? 0 : (initialTab > 6 ? 6 : initialTab),
+      length: 8,
+      initialIndex: initialTab < 0 ? 0 : (initialTab > 7 ? 7 : initialTab),
       child: Scaffold(
         appBar: AppBar(
           title: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('manage_govehicle'), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -1910,6 +1921,7 @@ class AdminDashboardScreen extends StatelessWidget {
             Tab(icon: const Icon(Icons.sos_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('sos_alerts')),
             Tab(icon: const Icon(Icons.badge_outlined), text: 'Driver KYC'),
             Tab(icon: const Icon(Icons.analytics_rounded), text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('financial_reports')),
+            const Tab(icon: Icon(Icons.star_rounded), text: 'Reviews'),
           ]),
         ),
         body: FutureBuilder<bool>(
@@ -1924,7 +1936,7 @@ class AdminDashboardScreen extends StatelessWidget {
                 child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('admin_claim_missing'), textAlign: TextAlign.center),
               ));
             }
-            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab(), AdminFareSettingsTab(), _AdminSosAlertsTab(), AdminDriverKycTab(), _AdminFinancialReportsTab()]);
+            return const TabBarView(children: [_AdminBookingsTab(), _DriverApprovalsTab(), _GoodsVehicleApprovalsTab(), AdminFareSettingsTab(), _AdminSosAlertsTab(), AdminDriverKycTab(), _AdminFinancialReportsTab(), AdminReviewsTab()]);
           },
         ),
       ),
