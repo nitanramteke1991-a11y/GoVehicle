@@ -1,3 +1,4 @@
+# Flutter V2 security rules are validated on this branch as part of release readiness.
 name: Firestore rules emulator tests
 on:
   pull_request:
