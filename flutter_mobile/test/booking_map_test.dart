@@ -66,4 +66,36 @@ void main() {
     expect(find.textContaining('GPS अचूकता'), findsNothing);
   });
 
+
+  testWidgets('live tracking warns when GPS accuracy is weak', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: LiveTripTrackingCard(
+          driverLocation: LatLng(19.9, 79.1),
+          updatedAt: DateTime(2026, 12, 27, 8),
+          now: DateTime(2026, 12, 27, 8, 1),
+          accuracyMeters: 45,
+        ),
+      ),
+    ));
+
+    expect(find.text('GPS अचूकता: ±45.0 मीटर'), findsOneWidget);
+    expect(find.textContaining('GPS सिग्नल कमकुवत आहे'), findsOneWidget);
+  });
+
+  testWidgets('live tracking hides map when location timestamp is stale', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: LiveTripTrackingCard(
+          driverLocation: LatLng(19.9, 79.1),
+          updatedAt: DateTime(2026, 12, 27, 7, 55),
+          now: DateTime(2026, 12, 27, 8),
+        ),
+      ),
+    ));
+
+    expect(find.textContaining('शेवटचे स्थान जुने असू शकते'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsNothing);
+  });
+
 }
