@@ -20,6 +20,7 @@ import 'driver_location_service.dart';
 import 'fare_settings.dart';
 import 'sos_help.dart';
 import 'admin_push_notifications.dart';
+import 'app_push_notifications.dart';
 import 'admin_booking_details.dart';
 import 'admin_financial_report.dart';
 import 'driver_kyc_screens.dart';
@@ -30,6 +31,7 @@ export 'trip_share.dart' show buildTripShareText;
 export 'sos_help.dart' show isValidEmergencyContact, sosAlertStatusLabel;
 
 final DriverLocationService driverLocationService = DriverLocationService();
+final AppPushNotifications appPushNotifications = AppPushNotifications();
 final GlobalKey<NavigatorState> _goVehicleNavigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
@@ -489,19 +491,34 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
   void initState() {
     super.initState();
     _restoreLanguage();
-    if (widget.firebaseEnabled && widget.role == 'admin') {
+    if (widget.firebaseEnabled) {
       _adminAuthSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
         if (user == null) {
+          unawaited(appPushNotifications.deactivate());
           unawaited(AdminPushNotifications.instance.deactivate());
         } else {
-          unawaited(AdminPushNotifications.instance.start(
+          unawaited(appPushNotifications.start(
             user: user,
+            role: widget.role,
             navigatorKey: _goVehicleNavigatorKey,
-            onSosAlert: _openAdminSosAlerts,
+            onNotificationTap: () => _openTripActivity(user),
           ));
+          if (widget.role == 'admin') {
+            unawaited(AdminPushNotifications.instance.start(
+              user: user,
+              navigatorKey: _goVehicleNavigatorKey,
+              onSosAlert: _openAdminSosAlerts,
+            ));
+          }
         }
       });
     }
+  }
+
+  void _openTripActivity(User user) {
+    _goVehicleNavigatorKey.currentState?.push(MaterialPageRoute<void>(
+      builder: (_) => TripActivityScreen(role: widget.role, user: user),
+    ));
   }
 
   void _openAdminSosAlerts(String alertId) {
@@ -519,6 +536,7 @@ class _GoVehicleAppState extends State<GoVehicleApp> {
   @override
   void dispose() {
     _adminAuthSubscription?.cancel();
+    unawaited(appPushNotifications.dispose());
     unawaited(AdminPushNotifications.instance.dispose());
     super.dispose();
   }
@@ -746,6 +764,7 @@ class HomeScreen extends StatelessWidget {
             tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
             onPressed: () async {
               await driverLocationService.stop();
+              await appPushNotifications.deactivate();
               await AdminPushNotifications.instance.deactivate();
               await FirebaseAuth.instance.signOut();
               await GoogleSignIn().signOut();
