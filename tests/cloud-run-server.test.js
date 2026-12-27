@@ -98,6 +98,18 @@ test('Cloud Run server dispatches SOS notification API requests to the authentic
   });
 });
 
+test('Cloud Run server dispatches device registration requests to the authenticated handler', async () => {
+  await withServer(async base => {
+    const response = await request(base + '/api/devices/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'test-fcm-token-long-enough', role: 'customer', active: true })
+    });
+    assert.equal(response.status, 401);
+    assert.match(JSON.parse(response.body).error, /Authentication required/);
+  });
+});
+
 test('Cloud Run server dispatches booking push notification requests to the authenticated handler', async () => {
   await withServer(async base => {
     const response = await request(base + '/api/bookings/notify', {
