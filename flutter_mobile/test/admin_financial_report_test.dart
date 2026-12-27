@@ -8,6 +8,7 @@ void main() {
         {
           'paymentStatus': 'paid',
           'paymentAmountPaise': 25000,
+          'capturedAmountPaise': 26250,
           'commissionAmount': 25.0,
           'ownerPayableAmount': 225.0,
         },
@@ -42,6 +43,7 @@ void main() {
         {
           'paymentStatus': 'paid',
           'paymentAmountPaise': 40000,
+          'capturedAmountPaise': 42000,
           'commissionAmount': 40.0,
           'ownerPayableAmount': 360.0,
           'refundStatus': 'not_requested',
@@ -50,9 +52,9 @@ void main() {
 
       expect(summary.paidBookingCount, 2);
       expect(summary.refundedBookingCount, 1);
-      expect(summary.paidAmountRupees, 650.0);
+      expect(summary.paidAmountRupees, 682.5);
       expect(summary.refundedAmountRupees, 262.5);
-      expect(summary.netReceivedRupees, 387.5);
+      expect(summary.netReceivedRupees, 420.0);
       expect(summary.platformCommissionRupees, 40.0);
       expect(summary.ownerPayableRupees, 360.0);
     });
