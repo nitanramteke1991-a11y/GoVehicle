@@ -735,7 +735,13 @@ class HomeScreen extends StatelessWidget {
         actions: [
           if (onLanguageChanged != null) _LanguageMenu(languageCode: Localizations.localeOf(context).languageCode, onChanged: onLanguageChanged!),
           if (user != null && !isAdmin) SosHelpButton(role: role, user: user!),
-          IconButton(onPressed: () {}, icon: const Icon(Icons.notifications_none_rounded)),
+          if (user != null) IconButton(
+            tooltip: 'सूचना आणि ट्रिप अपडेट',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => TripActivityScreen(role: role, user: user!),
+            )),
+            icon: const Icon(Icons.notifications_none_rounded),
+          ),
           if (user != null) IconButton(
             tooltip: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('logout'),
             onPressed: () async {
@@ -2720,4 +2726,96 @@ class _ServiceTile extends StatelessWidget {
       onTap: onTap,
     ),
   );
+}
+
+
+/// Live booking activity shown from Firestore. This is an in-app activity
+/// center; push delivery remains a separate Firebase Messaging capability.
+class TripActivityScreen extends StatelessWidget {
+  const TripActivityScreen({super.key, required this.role, required this.user});
+
+  final String role;
+  final User user;
+
+  Query<Map<String, dynamic>> _activityQuery() {
+    final bookings = FirebaseFirestore.instance.collection('bookings');
+    if (role == 'admin') return bookings.limit(50);
+    if (role == 'driver') {
+      return bookings.where('assignedDriverId', isEqualTo: user.uid).limit(50);
+    }
+    return bookings.where('customerId', isEqualTo: user.uid).limit(50);
+  }
+
+  DateTime? _createdAt(Map<String, dynamic> data) {
+    final value = data['createdAt'] ?? data['updatedAt'];
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('सूचना आणि ट्रिप अपडेट')),
+        body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _activityQuery().snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Center(child: Text('सूचना लोड करता आल्या नाहीत. कृपया पुन्हा प्रयत्न करा.'));
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final docs = snapshot.data!.docs.toList()
+              ..sort((a, b) {
+                final aDate = _createdAt(a.data());
+                final bDate = _createdAt(b.data());
+                if (aDate == null) return bDate == null ? 0 : 1;
+                if (bDate == null) return -1;
+                return bDate.compareTo(aDate);
+              });
+            if (docs.isEmpty) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.notifications_off_outlined, size: 48, color: Color(0xFF98A2B3)),
+                    SizedBox(height: 12),
+                    Text('सध्या कोणतेही ट्रिप अपडेट उपलब्ध नाहीत.'),
+                  ]),
+                ),
+              );
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: docs.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final data = docs[index].data();
+                final status = data['status']?.toString() ?? 'pending';
+                final payment = data['paymentStatus']?.toString() ?? 'unpaid';
+                final pickup = data['pickup']?.toString() ?? 'Pickup';
+                final drop = data['drop']?.toString() ?? 'Drop';
+                final date = _createdAt(data);
+                final dateLabel = date == null
+                    ? ''
+                    : '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+                return Card(
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFFEAF0FF),
+                      child: Icon(
+                        status == 'completed' ? Icons.check_circle_outline : Icons.directions_car_filled_outlined,
+                        color: const Color(0xFF155EEF),
+                      ),
+                    ),
+                    title: Text('$pickup  →  $drop', maxLines: 2, overflow: TextOverflow.ellipsis),
+                    subtitle: Text('बुकिंग: $status  •  पेमेंट: $payment${dateLabel.isEmpty ? '' : '\n$dateLabel'}'),
+                    isThreeLine: dateLabel.isNotEmpty,
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      );
 }
