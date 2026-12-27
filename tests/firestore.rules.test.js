@@ -745,6 +745,8 @@ test('completed booking customer can submit one immutable driver review', async 
   });
 
   const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
+  // Customers must be able to check whether a review exists before creating one.
+  await assertSucceeds(getDoc(doc(customer, 'bookingReviews', 'review-booking')));
   const review = {
     bookingId: 'review-booking',
     customerId: 'customer-1',
