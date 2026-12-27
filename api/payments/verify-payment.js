@@ -51,7 +51,7 @@ module.exports = async function handler(req, res) {
       transaction.update(ref, {
         paymentStatus: 'paid',
         razorpayPaymentId: paymentId,
-        capturedAmountPaise: verifiedPayment.amount,
+        capturedAmountPaise: verifiedPayment?.amount ?? booking.capturedAmountPaise ?? booking.paymentAmountPaise,
         razorpaySignatureVerified: true,
         paidAt: admin.firestore.FieldValue.serverTimestamp(),
         paymentUpdatedAt: admin.firestore.FieldValue.serverTimestamp()
