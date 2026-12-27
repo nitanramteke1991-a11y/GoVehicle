@@ -13,6 +13,9 @@ const EVENTS = {
 
 module.exports = async function notifyBooking(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
+  let eventRef;
+  let dispatchClaimed = false;
+  let admin;
   try {
     const user = await authenticate(req);
     const bookingId = String(req.body?.bookingId || '').trim();
@@ -21,7 +24,7 @@ module.exports = async function notifyBooking(req, res) {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(bookingId) || !config) {
       return json(res, 400, { error: 'Valid bookingId and notification event are required.' });
     }
-    const admin = getAdmin();
+    admin = getAdmin();
     const db = admin.firestore();
     const ref = db.collection('bookings').doc(bookingId);
     const snap = await ref.get();
@@ -75,17 +78,21 @@ module.exports = async function notifyBooking(req, res) {
     }
     if (!tokenDocs.length) return json(res, 200, { sent: false, devices: 0, reason: 'no_registered_devices' });
 
-    const eventRef = db.collection('bookingNotificationEvents').doc(bookingId + '_' + event);
+    eventRef = db.collection('bookingNotificationEvents').doc(bookingId + '_' + event);
     const claimed = await db.runTransaction(async transaction => {
       const previous = await transaction.get(eventRef);
-      if (previous.exists) return false;
-      transaction.create(eventRef, {
+      if (previous.exists && ['sent', 'sending'].includes(previous.data().status)) return false;
+      const update = {
         bookingId, event, senderUid: user.uid,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+        status: 'sending',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      };
+      if (previous.exists) transaction.update(eventRef, update);
+      else transaction.create(eventRef, { ...update, createdAt: admin.firestore.FieldValue.serverTimestamp() });
       return true;
     });
     if (!claimed) return json(res, 200, { sent: false, alreadySent: true, devices: 0 });
+    dispatchClaimed = true;
 
     const result = await admin.messaging().sendEachForMulticast({
       tokens: tokenDocs.map(doc => doc.data().token),
@@ -101,8 +108,22 @@ module.exports = async function notifyBooking(req, res) {
       }
     });
     await Promise.all(stale);
+    await eventRef.update({
+      status: result.successCount > 0 ? 'sent' : 'failed',
+      sentAt: result.successCount > 0 ? admin.firestore.FieldValue.serverTimestamp() : null,
+      failureCount: result.failureCount,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
     return json(res, 200, { sent: result.successCount > 0, devices: result.successCount, failed: result.failureCount });
   } catch (error) {
+    if (dispatchClaimed && eventRef && admin) {
+      try {
+        await eventRef.update({
+          status: 'failed',
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      } catch (_) {}
+    }
     console.error('Booking notification dispatch failed:', error.message);
     return json(res, error.status || 503, {
       error: error.status ? error.message : 'Booking notification service is temporarily unavailable.',
