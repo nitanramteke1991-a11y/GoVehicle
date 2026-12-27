@@ -112,6 +112,32 @@ test('only Admin can register and read their own mobile push tokens', async () =
   }));
 });
 
+test('signed-in users can register only private push tokens for their own account', async () => {
+  const customer = env.authenticatedContext('customer-push-1', { email: 'customer@example.com' }).firestore();
+  const other = env.authenticatedContext('customer-push-2', { email: 'other@example.com' }).firestore();
+  const ref = doc(customer, 'userDeviceTokens', 'customer-push-1-device');
+  await assertSucceeds(setDoc(ref, {
+    ownerUid: 'customer-push-1',
+    role: 'customer',
+    token: 'customer-fcm-token',
+    active: true,
+    platform: 'android',
+    updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(getDoc(ref));
+  await assertFails(getDoc(doc(other, 'userDeviceTokens', 'customer-push-1-device')));
+  await assertSucceeds(updateDoc(ref, { active: false, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { ownerUid: 'customer-push-2' }));
+  await assertFails(setDoc(doc(customer, 'userDeviceTokens', 'forged-admin-device'), {
+    ownerUid: 'customer-push-1',
+    role: 'admin',
+    token: 'forged-admin-token',
+    active: true,
+    platform: 'android',
+    updatedAt: serverTimestamp(),
+  }));
+});
+
 test('refund records are visible only to Admin and remain server-write-only', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'bookingRefunds', 'booking-refund-1'), {
