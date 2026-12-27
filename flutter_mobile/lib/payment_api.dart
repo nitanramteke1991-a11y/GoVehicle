@@ -103,7 +103,9 @@ class PaymentApi {
     String? baseUrl,
     Future<String?> Function()? tokenProvider,
     http.Client? client,
-  })  : _baseUrl = (baseUrl ?? const String.fromEnvironment('PAYMENT_API_BASE_URL'))
+    Future<void> Function({required String bookingId, required String event})? notificationDispatcher,
+  })  : _notificationDispatcher = notificationDispatcher ?? BookingNotificationApi.notify,
+        _baseUrl = (baseUrl ?? const String.fromEnvironment('PAYMENT_API_BASE_URL'))
             .trim().replaceAll(RegExp(r'/+$'), ''),
         _tokenProvider = tokenProvider ?? _firebaseToken,
         _client = client ?? http.Client();
@@ -111,6 +113,7 @@ class PaymentApi {
   final String _baseUrl;
   final Future<String?> Function() _tokenProvider;
   final http.Client _client;
+  final Future<void> Function({required String bookingId, required String event}) _notificationDispatcher;
 
   static Future<String?> _firebaseToken() async =>
       FirebaseAuth.instance.currentUser?.getIdToken();
@@ -197,8 +200,8 @@ class PaymentApi {
     if (payload['verified'] != true || payload['bookingId'] != bookingId) {
       throw const PaymentApiException('आधीच्या पेमेंटची पडताळणी पूर्ण झाली नाही.');
     }
-    await BookingNotificationApi.notify(bookingId: bookingId, event: 'payment_received');
-    await BookingNotificationApi.notify(bookingId: bookingId, event: 'new_booking');
+    await _notificationDispatcher(bookingId: bookingId, event: 'payment_received');
+    await _notificationDispatcher(bookingId: bookingId, event: 'new_booking');
   }
 
   /// Initiates a server-authorized Razorpay refund for a paid booking.
