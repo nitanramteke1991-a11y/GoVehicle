@@ -60,12 +60,20 @@ module.exports = async function notifyBooking(req, res) {
     recipientIds = [...new Set(recipientIds.filter(id => typeof id === 'string' && id && id !== user.uid))];
     if (!recipientIds.length) return json(res, 200, { sent: false, devices: 0, reason: 'no_recipients' });
 
-    const tokenSnapshot = await db.collection('userDeviceTokens')
-      .where('active', '==', true).where('ownerUid', 'in', recipientIds.slice(0, 30)).limit(500).get();
-    const tokenDocs = tokenSnapshot.docs.filter(doc => {
-      const data = doc.data();
-      return typeof data.token === 'string' && data.token.length > 0;
-    });
+    const tokenDocs = [];
+    for (let index = 0; index < recipientIds.length; index += 30) {
+      const recipientChunk = recipientIds.slice(index, index + 30);
+      const tokenSnapshot = await db.collection('userDeviceTokens')
+        .where('active', '==', true)
+        .where('ownerUid', 'in', recipientChunk)
+        .limit(500 - tokenDocs.length)
+        .get();
+      tokenDocs.push(...tokenSnapshot.docs.filter(doc => {
+        const data = doc.data();
+        return typeof data.token === 'string' && data.token.length > 0;
+      }));
+      if (tokenDocs.length >= 500) break;
+    }
     if (!tokenDocs.length) return json(res, 200, { sent: false, devices: 0, reason: 'no_registered_devices' });
 
     const eventRef = db.collection('bookingNotificationEvents').doc(bookingId + '_' + event);
