@@ -240,6 +240,12 @@ class PaymentApi {
     if (payload['verified'] != true || payload['bookingId'] != bookingId) {
       throw const PaymentApiException('पेमेंटची सर्व्हर पडताळणी पूर्ण झाली नाही.');
     }
-    await _notificationDispatcher(bookingId: bookingId, event: 'new_booking');
+    // Payment is already confirmed by the backend. A push-notification outage
+    // must not make checkout appear to have failed or invite a duplicate payment.
+    try {
+      await _notificationDispatcher(bookingId: bookingId, event: 'new_booking');
+    } catch (_) {
+      // Notification delivery is best-effort; booking state remains paid.
+    }
   }
 }
