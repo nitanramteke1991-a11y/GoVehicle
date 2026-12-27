@@ -24,17 +24,17 @@ void main() {
       expect(summary.bookingCount, 3);
       expect(summary.paidBookingCount, 1);
       expect(summary.pendingPaymentCount, 2);
-      expect(summary.paidAmountRupees, 250.0);
+      expect(summary.paidAmountRupees, 262.5);
       expect(summary.platformCommissionRupees, 25.0);
       expect(summary.ownerPayableRupees, 225.0);
     });
-
 
     test('reconciles full refunds and removes refunded commission and owner payable', () {
       final summary = AdminFinancialSummary.fromBookings([
         {
           'paymentStatus': 'paid',
           'paymentAmountPaise': 25000,
+          'capturedAmountPaise': 26250,
           'commissionAmount': 25.0,
           'ownerPayableAmount': 225.0,
           'refundStatus': 'refunded',
