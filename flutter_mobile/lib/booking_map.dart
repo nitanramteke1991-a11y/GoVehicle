@@ -236,7 +236,7 @@ class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
         ),
         if (widget.accuracyMeters != null &&
             widget.accuracyMeters!.isFinite &&
-            widget.accuracyMeters! >= 0)
+            widget.accuracyMeters! >= 0) ...[
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
@@ -244,6 +244,39 @@ class _LiveTripTrackingCardState extends State<LiveTripTrackingCard> {
               style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
             ),
           ),
+          if (widget.accuracyMeters! > 30)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, size: 15, color: Colors.orange),
+                  SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'GPS सिग्नल कमकुवत आहे. नकाशावरील स्थान अंदाजे असू शकते.',
+                      style: TextStyle(fontSize: 12, color: Colors.orange),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (widget.accuracyMeters! <= 10)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'GPS सिग्नल चांगला आहे.',
+                style: TextStyle(fontSize: 12, color: Colors.green),
+              ),
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'GPS सिग्नल मध्यम आहे.',
+                style: TextStyle(fontSize: 12, color: Colors.orange),
+              ),
+            ),
+        ],
       ],
     );
   }
