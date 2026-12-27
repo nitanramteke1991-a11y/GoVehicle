@@ -83,33 +83,25 @@ test.after(async () => {
   if (env) await env.cleanup();
 });
 
-test('only Admin can register and read their own mobile push tokens', async () => {
+test('Admin device tokens are server-write-only and cannot be accessed directly', async () => {
   const admin = env.authenticatedContext('admin-1', { email: 'admin@example.com', admin: true }).firestore();
-  const otherAdmin = env.authenticatedContext('admin-2', { email: 'other-admin@example.com', admin: true }).firestore();
-  const customer = env.authenticatedContext('customer-1', { email: 'customer@example.com' }).firestore();
   const tokenRef = doc(admin, 'adminDeviceTokens', 'admin-1-device');
-  await assertSucceeds(setDoc(tokenRef, {
+  const token = {
     ownerUid: 'admin-1',
     token: 'fcm-token-example',
     active: true,
     platform: 'android',
     updatedAt: serverTimestamp(),
-  }));
-  await assertSucceeds(getDoc(tokenRef));
-  await assertFails(getDoc(doc(otherAdmin, 'adminDeviceTokens', 'admin-1-device')));
-  await assertFails(getDoc(doc(customer, 'adminDeviceTokens', 'admin-1-device')));
-  await assertFails(setDoc(doc(customer, 'adminDeviceTokens', 'customer-device'), {
-    ownerUid: 'customer-1',
-    token: 'forged-token',
-    active: true,
-    platform: 'android',
-    updatedAt: serverTimestamp(),
-  }));
-  await assertFails(updateDoc(tokenRef, { ownerUid: 'admin-2' }));
-  await assertSucceeds(updateDoc(tokenRef, {
-    active: false,
-    updatedAt: serverTimestamp(),
-  }));
+  };
+  await assertFails(setDoc(tokenRef, token));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'adminDeviceTokens', 'admin-1-device'), {
+      ...token, updatedAt: Timestamp.now(),
+    });
+  });
+  await assertFails(getDoc(tokenRef));
+  await assertFails(updateDoc(tokenRef, { active: false, updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(tokenRef));
 });
 
 test('push device tokens are server-write-only and private to their owner', async () => {
