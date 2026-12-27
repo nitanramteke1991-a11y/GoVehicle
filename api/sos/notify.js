@@ -49,7 +49,8 @@ module.exports = async function notifySos(req, res) {
     }
     dispatchClaimed = true;
 
-    const tokenSnapshot = await db.collection('adminDeviceTokens')
+    const tokenSnapshot = await db.collection('userDeviceTokens')
+      .where('role', '==', 'admin')
       .where('active', '==', true)
       .limit(500)
       .get();
