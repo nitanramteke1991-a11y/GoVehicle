@@ -59,6 +59,18 @@ test('Cloud Run server dispatches payment API requests to existing handlers', as
   });
 });
 
+test('Cloud Run server dispatches admin refund requests to the authenticated refund handler', async () => {
+  await withServer(async base => {
+    const response = await request(base + '/api/payments/refund', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ bookingId: 'test-booking' })
+    });
+    assert.equal(response.status, 401);
+    assert.match(JSON.parse(response.body).error, /Authentication required/);
+  });
+});
+
 test('Cloud Run server dispatches fare quote API requests to the authenticated quote handler', async () => {
   await withServer(async base => {
     const response = await request(base + '/api/payments/quote', {
