@@ -86,7 +86,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(["ownerUid", "token", "active", "platform", "updatedAt"]);
       // Device ownership and token identity are immutable after registration.
       // Only the owner Admin may toggle active state or refresh its timestamp.
-      allow update: if resource != null && request.resource != null && isAdmin()
+      allow update: if isAdmin()
         // Keep ownership, token identity and platform immutable.
         && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid
@@ -422,7 +422,7 @@ service cloud.firestore {
       // Keep GPS and transition authorization in one allow expression so
       // Firestore short-circuits after a valid GPS write instead of evaluating
       // both independent allow statements.
-      allow update: if resource != null && request.resource != null && ((isAdmin()
+      allow update: if ((isAdmin()
         && !(request.resource.data.get("status", "") == "started" && resource.data.get("status", "") != "started")
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           "startRequestId", "startRequestAt", "startRequestBy",
