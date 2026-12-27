@@ -68,7 +68,7 @@ void main() {
 
 
   testWidgets('live tracking warns when GPS accuracy is weak', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
+    await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: LiveTripTrackingCard(
           driverLocation: LatLng(19.9, 79.1),
