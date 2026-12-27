@@ -296,4 +296,25 @@ void main() {
     );
   });
 
+
+  test('keeps captured-payment reconciliation successful when push delivery fails', () async {
+    final api = PaymentApi(
+      baseUrl: 'https://payments.example.test',
+      tokenProvider: () async => 'firebase-id-token',
+      notificationDispatcher: ({required bookingId, required event}) async {
+        throw StateError('Push service unavailable');
+      },
+      client: MockClient((_) async => http.Response(jsonEncode({
+        'verified': true,
+        'bookingId': 'booking_123',
+        'paymentId': 'pay_captured_123',
+      }), 200)),
+    );
+
+    await expectLater(
+      api.reconcileCapturedPayment('booking_123', 'pay_captured_123'),
+      completes,
+    );
+  });
+
 }
