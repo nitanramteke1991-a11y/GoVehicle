@@ -568,7 +568,8 @@ service cloud.firestore {
 
       allow read: if isAdmin()
         || (signedIn()
-            && (resource.data.customerId == request.auth.uid
+            && (resource == null
+                || resource.data.customerId == request.auth.uid
                 || resource.data.driverId == request.auth.uid));
 
       allow update, delete: if false;
