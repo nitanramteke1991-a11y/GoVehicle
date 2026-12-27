@@ -200,7 +200,6 @@ class PaymentApi {
     if (payload['verified'] != true || payload['bookingId'] != bookingId) {
       throw const PaymentApiException('आधीच्या पेमेंटची पडताळणी पूर्ण झाली नाही.');
     }
-    await _notificationDispatcher(bookingId: bookingId, event: 'payment_received');
     await _notificationDispatcher(bookingId: bookingId, event: 'new_booking');
   }
 
