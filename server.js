@@ -14,6 +14,7 @@ const API_HANDLERS = {
   '/api/payments/quote': require('./api/payments/quote.js'),
   '/api/sos/notify': require('./api/sos/notify.js'),
   '/api/bookings/notify': require('./api/bookings/notify.js'),
+  '/api/devices/register': require('./api/devices/register.js'),
   '/api/webhooks/razorpay': require('./api/webhooks/razorpay.js')
 };
 const STATIC_TYPES = {
