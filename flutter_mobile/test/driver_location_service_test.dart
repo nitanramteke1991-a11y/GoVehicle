@@ -45,8 +45,7 @@ class FakeDriverLocationStore implements DriverLocationStore {
     await controller.close();
     await locationController.close();
   }
-
-
+}
 
 Position position(double lat, double lng, {double accuracy = 5}) => Position(
   latitude: lat,
