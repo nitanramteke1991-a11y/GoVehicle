@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_strings.dart';
 import 'booking_options.dart';
 import 'booking_payment_access.dart';
+import 'booking_notification_api.dart';
 import 'payment_checkout.dart';
 import 'payment_api.dart';
 import 'map_routing_service.dart';
@@ -257,6 +258,7 @@ class PassengerBookingRepository {
     );
     data['createdAt'] = FieldValue.serverTimestamp();
     final ref = await _firestore.collection('bookings').add(data);
+    unawaited(BookingNotificationApi.notify(bookingId: ref.id, event: 'new_booking'));
     return ref.id;
   }
 
@@ -306,6 +308,7 @@ class PassengerBookingRepository {
     );
     payload['createdAt'] = FieldValue.serverTimestamp();
     final booking = await _firestore.collection('bookings').add(payload);
+    unawaited(BookingNotificationApi.notify(bookingId: booking.id, event: 'new_booking'));
     return booking.id;
   }
 
@@ -313,6 +316,7 @@ class PassengerBookingRepository {
     await _firestore.collection('bookings').doc(bookingId).update(
       buildGoodsDeliveryConfirmedUpdate(at: FieldValue.serverTimestamp(), customerId: FirebaseAuth.instance.currentUser!.uid),
     );
+    unawaited(BookingNotificationApi.notify(bookingId: bookingId, event: 'trip_completed'));
   }
 
   Future<void> respondToTripStart({
@@ -327,6 +331,7 @@ class PassengerBookingRepository {
         respondedAt: FieldValue.serverTimestamp(),
       ),
     );
+    if (confirm) unawaited(BookingNotificationApi.notify(bookingId: bookingId, event: 'trip_started'));
   }
 
   Future<void> cancelUnpaidBooking({required String bookingId, required String customerId}) async {
@@ -335,6 +340,7 @@ class PassengerBookingRepository {
       'cancelledBy': customerId,
       'cancelledAt': FieldValue.serverTimestamp(),
     });
+    unawaited(BookingNotificationApi.notify(bookingId: bookingId, event: 'trip_cancelled'));
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMyBookings(String uid) {
@@ -432,12 +438,14 @@ class DriverBookingRepository {
     await _firestore.collection('bookings').doc(bookingId).update(
       buildDriverStartTripUpdate(at: FieldValue.serverTimestamp()),
     );
+    unawaited(BookingNotificationApi.notify(bookingId: bookingId, event: 'trip_started'));
   }
 
   Future<void> completeTrip({required String bookingId}) async {
     await _firestore.collection('bookings').doc(bookingId).update(
       buildDriverCompleteTripUpdate(at: FieldValue.serverTimestamp()),
     );
+    unawaited(BookingNotificationApi.notify(bookingId: bookingId, event: 'trip_completed'));
   }
 
   Future<void> acceptRideBooking({
@@ -469,6 +477,7 @@ class DriverBookingRepository {
         acceptedAt: DateTime.now(),
       ));
     });
+    unawaited(BookingNotificationApi.notify(bookingId: bookingId, event: 'driver_accepted'));
   }
 }
 
