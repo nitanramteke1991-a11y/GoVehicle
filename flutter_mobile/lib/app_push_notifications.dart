@@ -10,11 +10,16 @@ import 'package:flutter/material.dart';
 /// Registers each signed-in app installation for authenticated FCM delivery.
 class AppPushNotifications {
   AppPushNotifications({FirebaseFirestore? firestore, FirebaseMessaging? messaging})
-      : _firestore = firestore ?? FirebaseFirestore.instance,
-        _messaging = messaging ?? FirebaseMessaging.instance;
+      : _firestoreOverride = firestore,
+        _messagingOverride = messaging;
 
-  final FirebaseFirestore _firestore;
-  final FirebaseMessaging _messaging;
+  final FirebaseFirestore? _firestoreOverride;
+  final FirebaseMessaging? _messagingOverride;
+  FirebaseFirestore? _firestoreInstance;
+  FirebaseMessaging? _messagingInstance;
+
+  FirebaseFirestore get _db => _firestoreOverride ?? (_firestoreInstance ??= FirebaseFirestore.instance);
+  FirebaseMessaging get _fcm => _messagingOverride ?? (_messagingInstance ??= FirebaseMessaging.instance);
   StreamSubscription<String>? _tokenRefresh;
   StreamSubscription<RemoteMessage>? _opened;
   StreamSubscription<RemoteMessage>? _foreground;
@@ -33,15 +38,15 @@ class AppPushNotifications {
     if (_uid == user.uid && _role == role) return;
     await deactivate();
     try {
-      final permission = await _messaging.requestPermission(alert: true, badge: true, sound: true);
+      final permission = await _fcm.requestPermission(alert: true, badge: true, sound: true);
       if (permission.authorizationStatus == AuthorizationStatus.denied) return;
       _uid = user.uid;
       _role = role;
       _navigatorKey = navigatorKey;
       _onNotificationTap = onNotificationTap;
-      final token = await _messaging.getToken();
+      final token = await _fcm.getToken();
       if (token != null && token.isNotEmpty) await _saveToken(user.uid, role, token);
-      _tokenRefresh = _messaging.onTokenRefresh.listen(
+      _tokenRefresh = _fcm.onTokenRefresh.listen(
         (token) => _saveToken(user.uid, role, token).catchError((_) {}),
       );
       _opened = FirebaseMessaging.onMessageOpenedApp.listen((_) => _onNotificationTap?.call());
@@ -56,7 +61,7 @@ class AppPushNotifications {
 
   Future<void> _saveToken(String uid, String role, String token) async {
     final digest = sha256.convert(utf8.encode(token)).toString();
-    final ref = _firestore.collection('userDeviceTokens').doc('${uid}_${digest}');
+    final ref = _db.collection('userDeviceTokens').doc('${uid}_${digest}');
     await ref.set({
       'ownerUid': uid,
       'role': role,
