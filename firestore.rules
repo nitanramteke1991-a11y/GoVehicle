@@ -316,8 +316,11 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
       }
 
+      // Location data is visible to trip participants only while the trip is active.
+      // Admins retain access for operational support and dispute review.
       allow read: if isAdmin()
         || (signedIn()
+            && linkedBooking().status == "started"
             && (linkedBooking().customerId == request.auth.uid
                 || linkedBooking().assignedDriverId == request.auth.uid));
 
