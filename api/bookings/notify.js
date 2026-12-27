@@ -33,6 +33,9 @@ module.exports = async function notifyBooking(req, res) {
     if (config.status && booking.status !== config.status) {
       return json(res, 409, { error: 'Booking status does not match this notification.' });
     }
+    if ((event === 'new_booking' || event === 'payment_received') && booking.paymentStatus !== 'paid') {
+      return json(res, 409, { error: 'Booking payment is not confirmed.' });
+    }
     const customerId = booking.customerId;
     const driverId = booking.assignedDriverId;
     const isCustomer = user.uid === customerId;
