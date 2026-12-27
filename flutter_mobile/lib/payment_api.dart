@@ -198,6 +198,21 @@ class PaymentApi {
     }
   }
 
+  /// Initiates a server-authorized Razorpay refund for a paid booking.
+  /// The API is idempotency-protected by the server's booking refund record;
+  /// uncertain outcomes must be reconciled in Razorpay before any retry.
+  Future<Map<String, dynamic>> refundBooking(String bookingId) async {
+    if (bookingId.trim().isEmpty) throw ArgumentError.value(bookingId, 'bookingId');
+    final payload = await _post('/api/payments/refund', {'bookingId': bookingId.trim()});
+    if (payload['refunded'] != true ||
+        payload['bookingId'] != bookingId.trim() ||
+        payload['refundId'] is! String ||
+        payload['amountPaise'] is! int) {
+      throw const PaymentApiException('Refund सर्व्हरकडून निश्चित झाला नाही. Razorpay मध्ये स्थिती तपासा.');
+    }
+    return Map<String, dynamic>.unmodifiable(payload);
+  }
+
   Future<int> notifySosAlert(String alertId) async {
     if (alertId.trim().isEmpty) throw ArgumentError.value(alertId, 'alertId');
     final payload = await _post('/api/sos/notify', {'alertId': alertId});
