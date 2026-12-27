@@ -46,36 +46,7 @@ class FakeDriverLocationStore implements DriverLocationStore {
     await locationController.close();
   }
 
-  test('coalesces concurrent starts for the same trip into one location subscription', () async {
-    final store = FakeDriverLocationStore({
-      'assignedDriverId': 'driver-1',
-      'status': 'started',
-    });
-    final positions = StreamController<Position>.broadcast();
-    final permission = Completer<bool>();
-    final service = DriverLocationService(
-      store: store,
-      currentUserId: () => 'driver-1',
-      authUserStream: () => const Stream<String?>.empty(),
-      positionStream: () => positions.stream,
-      permissionGranted: () => permission.future,
-    );
 
-    final firstStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
-    final secondStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-    permission.complete(true);
-    await Future.wait([firstStart, secondStart]);
-
-    expect(store.bookingWatchCount, 1);
-    expect(service.isTracking, isTrue);
-
-    await service.stop();
-    await positions.close();
-    await store.close();
-  });
-
-}
 
 Position position(double lat, double lng, {double accuracy = 5}) => Position(
   latitude: lat,
@@ -266,6 +237,36 @@ void main() {
     expect(store.updates.single['lat'], 19.9);
     expect(service.isTracking, isFalse);
 
+    await positions.close();
+    await store.close();
+  });
+
+
+  test('coalesces concurrent starts for the same trip into one location subscription', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>.broadcast();
+    final permission = Completer<bool>();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      permissionGranted: () => permission.future,
+    );
+
+    final firstStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    final secondStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    permission.complete(true);
+    await Future.wait([firstStart, secondStart]);
+
+    expect(store.bookingWatchCount, 1);
+    expect(service.isTracking, isTrue);
+
+    await service.stop();
     await positions.close();
     await store.close();
   });
