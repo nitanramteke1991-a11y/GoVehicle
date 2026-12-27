@@ -10,6 +10,7 @@ const API_HANDLERS = {
   '/api/payments/create-order': require('./api/payments/create-order.js'),
   '/api/payments/verify-payment': require('./api/payments/verify-payment.js'),
   '/api/payments/reconcile-captured': require('./api/payments/reconcile-captured.js'),
+  '/api/payments/refund': require('./api/payments/refund.js'),
   '/api/payments/quote': require('./api/payments/quote.js'),
   '/api/sos/notify': require('./api/sos/notify.js'),
   '/api/webhooks/razorpay': require('./api/webhooks/razorpay.js')
