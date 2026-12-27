@@ -34,7 +34,9 @@ module.exports = async function handler(req, res) {
     if (isConflictingRecordedPayment(beforeData, paymentId)) {
       return json(res, 409, { error: 'A different payment is already recorded for this booking.' });
     }
-    if (beforeData.paymentStatus !== 'paid') await fetchCapturedPayment(paymentId, orderId, beforeData.paymentAmountPaise);
+    const verifiedPayment = beforeData.paymentStatus === 'paid'
+      ? null
+      : await fetchCapturedPayment(paymentId, orderId, beforeData.paymentAmountPaise);
     await db.runTransaction(async transaction => {
       const snap = await transaction.get(ref);
       if (!snap.exists) throw Object.assign(new Error('Booking not found.'), { status: 404 });
@@ -47,8 +49,11 @@ module.exports = async function handler(req, res) {
       if (isSameRecordedPayment(booking, paymentId)) return;
       if (booking.paymentStatus !== 'created') throw Object.assign(new Error('Booking is not awaiting payment.'), { status: 409 });
       transaction.update(ref, {
-        paymentStatus: 'paid', razorpayPaymentId: paymentId,
-        razorpaySignatureVerified: true, paidAt: admin.firestore.FieldValue.serverTimestamp(),
+        paymentStatus: 'paid',
+        razorpayPaymentId: paymentId,
+        capturedAmountPaise: verifiedPayment.amount,
+        razorpaySignatureVerified: true,
+        paidAt: admin.firestore.FieldValue.serverTimestamp(),
         paymentUpdatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
     });
