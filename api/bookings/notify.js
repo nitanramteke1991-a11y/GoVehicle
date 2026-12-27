@@ -46,9 +46,9 @@ module.exports = async function notifyBooking(req, res) {
         recipientIds = [booking.goodsVehicleOwnerUid];
       } else {
         const drivers = await db.collection('users')
-          .where('role', '==', 'driver').where('isOnline', '==', true).limit(200).get();
+          .where('isOnline', '==', true).limit(200).get();
         recipientIds = drivers.docs
-          .filter(doc => doc.data().driverApproved === true)
+          .filter(doc => doc.data().role === 'driver' && doc.data().driverApproved === true)
           .map(doc => doc.id);
       }
     } else if (event === 'payment_received') {
