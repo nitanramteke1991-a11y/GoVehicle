@@ -76,9 +76,11 @@ service cloud.firestore {
     // Push tokens are written only by the authenticated backend using Admin SDK.
     // A signed-in user may read only their own registered device records.
     match /userDeviceTokens/{tokenId} {
-      // get() with a fallback safely denies malformed legacy records.
+      // Require an explicit owner field before comparing it with the signed-in UID.
+      // This avoids null evaluation errors for malformed or legacy token records.
       allow read: if signedIn()
-        && resource.data.get("ownerUid", "") == request.auth.uid;
+        && resource.data.keys().hasAny(["ownerUid"])
+        && resource.data.ownerUid == request.auth.uid;
       allow create, update, delete: if false;
     }
 
