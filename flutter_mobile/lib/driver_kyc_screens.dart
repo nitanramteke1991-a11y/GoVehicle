@@ -567,7 +567,7 @@ class AdminDriverKycTab extends StatelessWidget {
                     subtitle: Text(entry.value.toString().split('/').last),
                     trailing: IconButton(
                       icon: const Icon(Icons.visibility_outlined),
-                      onPressed: () => _preview(context, entry.value.toString(), driverKycDocumentLabels[entry.key] ?? entry.key),
+                      onPressed: () => _preview(context, entry.value.toString(), driverKycDocumentLabels[entry.key] ?? entry.key, doc.id, entry.key),
                     ),
                   ),
                 Row(children: [
