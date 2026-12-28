@@ -12,6 +12,10 @@ module.exports = async function createKycUploadUrl(req, res) {
     if (!profile.exists || profile.data().role !== 'driver') {
       return json(res, 403, { error: 'Driver account required.' });
     }
+    const existingKyc = await admin.firestore().collection('driverKyc').doc(user.uid).get();
+    if (existingKyc.exists && existingKyc.data().status === 'approved') {
+      return json(res, 409, { error: 'KYC is already approved. Contact Admin for changes.' });
+    }
     const validation = validateKycUpload({
       uid: user.uid,
       documentType: req.body?.documentType,
