@@ -1,6 +1,6 @@
 # GoVehicle Cloudflare R2 private KYC setup
 
-This feature stores driver KYC files in a **private** Cloudflare R2 bucket. Firebase ID tokens authenticate app users; the GoVehicle API creates short-lived, object-specific S3 presigned URLs. No R2 credential is shipped in an APK.
+This feature stores driver KYC files in a **private** Cloudflare R2 bucket. Firebase ID tokens authenticate app users; the GoVehicle API validates each upload and writes the file to R2 using server-side credentials; Admin preview uses a short-lived, object-specific S3 presigned GET URL. No R2 credential is shipped in an APK.
 
 ## 1. Create a private bucket
 
@@ -30,7 +30,7 @@ The Flutter apps must be built with the existing API URL define:
 ## 4. Security model
 
 - Bucket stays private; there is no public object URL.
-- Driver upload URL: Firebase-authenticated driver only, allowed document types only, exact content-type and file size signed, 5-minute expiry.
+- Driver upload: Firebase-authenticated driver only; the API reads a maximum 10 MiB request body, validates document type, extension and content type, then writes to R2. The R2 credentials never leave the server.
 - Admin preview URL: Firebase token must carry the existing `admin: true` custom claim; the object key must match the selected driver's Firestore KYC metadata; 2-minute expiry.
 - Maximum upload size is 10 MiB. Accepted formats are PDF, JPEG and PNG.
 - R2 credentials exist only in the API environment, never in Customer, Driver or Admin APKs.
