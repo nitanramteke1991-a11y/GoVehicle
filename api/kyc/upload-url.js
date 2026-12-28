@@ -23,6 +23,7 @@ module.exports = async function createKycUploadUrl(req, res) {
     const uploadUrl = await createUploadUrl({
       objectKey: validation.objectKey,
       contentType: validation.contentType,
+      size: req.body.size,
     });
     return json(res, 200, {
       uploadUrl,
