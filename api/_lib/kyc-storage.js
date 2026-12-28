@@ -22,7 +22,7 @@ function validateKycUpload({ uid, documentType, fileName, contentType, size }) {
   if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return { valid: false, error: 'Invalid driver account.' };
   const folder = DOCUMENT_TYPES[documentType];
   if (!folder) return { valid: false, error: 'Unsupported KYC document type.' };
-  if (typeof fileName !== 'string' || fileName.length > 180 || /[\\/\\0]/.test(fileName)) return { valid: false, error: 'Invalid file name.' };
+  if (typeof fileName !== 'string' || fileName.length > 180 || /[\/\\\0]/.test(fileName)) return { valid: false, error: 'Invalid file name.' };
   const extension = (fileName.split('.').pop() || '').toLowerCase();
   if (!(MIME_EXTENSIONS[contentType] || []).includes(extension)) return { valid: false, error: 'File extension and content type do not match.' };
   if (!Number.isSafeInteger(size) || size < 1 || size > MAX_FILE_BYTES) return { valid: false, error: 'File must be between 1 byte and 10 MB.' };
