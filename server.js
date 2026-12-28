@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const ROOT = __dirname;
 const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_KYC_UPLOAD_BYTES = 10 * 1024 * 1024;
 const API_HANDLERS = {
   '/api/payments/create-order': require('./api/payments/create-order.js'),
   '/api/payments/verify-payment': require('./api/payments/verify-payment.js'),
@@ -14,7 +15,7 @@ const API_HANDLERS = {
   '/api/payments/quote': require('./api/payments/quote.js'),
   '/api/sos/notify': require('./api/sos/notify.js'),
   '/api/bookings/notify': require('./api/bookings/notify.js'),
-  '/api/kyc/upload-url': require('./api/kyc/upload-url.js'),
+  '/api/kyc/upload': require('./api/kyc/upload.js'),
   '/api/kyc/download-url': require('./api/kyc/download-url.js'),
   '/api/devices/register': require('./api/devices/register.js'),
   '/api/webhooks/razorpay': require('./api/webhooks/razorpay.js')
@@ -41,12 +42,12 @@ function responseAdapter(res) {
   };
 }
 
-async function readRawBody(req) {
+async function readRawBody(req, maxBytes = MAX_BODY_BYTES) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBytes) {
       const error = new Error('Request body is too large.');
       error.status = 413;
       throw error;
@@ -104,6 +105,11 @@ async function handleRequest(req, res) {
       return;
     }
     try {
+      if (url.pathname.replace(/\/$/, '') === '/api/kyc/upload') {
+        req.rawBody = await readRawBody(req, MAX_KYC_UPLOAD_BYTES);
+        await handler(req, responseAdapter(res));
+        return;
+      }
       const contentType = String(req.headers['content-type'] || '').toLowerCase();
       if (!contentType.includes('application/json')) {
         res.writeHead(415, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
