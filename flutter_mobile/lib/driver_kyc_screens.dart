@@ -10,14 +10,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 const String _kycApiBaseUrl = String.fromEnvironment('PAYMENT_API_BASE_URL');
 
-const Map<String, String> driverKycStorageFolders = {
-  'licenseFront': 'license-front',
-  'licenseBack': 'license-back',
-  'vehicleRc': 'vehicle-rc',
-  'insurance': 'insurance',
-  'permit': 'permit',
-};
-
 const Map<String, String> driverKycDocumentLabels = {
   'licenseFront': 'Driving Licence – Front',
   'licenseBack': 'Driving Licence – Back',
