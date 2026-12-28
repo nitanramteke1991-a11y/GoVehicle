@@ -9,6 +9,7 @@ on:
       - feature/admin-financial-reports
       - feature/driver-kyc-security
       - feature/modern-hybrid-ui
+      - feature/cloudflare-r2-private-kyc
   pull_request:
     branches:
       - main
