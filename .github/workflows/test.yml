@@ -15,6 +15,7 @@ on:
       - main
       - flutter-v2-foundation
       - feature/admin-refunds
+      - feature/modern-hybrid-ui
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
