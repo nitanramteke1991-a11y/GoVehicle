@@ -129,7 +129,6 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
     }
   }
 
-  }
 
   Future<void> _submit() async {
     const required = ['licenseFront', 'licenseBack', 'vehicleRc'];
@@ -201,12 +200,38 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
                     title: Text(entry.value),
                     subtitle: Text(_paths.containsKey(entry.key) ? 'अपलोड तयार: ${_paths[entry.key]!.split('/').last}' : 'PDF / JPG / PNG'),
                     trailing: _uploading.contains(entry.key)
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                        : IconButton(
-                            tooltip: 'अपलोड करा',
-                            onPressed: status == 'approved' ? null : () => _pickAndUpload(entry.key),
-                            icon: const Icon(Icons.upload_rounded),
-                          ),
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'कॅमेरा',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: status == 'approved'
+                                    ? null
+                                    : () => _pickAndUpload(
+                                          entry.key,
+                                          useCamera: true,
+                                        ),
+                                icon: const Icon(Icons.camera_alt_outlined),
+                              ),
+                              IconButton(
+                                tooltip: 'गॅलरी / PDF',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: status == 'approved'
+                                    ? null
+                                    : () => _pickAndUpload(
+                                          entry.key,
+                                          useCamera: false,
+                                        ),
+                                icon: const Icon(Icons.photo_library_outlined),
+                              ),
+                            ],
+                          )
                   ),
                 ),
               const SizedBox(height: 12),
