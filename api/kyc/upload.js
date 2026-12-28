@@ -18,7 +18,7 @@ module.exports = async function uploadKycDocument(req, res) {
       return json(res, 409, { error: 'KYC is already approved. Contact Admin for changes.' });
     }
     const encodedName = String(req.headers['x-kyc-file-name-base64'] || '');
-    if (!/^[A-Za-z0-9_-]{1,512}$/.test(encodedName)) return json(res, 400, { error: 'Invalid file name.' });
+    if (!/^[A-Za-z0-9_-]{1,512}={0,2}$/.test(encodedName)) return json(res, 400, { error: 'Invalid file name.' });
     const fileName = Buffer.from(encodedName, 'base64url').toString('utf8');
     const body = req.rawBody;
     if (!Buffer.isBuffer(body)) return json(res, 400, { error: 'KYC file body is required.' });
