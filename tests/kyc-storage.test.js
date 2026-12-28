@@ -31,14 +31,14 @@ test('rejects unsupported document types, MIME mismatches, empty files and files
 });
 
 test('object keys are owner scoped and cannot escape the KYC prefix', () => {
-  assert.equal(isKycObjectKeyForUser('driver-kyc/driver-123/license-front/abc.jpg', 'driver-123'), true);
-  assert.equal(isKycObjectKeyForUser('driver-kyc/other/license-front/abc.jpg', 'driver-123'), false);
-  assert.equal(isKycObjectKeyForUser('driver-kyc/driver-123/../../public/abc.jpg', 'driver-123'), false);
+  assert.equal(isKycObjectKeyForUser('driver-kyc/driver-123/license-front/123e4567-e89b-12d3-a456-426614174000.jpg', 'driver-123'), true);
+  assert.equal(isKycObjectKeyForUser('driver-kyc/other/license-front/123e4567-e89b-12d3-a456-426614174000.jpg', 'driver-123'), false);
+  assert.equal(isKycObjectKeyForUser('driver-kyc/driver-123/../../public/123e4567-e89b-12d3-a456-426614174000.jpg', 'driver-123'), false);
 });
 
 test('only an authenticated Admin can read private KYC objects through the API', () => {
-  const objectKey = 'driver-kyc/driver-123/license-front/abc.jpg';
+  const objectKey = 'driver-kyc/driver-123/license-front/123e4567-e89b-12d3-a456-426614174000.jpg';
   assert.equal(canReadKycObject({ isAdmin: true, uid: 'admin-1', objectKey }), true);
   assert.equal(canReadKycObject({ isAdmin: false, uid: 'driver-123', objectKey }), false);
-  assert.equal(canReadKycObject({ isAdmin: true, uid: 'admin-1', objectKey: 'public/abc.jpg' }), false);
+  assert.equal(canReadKycObject({ isAdmin: true, uid: 'admin-1', objectKey: 'public/123e4567-e89b-12d3-a456-426614174000.jpg' }), false);
 });
