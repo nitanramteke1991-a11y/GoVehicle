@@ -5,6 +5,8 @@ const { DOCUMENT_TYPES, isKycObjectKeyForUser, createDownloadUrl } = require('..
 
 module.exports = async function createKycDownloadUrl(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('Pragma', 'no-cache');
   try {
     const user = await authenticate(req);
     if (user.admin !== true) return json(res, 403, { error: 'Admin access required.' });
