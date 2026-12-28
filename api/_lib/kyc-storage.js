@@ -53,6 +53,11 @@ function getR2Config() {
     error.status = 503;
     throw error;
   }
+  if (!/^[a-f0-9]{32}$/i.test(R2_ACCOUNT_ID.trim()) || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(R2_BUCKET_NAME.trim())) {
+    const error = new Error('Cloudflare R2 account ID or bucket name is invalid.');
+    error.status = 503;
+    throw error;
+  }
   return { accountId: R2_ACCOUNT_ID.trim(), bucket: R2_BUCKET_NAME.trim(), accessKeyId: R2_ACCESS_KEY_ID.trim(), secretAccessKey: R2_SECRET_ACCESS_KEY };
 }
 
