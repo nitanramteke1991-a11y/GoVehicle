@@ -69,9 +69,9 @@ function getR2Client() {
   };
 }
 
-async function createUploadUrl({ objectKey, contentType }) {
+async function createUploadUrl({ objectKey, contentType, size }) {
   const { client, bucket } = getR2Client();
-  const command = new PutObjectCommand({ Bucket: bucket, Key: objectKey, ContentType: contentType });
+  const command = new PutObjectCommand({ Bucket: bucket, Key: objectKey, ContentType: contentType, ContentLength: size });
   return getSignedUrl(client, command, { expiresIn: 300 });
 }
 
