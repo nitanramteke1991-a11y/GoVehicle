@@ -85,25 +85,22 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
       final token = await widget.user.getIdToken();
       if (token == null || token.isEmpty) throw StateError('Google Login पुन्हा करा.');
       final baseUrl = _kycApiBaseUrl.replaceAll(RegExp(r'/+$'), '');
-      final ticketResponse = await http.post(
-        Uri.parse('$baseUrl/api/kyc/upload-url'),
-        headers: {'authorization': 'Bearer $token', 'content-type': 'application/json'},
-        body: jsonEncode({'documentType': type, 'fileName': file.name, 'contentType': contentType, 'size': bytes.length}),
-      );
-      final ticket = jsonDecode(ticketResponse.body);
-      if (ticketResponse.statusCode != 200 || ticket is! Map<String, dynamic> || ticket['uploadUrl'] is! String || ticket['objectKey'] is! String) {
-        throw StateError(ticket is Map && ticket['error'] is String ? ticket['error'] as String : 'सुरक्षित Upload URL मिळाली नाही.');
-      }
-      final uploadResponse = await http.put(
-        Uri.parse(ticket['uploadUrl'] as String),
-        headers: {'content-type': contentType},
+      final uploadResponse = await http.post(
+        Uri.parse('$baseUrl/api/kyc/upload'),
+        headers: {
+          'authorization': 'Bearer $token',
+          'content-type': contentType,
+          'x-kyc-document-type': type,
+          'x-kyc-file-name-base64': base64Url.encode(utf8.encode(file.name)),
+        },
         body: bytes,
       );
-      if (uploadResponse.statusCode < 200 || uploadResponse.statusCode >= 300) {
-        throw StateError('Cloudflare R2 upload failed (HTTP ${uploadResponse.statusCode}).');
+      final payload = jsonDecode(uploadResponse.body);
+      if (uploadResponse.statusCode != 200 || payload is! Map<String, dynamic> || payload['uploaded'] != true || payload['objectKey'] is! String) {
+        throw StateError(payload is Map && payload['error'] is String ? payload['error'] as String : 'KYC कागदपत्र अपलोड झाले नाही.');
       }
       if (!mounted) return;
-      setState(() => _paths[type] = ticket['objectKey'] as String);
+      setState(() => _paths[type] = payload['objectKey'] as String);
       _message('${driverKycDocumentLabels[type]} अपलोड झाले.');
     } catch (e) {
       _message('अपलोड अयशस्वी: $e');
