@@ -103,7 +103,7 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
         throw StateError('Cloudflare R2 upload failed (HTTP ${uploadResponse.statusCode}).');
       }
       if (!mounted) return;
-      setState(() => _paths[type] = path);
+      setState(() => _paths[type] = ticket['objectKey'] as String);
       _message('${driverKycDocumentLabels[type]} अपलोड झाले.');
     } catch (e) {
       _message('अपलोड अयशस्वी: $e');
