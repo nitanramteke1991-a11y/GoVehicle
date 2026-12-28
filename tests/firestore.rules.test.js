@@ -335,16 +335,21 @@ test('driver cannot switch online before Admin approval or KYC approval', async 
       uid: 'not-approved-driver', email: 'not-approved@example.com',
       role: 'driver', driverApproved: false, isOnline: false,
     });
+    await setDoc(doc(db, 'users', 'not-approved-online-driver'), {
+      uid: 'not-approved-online-driver', email: 'not-approved-online@example.com',
+      role: 'driver', driverApproved: false, isOnline: true,
+    });
   });
   const pendingKyc = env.authenticatedContext('pending-kyc-driver', { email: 'pending@example.com' }).firestore();
   const notApproved = env.authenticatedContext('not-approved-driver', { email: 'not-approved@example.com' }).firestore();
+  const notApprovedOnline = env.authenticatedContext('not-approved-online-driver', { email: 'not-approved-online@example.com' }).firestore();
   await assertFails(updateDoc(doc(pendingKyc, 'users', 'pending-kyc-driver'), {
     isOnline: true, updatedAt: serverTimestamp(),
   }));
   await assertFails(updateDoc(doc(notApproved, 'users', 'not-approved-driver'), {
     isOnline: true, updatedAt: serverTimestamp(),
   }));
-  await assertFails(updateDoc(doc(notApproved, 'users', 'not-approved-driver'), {
+  await assertFails(updateDoc(doc(notApprovedOnline, 'users', 'not-approved-online-driver'), {
     isOnline: false, updatedAt: serverTimestamp(),
   }));
 });
