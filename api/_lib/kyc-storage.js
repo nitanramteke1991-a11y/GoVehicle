@@ -79,12 +79,12 @@ function getR2Client() {
   };
 }
 
-async function createUploadUrl({ objectKey, contentType, size }) {
+async function uploadKycObject({ objectKey, contentType, body }) {
   const { client, bucket } = getR2Client();
-  const command = new PutObjectCommand({ Bucket: bucket, Key: objectKey, ContentType: contentType, ContentLength: size });
-  return getSignedUrl(client, command, { expiresIn: 300 });
+  await client.send(new PutObjectCommand({
+    Bucket: bucket, Key: objectKey, Body: body, ContentType: contentType, ContentLength: body.length,
+  }));
 }
-
 async function createDownloadUrl({ objectKey }) {
   const { client, bucket } = getR2Client();
   const command = new GetObjectCommand({ Bucket: bucket, Key: objectKey });
@@ -93,5 +93,5 @@ async function createDownloadUrl({ objectKey }) {
 
 module.exports = {
   DOCUMENT_TYPES, MAX_FILE_BYTES, validateKycUpload, isKycObjectKeyForUser,
-  isKycObjectKey, canReadKycObject, getR2Config, createUploadUrl, createDownloadUrl,
+  isKycObjectKey, canReadKycObject, getR2Config, uploadKycObject, createDownloadUrl,
 };
