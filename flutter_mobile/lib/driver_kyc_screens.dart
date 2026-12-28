@@ -92,11 +92,27 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
       }
       final token = await widget.user.getIdToken();
       if (token == null || token.isEmpty) throw StateError('Google Login पुन्हा करा.');
+      final baseUrl = _kycApiBaseUrl.replaceAll(RegExp(r'/+$'), '');
       final ticketResponse = await http.post(
-        Uri.parse('${_kycApiBaseUrl.replaceAll(RegExp(r'/+
+        Uri.parse('$baseUrl/api/kyc/upload-url'),
+        headers: {'authorization': 'Bearer $token', 'content-type': 'application/json'},
+        body: jsonEncode({'documentType': type, 'fileName': file.name, 'contentType': contentType, 'size': bytes.length}),
+      );
+      final ticket = jsonDecode(ticketResponse.body);
+      if (ticketResponse.statusCode != 200 || ticket is! Map<String, dynamic> || ticket['uploadUrl'] is! String || ticket['objectKey'] is! String) {
+        throw StateError(ticket is Map && ticket['error'] is String ? ticket['error'] as String : 'सुरक्षित Upload URL मिळाली नाही.');
+      }
+      final uploadResponse = await http.put(
+        Uri.parse(ticket['uploadUrl'] as String),
+        headers: {'content-type': contentType},
+        body: bytes,
+      );
+      if (uploadResponse.statusCode < 200 || uploadResponse.statusCode >= 300) {
+        throw StateError('Cloudflare R2 upload failed (HTTP ${uploadResponse.statusCode}).');
+      }
+      if (!mounted) return;
+      setState(() => _paths[type] = ticket['objectKey'] as String);
       _message('${driverKycDocumentLabels[type]} अपलोड झाले.');
-    } on FirebaseException catch (e) {
-      _message('अपलोड अयशस्वी: ${e.message ?? e.code}');
     } catch (e) {
       _message('अपलोड अयशस्वी: $e');
     } finally {
