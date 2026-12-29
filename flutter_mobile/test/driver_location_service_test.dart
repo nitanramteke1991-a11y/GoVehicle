@@ -73,7 +73,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
     );
 
     await expectLater(
@@ -97,7 +97,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
       minInterval: Duration.zero,
       minDistanceMeters: 0,
     );
@@ -134,7 +134,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
       minInterval: Duration.zero,
       minDistanceMeters: 0,
     );
@@ -166,7 +166,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
     );
 
     await service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
@@ -190,7 +190,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => false,
+      locationPermission: () async => LocationPermission.denied,
     );
 
     await expectLater(
@@ -215,7 +215,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
       minInterval: Duration.zero,
       minDistanceMeters: 0,
     );
