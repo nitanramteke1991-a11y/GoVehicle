@@ -76,7 +76,8 @@ class DriverLocationService {
         _currentUserId = currentUserId ?? _firebaseUserId,
         _authUserStream = authUserStream ?? _firebaseAuthUserStream,
         _positionStream = positionStream ?? _devicePositionStream,
-        _permissionGranted = permissionGranted ?? _requestLocationPermission,
+        _locationPermission = locationPermission ?? _requestLocationPermission,
+        _requiresBackgroundPermission = requiresBackgroundPermission ?? (() => Platform.isAndroid),
         _clock = clock ?? DateTime.now;
 
   final DriverLocationStore _store;
