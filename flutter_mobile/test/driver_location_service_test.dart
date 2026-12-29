@@ -73,7 +73,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
     );
 
     await expectLater(
@@ -97,7 +97,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
       minInterval: Duration.zero,
       minDistanceMeters: 0,
     );
@@ -134,7 +134,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
       minInterval: Duration.zero,
       minDistanceMeters: 0,
     );
@@ -166,7 +166,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
     );
 
     await service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
@@ -190,7 +190,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => false,
+      locationPermission: () async => LocationPermission.denied,
     );
 
     await expectLater(
@@ -215,7 +215,7 @@ void main() {
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () async => true,
+      locationPermission: () async => LocationPermission.always,
       minInterval: Duration.zero,
       minDistanceMeters: 0,
     );
@@ -247,19 +247,19 @@ void main() {
       'status': 'started',
     });
     final positions = StreamController<Position>.broadcast();
-    final permission = Completer<bool>();
+    final permission = Completer<LocationPermission>();
     final service = DriverLocationService(
       store: store,
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () => permission.future,
+      locationPermission: () => permission.future,
     );
 
     final firstStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
     final secondStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
     await Future<void>.delayed(const Duration(milliseconds: 10));
-    permission.complete(true);
+    permission.complete(LocationPermission.always);
     await Future.wait([firstStart, secondStart]);
 
     expect(store.bookingWatchCount, 1);
@@ -268,6 +268,72 @@ void main() {
     await service.stop();
     await positions.close();
     await store.close();
+  });
+
+
+  test('requires Always location permission for Android background trip tracking', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>.broadcast();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      locationPermission: () async => LocationPermission.whileInUse,
+      requiresBackgroundPermission: () => true,
+    );
+
+    await expectLater(
+      service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1'),
+      throwsA(isA<StateError>().having(
+        (error) => error.message,
+        'message',
+        contains('Allow all the time'),
+      )),
+    );
+    expect(service.isTracking, isFalse);
+
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
+  test('starts Android background trip tracking when Always location permission is granted', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>.broadcast();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      locationPermission: () async => LocationPermission.always,
+      requiresBackgroundPermission: () => true,
+    );
+
+    await service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    expect(service.isTracking, isTrue);
+
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
+  test('configures a persistent foreground notification for Android location updates', () {
+    final settings = driverAndroidLocationSettings();
+    expect(settings.distanceFilter, 25);
+    expect(settings.intervalDuration, const Duration(seconds: 10));
+    final notification = settings.foregroundNotificationConfig;
+    expect(notification, isNotNull);
+    expect(notification!.notificationTitle, 'GoVehicle Trip सुरू आहे');
+    expect(notification.notificationText, contains('Live Location'));
+    expect(notification.enableWakeLock, isTrue);
+    expect(notification.setOngoing, isTrue);
   });
 
 }

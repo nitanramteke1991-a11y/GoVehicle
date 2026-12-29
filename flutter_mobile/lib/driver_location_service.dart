@@ -6,6 +6,20 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+/// Android foreground-service settings used while a Driver trip is active.
+AndroidSettings driverAndroidLocationSettings() => AndroidSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 25,
+      intervalDuration: const Duration(seconds: 10),
+      foregroundNotificationConfig: const ForegroundNotificationConfig(
+        notificationTitle: 'GoVehicle Trip सुरू आहे',
+        notificationText: 'तुमचे Live Location ग्राहकासोबत शेअर होत आहे.',
+        notificationChannelName: 'GoVehicle Trip Tracking',
+        enableWakeLock: true,
+        setOngoing: true,
+      ),
+    );
+
 abstract class DriverLocationStore {
   Future<Map<String, dynamic>?> readBooking(String bookingId);
   Stream<Map<String, dynamic>?> watchBooking(String bookingId);
@@ -53,7 +67,8 @@ class DriverLocationService {
     String? Function()? currentUserId,
     Stream<String?> Function()? authUserStream,
     Stream<Position> Function()? positionStream,
-    Future<bool> Function()? permissionGranted,
+    Future<LocationPermission> Function()? locationPermission,
+    bool Function()? requiresBackgroundPermission,
     this.minInterval = const Duration(seconds: 10),
     this.minDistanceMeters = 30,
     DateTime Function()? clock,
@@ -61,14 +76,16 @@ class DriverLocationService {
         _currentUserId = currentUserId ?? _firebaseUserId,
         _authUserStream = authUserStream ?? _firebaseAuthUserStream,
         _positionStream = positionStream ?? _devicePositionStream,
-        _permissionGranted = permissionGranted ?? _requestLocationPermission,
+        _locationPermission = locationPermission ?? _requestLocationPermission,
+        _requiresBackgroundPermission = requiresBackgroundPermission ?? (() => Platform.isAndroid),
         _clock = clock ?? DateTime.now;
 
   final DriverLocationStore _store;
   final String? Function() _currentUserId;
   final Stream<String?> Function() _authUserStream;
   final Stream<Position> Function() _positionStream;
-  final Future<bool> Function() _permissionGranted;
+  final Future<LocationPermission> Function() _locationPermission;
+  final bool Function() _requiresBackgroundPermission;
   final DateTime Function() _clock;
   final Duration minInterval;
   final double minDistanceMeters;
@@ -93,30 +110,19 @@ class DriverLocationService {
   static Stream<String?> _firebaseAuthUserStream() =>
       FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
 
-  static Future<bool> _requestLocationPermission() async {
-    if (!await Geolocator.isLocationServiceEnabled()) return false;
+  static Future<LocationPermission> _requestLocationPermission() async {
+    if (!await Geolocator.isLocationServiceEnabled()) return LocationPermission.denied;
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
-    return permission == LocationPermission.whileInUse ||
-        permission == LocationPermission.always;
+    return permission;
   }
 
   static Stream<Position> _devicePositionStream() {
     if (Platform.isAndroid) {
       return Geolocator.getPositionStream(
-        locationSettings: AndroidSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 25,
-          intervalDuration: const Duration(seconds: 10),
-          foregroundNotificationConfig: const ForegroundNotificationConfig(
-            notificationTitle: 'GoVehicle Trip सुरू आहे',
-            notificationText: 'तुमचे Live Location ग्राहकासोबत शेअर होत आहे.',
-            enableWakeLock: true,
-            setOngoing: true,
-          ),
-        ),
+        locationSettings: driverAndroidLocationSettings(),
       );
     }
     return Geolocator.getPositionStream(
@@ -151,8 +157,15 @@ class DriverLocationService {
           booking['status'] != 'started') {
         throw StateError('Live Location फक्त स्वतःला नेमलेल्या सुरू असलेल्या Trip साठी उपलब्ध आहे.');
       }
-      if (!await _permissionGranted()) {
-        throw StateError('Live Location साठी फोनचे Location सुरू करून परवानगी द्या.');
+      final permission = await _locationPermission();
+      final requiresBackgroundPermission = _requiresBackgroundPermission();
+      final permissionAllowed = requiresBackgroundPermission
+          ? permission == LocationPermission.always
+          : permission == LocationPermission.whileInUse || permission == LocationPermission.always;
+      if (!permissionAllowed) {
+        throw StateError(requiresBackgroundPermission
+            ? 'Trip दरम्यान स्क्रीन बंद असतानाही Live Location सुरू ठेवण्यासाठी App Settings > Permissions > Location मध्ये "Allow all the time" निवडा. तसेच फोनचे Location सुरू ठेवा.'
+            : 'Live Location साठी फोनचे Location सुरू करून परवानगी द्या.');
       }
 
       _activeBookingId = bookingId;
