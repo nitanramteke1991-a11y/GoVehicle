@@ -270,4 +270,70 @@ void main() {
     await store.close();
   });
 
+
+  test('requires Always location permission for Android background trip tracking', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>.broadcast();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      locationPermission: () async => LocationPermission.whileInUse,
+      requiresBackgroundPermission: () => true,
+    );
+
+    await expectLater(
+      service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1'),
+      throwsA(isA<StateError>().having(
+        (error) => error.message,
+        'message',
+        contains('Allow all the time'),
+      )),
+    );
+    expect(service.isTracking, isFalse);
+
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
+  test('starts Android background trip tracking when Always location permission is granted', () async {
+    final store = FakeDriverLocationStore({
+      'assignedDriverId': 'driver-1',
+      'status': 'started',
+    });
+    final positions = StreamController<Position>.broadcast();
+    final service = DriverLocationService(
+      store: store,
+      currentUserId: () => 'driver-1',
+      authUserStream: () => const Stream<String?>.empty(),
+      positionStream: () => positions.stream,
+      locationPermission: () async => LocationPermission.always,
+      requiresBackgroundPermission: () => true,
+    );
+
+    await service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
+    expect(service.isTracking, isTrue);
+
+    await service.stop();
+    await positions.close();
+    await store.close();
+  });
+
+  test('configures a persistent foreground notification for Android location updates', () {
+    final settings = driverAndroidLocationSettings();
+    expect(settings.distanceFilter, 25);
+    expect(settings.intervalDuration, const Duration(seconds: 10));
+    final notification = settings.foregroundNotificationConfig;
+    expect(notification, isNotNull);
+    expect(notification!.notificationTitle, 'GoVehicle Trip सुरू आहे');
+    expect(notification.notificationText, contains('Live Location'));
+    expect(notification.enableWakeLock, isTrue);
+    expect(notification.setOngoing, isTrue);
+  });
+
 }
