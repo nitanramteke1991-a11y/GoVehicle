@@ -346,6 +346,10 @@ class PassengerBookingRepository {
   }
 }
 
+/// My Trips remains available even when a driver is offline.
+List<String> driverBookingTabKeys(bool online) =>
+    online ? const ['passenger', 'goods', 'my_trips'] : const ['my_trips'];
+
 class DriverBookingRepository {
   DriverBookingRepository({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -1530,26 +1534,29 @@ class DriverBookingsScreen extends StatelessWidget {
                 },
               ),
               const Divider(height: 1),
-              if (!online)
-                Expanded(child: Center(child: Text(GoVehicleStrings(Localizations.localeOf(context).languageCode).text('switch_online'))))
-              else
-                Expanded(child: DefaultTabController(
-                  length: 3,
+              Expanded(child: Builder(builder: (context) {
+                final tabKeys = driverBookingTabKeys(online);
+                return DefaultTabController(
+                  length: tabKeys.length,
                   child: Column(
                     children: [
-                      TabBar(tabs: [
-                        Tab(text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('passenger')),
-                        Tab(text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('goods')),
-                        Tab(text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text('my_trips')),
-                      ]),
-                      Expanded(child: TabBarView(children: [
-                        _DriverBookingList(user: user, stream: repository.watchAvailableRideBookings(), available: true),
-                        _DriverBookingList(user: user, stream: repository.watchAvailableGoodsBookings(user.uid), available: true),
-                        _DriverBookingList(user: user, stream: repository.watchMyTrips(user.uid), available: false),
-                      ])),
+                      TabBar(tabs: tabKeys.map((key) => Tab(
+                        text: GoVehicleStrings(Localizations.localeOf(context).languageCode).text(key),
+                      )).toList()),
+                      Expanded(child: TabBarView(children: tabKeys.map((key) {
+                        switch (key) {
+                          case 'passenger':
+                            return _DriverBookingList(user: user, stream: repository.watchAvailableRideBookings(), available: true);
+                          case 'goods':
+                            return _DriverBookingList(user: user, stream: repository.watchAvailableGoodsBookings(user.uid), available: true);
+                          default:
+                            return _DriverBookingList(user: user, stream: repository.watchMyTrips(user.uid), available: false);
+                        }
+                      }).toList())),
                     ],
                   ),
-                )),
+                );
+              })),
             ],
           );
         },
