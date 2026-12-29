@@ -247,19 +247,19 @@ void main() {
       'status': 'started',
     });
     final positions = StreamController<Position>.broadcast();
-    final permission = Completer<bool>();
+    final permission = Completer<LocationPermission>();
     final service = DriverLocationService(
       store: store,
       currentUserId: () => 'driver-1',
       authUserStream: () => const Stream<String?>.empty(),
       positionStream: () => positions.stream,
-      permissionGranted: () => permission.future,
+      locationPermission: () => permission.future,
     );
 
     final firstStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
     final secondStart = service.startForBooking(bookingId: 'booking-1', driverUid: 'driver-1');
     await Future<void>.delayed(const Duration(milliseconds: 10));
-    permission.complete(true);
+    permission.complete(LocationPermission.always);
     await Future.wait([firstStart, secondStart]);
 
     expect(store.bookingWatchCount, 1);
