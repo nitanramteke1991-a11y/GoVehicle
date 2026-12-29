@@ -1,19 +1,15 @@
 import 'dart:typed_data';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const Map<String, String> driverKycStorageFolders = {
-  'licenseFront': 'license-front',
-  'licenseBack': 'license-back',
-  'vehicleRc': 'vehicle-rc',
-  'insurance': 'insurance',
-  'permit': 'permit',
-};
+const String _kycApiBaseUrl = String.fromEnvironment('PAYMENT_API_BASE_URL');
 
 const Map<String, String> driverKycDocumentLabels = {
   'licenseFront': 'Driving Licence – Front',
@@ -57,22 +53,40 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
     }
   }
 
-  Future<void> _pickAndUpload(String type) async {
+  Future<void> _pickAndUpload(String type, {required bool useCamera}) async {
     if (_uploading.contains(type)) return;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.single;
-    final Uint8List? bytes = file.bytes;
+
+    Uint8List? bytes;
+    String fileName;
+    String extension;
+    if (useCamera) {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        imageQuality: 85,
+      );
+      if (photo == null) return;
+      bytes = await photo.readAsBytes();
+      fileName = photo.name;
+      extension = photo.name.split('.').last.toLowerCase();
+      if (!const ['jpg', 'jpeg', 'png'].contains(extension)) extension = 'jpg';
+    } else {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      bytes = file.bytes;
+      fileName = file.name;
+      extension = (file.extension ?? '').toLowerCase();
+    }
+
     if (bytes == null || bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
       _message('फाईल रिकामी आहे किंवा 10 MB पेक्षा मोठी आहे.');
       return;
     }
-    final ext = (file.extension ?? '').toLowerCase();
-    final contentType = switch (ext) {
+    final contentType = switch (extension) {
       'pdf' => 'application/pdf',
       'jpg' || 'jpeg' => 'image/jpeg',
       'png' => 'image/png',
@@ -82,27 +96,39 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
       _message('फक्त PDF, JPG किंवा PNG फाईल निवडा.');
       return;
     }
+
     setState(() => _uploading.add(type));
     try {
-      final safeName = '${DateTime.now().millisecondsSinceEpoch}.${ext == 'jpeg' ? 'jpg' : ext}';
-      final storageFolder = driverKycStorageFolders[type];
-      if (storageFolder == null) throw StateError('अवैध KYC कागदपत्र प्रकार.');
-      final path = 'driver-kyc/${widget.user.uid}/$storageFolder/$safeName';
-      await FirebaseStorage.instance.ref(path).putData(
-        bytes,
-        SettableMetadata(contentType: contentType, customMetadata: {'ownerUid': widget.user.uid}),
+      if (_kycApiBaseUrl.trim().isEmpty) {
+        throw StateError('KYC API URL सेट केलेला नाही. PAYMENT_API_BASE_URL कॉन्फिगर करा.');
+      }
+      final token = await widget.user.getIdToken();
+      if (token == null || token.isEmpty) throw StateError('Google Login पुन्हा करा.');
+      final baseUrl = _kycApiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+      final uploadResponse = await http.post(
+        Uri.parse('$baseUrl/api/kyc/upload'),
+        headers: {
+          'authorization': 'Bearer $token',
+          'content-type': contentType,
+          'x-kyc-document-type': type,
+          'x-kyc-file-name-base64': base64Url.encode(utf8.encode(fileName)),
+        },
+        body: bytes,
       );
+      final payload = jsonDecode(uploadResponse.body);
+      if (uploadResponse.statusCode != 200 || payload is! Map<String, dynamic> || payload['uploaded'] != true || payload['objectKey'] is! String) {
+        throw StateError(payload is Map && payload['error'] is String ? payload['error'] as String : 'KYC कागदपत्र अपलोड झाले नाही.');
+      }
       if (!mounted) return;
-      setState(() => _paths[type] = path);
+      setState(() => _paths[type] = payload['objectKey'] as String);
       _message('${driverKycDocumentLabels[type]} अपलोड झाले.');
-    } on FirebaseException catch (e) {
-      _message('अपलोड अयशस्वी: ${e.message ?? e.code}');
     } catch (e) {
       _message('अपलोड अयशस्वी: $e');
     } finally {
       if (mounted) setState(() => _uploading.remove(type));
     }
   }
+
 
   Future<void> _submit() async {
     const required = ['licenseFront', 'licenseBack', 'vehicleRc'];
@@ -174,12 +200,38 @@ class _DriverKycUploadScreenState extends State<DriverKycUploadScreen> {
                     title: Text(entry.value),
                     subtitle: Text(_paths.containsKey(entry.key) ? 'अपलोड तयार: ${_paths[entry.key]!.split('/').last}' : 'PDF / JPG / PNG'),
                     trailing: _uploading.contains(entry.key)
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                        : IconButton(
-                            tooltip: 'अपलोड करा',
-                            onPressed: status == 'approved' ? null : () => _pickAndUpload(entry.key),
-                            icon: const Icon(Icons.upload_rounded),
-                          ),
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'कॅमेरा',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: status == 'approved'
+                                    ? null
+                                    : () => _pickAndUpload(
+                                          entry.key,
+                                          useCamera: true,
+                                        ),
+                                icon: const Icon(Icons.camera_alt_outlined),
+                              ),
+                              IconButton(
+                                tooltip: 'गॅलरी / PDF',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: status == 'approved'
+                                    ? null
+                                    : () => _pickAndUpload(
+                                          entry.key,
+                                          useCamera: false,
+                                        ),
+                                icon: const Icon(Icons.photo_library_outlined),
+                              ),
+                            ],
+                          )
                   ),
                 ),
               const SizedBox(height: 12),
@@ -235,42 +287,45 @@ class AdminDriverKycTab extends StatelessWidget {
     }
   }
 
-  Future<void> _preview(BuildContext context, String path, String title) async {
+  Future<void> _preview(BuildContext context, String objectKey, String title, String ownerUid, String documentType) async {
     try {
-      final ext = path.split('.').last.toLowerCase();
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (token == null || token.isEmpty || _kycApiBaseUrl.trim().isEmpty) {
+        throw StateError('Admin Login किंवा KYC API उपलब्ध नाही.');
+      }
+      final baseUrl = _kycApiBaseUrl.replaceAll(RegExp(r'/+$'), '');
+      final response = await http.post(
+        Uri.parse('$baseUrl/api/kyc/download-url'),
+        headers: {'authorization': 'Bearer $token', 'content-type': 'application/json'},
+        body: jsonEncode({'ownerUid': ownerUid, 'documentType': documentType, 'objectKey': objectKey}),
+      );
+      final payload = jsonDecode(response.body);
+      if (response.statusCode != 200 || payload is! Map<String, dynamic> || payload['downloadUrl'] is! String) {
+        throw StateError(payload is Map && payload['error'] is String ? payload['error'] as String : 'Admin Preview परवानगी मिळाली नाही.');
+      }
+      final downloadUrl = Uri.parse(payload['downloadUrl'] as String);
+      final ext = objectKey.split('.').last.toLowerCase();
       if (ext == 'jpg' || ext == 'jpeg' || ext == 'png') {
-        final bytes = await FirebaseStorage.instance.ref(path).getData(10 * 1024 * 1024);
-        if (bytes == null) throw StateError('फाईल उपलब्ध नाही.');
+        final fileResponse = await http.get(downloadUrl);
+        if (fileResponse.statusCode != 200 || fileResponse.bodyBytes.isEmpty) throw StateError('खाजगी KYC फाईल डाउनलोड झाली नाही.');
         if (!context.mounted) return;
         await showDialog<void>(
           context: context,
           builder: (_) => Dialog(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Padding(padding: const EdgeInsets.all(12), child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold))),
-              ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: InteractiveViewer(child: Image.memory(bytes, fit: BoxFit.contain))),
+              ConstrainedBox(constraints: const BoxConstraints(maxHeight: 520), child: InteractiveViewer(child: Image.memory(fileResponse.bodyBytes, fit: BoxFit.contain))),
             ]),
           ),
         );
       } else if (ext == 'pdf') {
-        // Resolve the private Storage object only after the Admin taps the document.
-        // The resulting Firebase download URL is opened externally; no public URL is stored in Firestore.
-        final downloadUrl = await FirebaseStorage.instance.ref(path).getDownloadURL();
-        if (!context.mounted) return;
-        final opened = await launchUrl(
-          Uri.parse(downloadUrl),
-          mode: LaunchMode.externalApplication,
-        );
-        if (!opened && context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('PDF उघडण्यासाठी फोनमध्ये PDF Viewer उपलब्ध नाही.')),
-          );
-        }
+        final opened = await launchUrl(downloadUrl, mode: LaunchMode.externalApplication);
+        if (!opened && context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PDF उघडण्यासाठी फोनमध्ये PDF Viewer उपलब्ध नाही.')));
       }
     } catch (e) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('कागदपत्र उघडता आले नाही: $e')));
     }
   }
-
   @override
   Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
     stream: FirebaseFirestore.instance.collection('driverKyc').where('status', isEqualTo: 'pending').limit(50).snapshots(),
@@ -301,7 +356,7 @@ class AdminDriverKycTab extends StatelessWidget {
                     subtitle: Text(entry.value.toString().split('/').last),
                     trailing: IconButton(
                       icon: const Icon(Icons.visibility_outlined),
-                      onPressed: () => _preview(context, entry.value.toString(), driverKycDocumentLabels[entry.key] ?? entry.key),
+                      onPressed: () => _preview(context, entry.value.toString(), driverKycDocumentLabels[entry.key] ?? entry.key, doc.id, entry.key),
                     ),
                   ),
                 Row(children: [

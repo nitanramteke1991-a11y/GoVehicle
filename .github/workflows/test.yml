@@ -9,11 +9,13 @@ on:
       - feature/admin-financial-reports
       - feature/driver-kyc-security
       - feature/modern-hybrid-ui
+      - feature/cloudflare-r2-private-kyc
   pull_request:
     branches:
       - main
       - flutter-v2-foundation
       - feature/admin-refunds
+      - feature/modern-hybrid-ui
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

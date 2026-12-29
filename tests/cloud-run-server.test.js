@@ -110,6 +110,33 @@ test('Cloud Run server dispatches device registration requests to the authentica
   });
 });
 
+test('Cloud Run server accepts binary KYC upload requests and authenticates before storage access', async () => {
+  await withServer(async base => {
+    const response = await request(base + '/api/kyc/upload', {
+      method: 'POST',
+      headers: {
+        'content-type': 'image/jpeg',
+        'x-kyc-document-type': 'licenseFront',
+        'x-kyc-file-name-base64': Buffer.from('front.jpg').toString('base64url')
+      },
+      body: Buffer.from([0xff, 0xd8, 0xff])
+    });
+    assert.equal(response.status, 401);
+    assert.match(JSON.parse(response.body).error, /Authentication required/);
+  });
+});
+
+test('Cloud Run server rejects KYC upload bodies larger than 10 MiB before handler execution', async () => {
+  await withServer(async base => {
+    const response = await request(base + '/api/kyc/upload', {
+      method: 'POST',
+      headers: { 'content-type': 'application/pdf' },
+      body: Buffer.alloc(10 * 1024 * 1024 + 1)
+    });
+    assert.equal(response.status, 413);
+  });
+});
+
 test('Cloud Run server dispatches booking push notification requests to the authenticated handler', async () => {
   await withServer(async base => {
     const response = await request(base + '/api/bookings/notify', {

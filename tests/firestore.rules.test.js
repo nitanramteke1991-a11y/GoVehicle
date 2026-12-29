@@ -311,6 +311,49 @@ test('new user profiles can only be created as customers', async () => {
   }));
 });
 
+test('approved driver can switch online and offline, but only with approved KYC', async () => {
+  const driver = env.authenticatedContext('driver-online', { email: 'online@example.com' }).firestore();
+  await assertSucceeds(updateDoc(doc(driver, 'users', 'driver-online'), {
+    isOnline: false, updatedAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(doc(driver, 'users', 'driver-online'), {
+    isOnline: true, updatedAt: serverTimestamp(),
+  }));
+});
+
+test('driver cannot switch online before Admin approval or KYC approval', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users', 'pending-kyc-driver'), {
+      uid: 'pending-kyc-driver', email: 'pending@example.com',
+      role: 'driver', driverApproved: true, isOnline: false,
+    });
+    await setDoc(doc(db, 'driverKyc', 'pending-kyc-driver'), {
+      ownerUid: 'pending-kyc-driver', status: 'pending',
+    });
+    await setDoc(doc(db, 'users', 'not-approved-driver'), {
+      uid: 'not-approved-driver', email: 'not-approved@example.com',
+      role: 'driver', driverApproved: false, isOnline: false,
+    });
+    await setDoc(doc(db, 'users', 'not-approved-online-driver'), {
+      uid: 'not-approved-online-driver', email: 'not-approved-online@example.com',
+      role: 'driver', driverApproved: false, isOnline: true,
+    });
+  });
+  const pendingKyc = env.authenticatedContext('pending-kyc-driver', { email: 'pending@example.com' }).firestore();
+  const notApproved = env.authenticatedContext('not-approved-driver', { email: 'not-approved@example.com' }).firestore();
+  const notApprovedOnline = env.authenticatedContext('not-approved-online-driver', { email: 'not-approved-online@example.com' }).firestore();
+  await assertFails(updateDoc(doc(pendingKyc, 'users', 'pending-kyc-driver'), {
+    isOnline: true, updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(notApproved, 'users', 'not-approved-driver'), {
+    isOnline: true, updatedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(notApprovedOnline, 'users', 'not-approved-online-driver'), {
+    isOnline: false, updatedAt: serverTimestamp(),
+  }));
+});
+
 test('customer cannot promote their own profile to approved driver', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'users', 'customer-1'), {

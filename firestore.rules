@@ -161,7 +161,8 @@ service cloud.firestore {
       allow read: if signedIn()
         && (request.auth.uid == uid || isAdmin());
 
-      // A user may edit profile/vehicle presence fields, but cannot change identity or role.
+      // A user may edit profile fields, but only an approved driver with approved KYC
+      // may switch online. Going offline remains possible for an approved driver.
       allow update: if isAdmin()
         || (signedIn()
             && request.auth.uid == uid
@@ -169,7 +170,14 @@ service cloud.firestore {
             && request.resource.data.email == resource.data.email
             && request.resource.data.role == resource.data.role
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(["name", "phone", "registration", "vehicleType", "capacity", "isOnline", "emergencyContactName", "emergencyContactPhone", "updatedAt"]));
+              .hasOnly(["name", "phone", "registration", "vehicleType", "capacity", "isOnline", "emergencyContactName", "emergencyContactPhone", "updatedAt"])
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["isOnline"])
+                || (resource.data.get("role", "") == "driver"
+                    && resource.data.get("driverApproved", false) == true
+                    && request.resource.data.isOnline is bool
+                    && (!request.resource.data.isOnline
+                        || (exists(/databases/$(database)/documents/driverKyc/$(uid))
+                            && get(/databases/$(database)/documents/driverKyc/$(uid)).data.get("status", "") == "approved")))));
 
       allow delete: if isAdmin();
     }
