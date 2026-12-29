@@ -170,6 +170,18 @@ jobs:
               )
           PY
 
+      - name: Add Driver-only background location permission
+        working-directory: build_src
+        shell: bash
+        run: |
+          mkdir -p android/app/src/driver
+          cat > android/app/src/driver/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+          </manifest>
+          EOF
+
       - name: Resolve Flutter packages
         working-directory: build_src
         run: flutter pub get
@@ -335,6 +347,30 @@ jobs:
             test "$ACTUAL_SHA1" = "$KEY_SHA1"
             echo "APK package ID and signing certificate match: OK"
           done
+
+      - name: Verify background location permissions are limited to Driver APK
+        working-directory: build_src
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          AAPT="$BUILD_TOOLS/aapt"
+          DRIVER_PERMISSIONS="$("$AAPT" dump permissions build/app/outputs/flutter-apk/app-driver-release.apk)"
+          CUSTOMER_PERMISSIONS="$("$AAPT" dump permissions build/app/outputs/flutter-apk/app-customer-release.apk)"
+          ADMIN_PERMISSIONS="$("$AAPT" dump permissions build/app/outputs/flutter-apk/app-admin-release.apk)"
+          echo "$DRIVER_PERMISSIONS"
+          grep -q "android.permission.ACCESS_BACKGROUND_LOCATION" <<< "$DRIVER_PERMISSIONS"
+          grep -q "android.permission.FOREGROUND_SERVICE_LOCATION" <<< "$DRIVER_PERMISSIONS"
+          grep -q "android.permission.WAKE_LOCK" <<< "$DRIVER_PERMISSIONS"
+          if grep -q "android.permission.ACCESS_BACKGROUND_LOCATION" <<< "$CUSTOMER_PERMISSIONS"; then
+            echo "Customer APK must not request background location"
+            exit 1
+          fi
+          if grep -q "android.permission.ACCESS_BACKGROUND_LOCATION" <<< "$ADMIN_PERMISSIONS"; then
+            echo "Admin APK must not request background location"
+            exit 1
+          fi
+          echo "Driver background location permission scope: OK"
 
       - name: Upload APKs as separate workflow files
         uses: actions/upload-artifact@v4
