@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:geolocator/geolocator.dart';
 import 'app_strings.dart';
 import 'booking_options.dart';
 import 'booking_payment_access.dart';
@@ -1597,8 +1598,17 @@ class _DriverBookingList extends StatelessWidget {
               );
             } catch (error) {
               if (context.mounted) {
+                final needsBackgroundPermission = error.toString().contains('Allow all the time');
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Live Location सुरू झाले नाही: $error')),
+                  SnackBar(
+                    content: Text('Live Location सुरू झाले नाही: $error'),
+                    action: needsBackgroundPermission
+                        ? SnackBarAction(
+                            label: 'सेटिंग्ज उघडा',
+                            onPressed: () => unawaited(Geolocator.openAppSettings()),
+                          )
+                        : null,
+                  ),
                 );
               }
             }
